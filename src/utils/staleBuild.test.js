@@ -6,6 +6,7 @@ describe("spotting an out-of-date build", () => {
     ["Failed to fetch dynamically imported module: https://x/assets/a.js"],
     ["error loading dynamically imported module"],
     ["Importing a module script failed."],
+    ["'text/html' is not a valid JavaScript MIME type for module script 'https://x/assets/TacticaPage-B.js'."],
   ])("%s", (message) => {
     expect(isStaleBuildError(new Error(message))).toBe(true);
   });

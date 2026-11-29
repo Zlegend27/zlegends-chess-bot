@@ -6,7 +6,10 @@ const KEY = "staleBuildReload";
 const RETRY_AFTER_MS = 60000;
 
 export const isStaleBuildError = (error) =>
-  /dynamically imported module|importing a module script failed/i.test(String(error?.message ?? error));
+  /* Chrome, Firefox, Safari; and Chrome again when the server answers the
+     missing file with the page itself ("'text/html' is not a valid
+     JavaScript MIME type"), which was most of the crashes on record. */
+  /dynamically imported module|importing a module script failed|not a valid JavaScript MIME type|failed to load module script/i.test(String(error?.message ?? error));
 
 /** Reloads if `error` means the build is out of date. Returns true if so. */
 export function reloadIfStaleBuild(error) {

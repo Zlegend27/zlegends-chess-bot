@@ -12,6 +12,7 @@ import { historyStep, pathForView, sectionForView, viewForPath, hiddenHeadingFor
 import { courseForPath } from "./data/openingPages";
 import { pickPostGameLine } from "./utils/botLines";
 import { signOut, watchAuthState, accountProfile, accountInfo, saveAccountName, accountRating, saveAccountRating } from "./utils/auth";
+import { storedSession } from "./utils/restApi";
 import { syncTacticaAccount } from "./tactica/accountSync";
 import { openSignIn } from "./utils/signInPrompt";
 import { UNRATED_ELO } from "./utils/lobby";
@@ -378,8 +379,14 @@ export default function ZlegendsBot() {
     if (!(siteView === "lessons" && courseForPath(window.location.pathname)) && siteView !== "guides") document.title = titleFor(siteView);
   }, [siteView]);
   const signedInId = session?.user?.id;
+  /* Only a real sign-in during this visit: a visit that starts already
+     signed in used to count too, so "sign-ins" were mostly signed-in visits
+     (app_open's signedIn already counts those). */
+  const signedInAtStartRef = useRef(null);
+  if (signedInAtStartRef.current == null) signedInAtStartRef.current = !!storedSession();
   useEffect(() => {
-    if (signedInId) track("sign_in", { providers: session.user.app_metadata?.providers ?? [] });
+    if (signedInId && signedInAtStartRef.current) return;
+    if (signedInId) { signedInAtStartRef.current = true; track("sign_in", { providers: session.user.app_metadata?.providers ?? [] }); }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [signedInId]);
   const focusedRef = useRef(false);
@@ -639,6 +646,8 @@ export default function ZlegendsBot() {
   const [missedAttempt, setMissedAttempt] = useState(null);
   /* For puzzleMove, a memoized callback that doesn't re-read state. */
   const missedAttemptRef = useRef(null);
+  /* The puzzle whose failure was already counted (see the puzzle tracking). */
+  const puzzleFailTrackedRef = useRef(null);
   missedAttemptRef.current = missedAttempt;
   const exitMissedAttemptRef = useRef(() => {});
   /* The board position at the moment a rush actually ended -- captured so
@@ -2146,7 +2155,13 @@ export default function ZlegendsBot() {
         }
         return;
       }
-      track("puzzle", { kind: puzzleBand ? "ranked" : "daily", solved: false, rating: activePuzzle.rating });
+      /* Counted once per puzzle (its first wrong move), and not while
+         practising a missed Rush puzzle: every retry used to count as
+         another failure, so ranked looked solved 1 time in 5. */
+      if (!rushMode && puzzleFailTrackedRef.current !== activePuzzle.id) {
+        puzzleFailTrackedRef.current = activePuzzle.id;
+        track("puzzle", { kind: puzzleBand ? "ranked" : "daily", solved: false, rating: activePuzzle.rating });
+      }
       setPuzzleFeedback("Not quite — try again!");
       setTimeout(() => setPuzzleFeedback(null), 1400);
       return;
@@ -2163,7 +2178,9 @@ export default function ZlegendsBot() {
     setPuzzleFeedback(null);
 
     if (verdict.solved) {
-      track("puzzle", { kind: rushMode ? "rush" : puzzleBand ? "ranked" : "daily", solved: true, rating: activePuzzle.rating });
+      /* firstTry: solved with no wrong move (a ranked or daily puzzle solved
+         after a miss was already counted as failed once). */
+      if (!(rushMode && missedAttemptRef.current)) track("puzzle", { kind: rushMode ? "rush" : puzzleBand ? "ranked" : "daily", solved: true, firstTry: puzzleFailTrackedRef.current !== activePuzzle.id, rating: activePuzzle.rating });
       setPuzzleSolved(true);
       try { audio.sfxCapture(); } catch { /* audio unavailable */ }
       const daily = homeDaily ?? dailyPuzzle(pz.PUZZLES);
