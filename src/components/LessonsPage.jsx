@@ -125,7 +125,7 @@ export default function LessonsPage({ onOpenings, onBlind, sweetheart }) {
         )}
         <div className={"min-w-0 flex-1 font-bold " + T.ink}>{l.title}</div>
         <div className={"shrink-0 text-right text-[11px] font-bold uppercase tracking-[0.14em] " + T.interactiveText}>
-          {ready < l.chapters.length ? `${ready === 1 ? "1 chapter" : `${ready} chapters`} open` : `${ready} chapters`}
+          {ready < l.chapters.length ? `${ready === 1 ? "1 chapter" : `${ready} chapters`} open` : ready === 1 ? "1 chapter" : `${ready} chapters`}
         </div>
       </button>
     );

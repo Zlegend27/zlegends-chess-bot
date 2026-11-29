@@ -354,14 +354,10 @@ export const LESSONS = [
           {
             type: "narration",
             afterPly: 40,
-            text: "The cleanup, in case you're wondering how it resolves: 17.Ne5 tries to counterattack, but ...Bxd1 just takes the queen; after 18.Nxd7 Nxd7 19.Nxd1 dxe3 20.Rxe3 Rfe8, Black is up a clean piece with the better structure — against an opponent who never made an \"obvious\" mistake. That's the Accelerated Dragon promise: if White plays natural moves without a plan, the ...d5 break and the d4-knight do the rest. Next chapter: what happens when White DOES know the main lines.",
+            text: "The cleanup, in case you're wondering how it resolves: 17.Ne5 tries to counterattack, but ...Bxd1 just takes the queen; after 18.Nxd7 Nxd7 19.Nxd1 dxe3 20.Rxe3 Rfe8, Black is up a clean piece with the better structure — against an opponent who never made an \"obvious\" mistake. That's the Accelerated Dragon promise: if White plays natural moves without a plan, the ...d5 break and the d4-knight do the rest.",
           },
         ],
       },
-      { number: 2, title: "Main Line Classical Systems", comingSoon: true },
-      { number: 3, title: "The Maroczy Bind — How to Fight It", comingSoon: true },
-      { number: 4, title: "Tactics & Traps in the Dragon", comingSoon: true },
-      { number: 5, title: "Model Game Breakdown", comingSoon: true },
     ],
   },
 ];
