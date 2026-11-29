@@ -51,12 +51,29 @@ export default defineConfig({
         // engine, the opening book, puzzles, Chess Tactica, pictures) is
         // cached the first time it's used instead (below). Precaching all of
         // it cost every first visit about 3.3 MB.
-        globPatterns: ['index.html', 'assets/*.{js,css}', '*.{svg,png}'],
+        globPatterns: ['assets/*.{js,css}', '*.{svg,png}'],
+        // Pages always come from the server first (below), never from a
+        // copy saved on an earlier visit. Serving the saved page first
+        // meant that after every deploy a returning visitor got the old
+        // site, and a second or two later the new service worker reloaded
+        // the page to the new one: every visit after a deploy loaded twice.
+        navigateFallback: null,
         globIgnores: ['**/TacticaPage-*.js', '**/three-*.js','**/engineWorker-*.js', '**/maiaWorker-*.js', '**/ecoOpenings-*.js', '**/puzzles-*.js', 'sweetheart-*.png'],
         // Stockfish's ~7MB wasm/js never changes without a version bump in
         // the file name here, so cache it long-term instead of re-fetching
         // every time a below-2000 difficulty tier is picked.
         runtimeCaching: [
+          {
+            /* Pages: the newest from the server; the saved copy only when
+               the server can't be reached within 3 seconds (offline). */
+            urlPattern: ({ request }) => request.mode === 'navigate',
+            handler: 'NetworkFirst',
+            options: {
+              cacheName: 'pages',
+              networkTimeoutSeconds: 3,
+              expiration: { maxEntries: 30, maxAgeSeconds: 60 * 60 * 24 * 30 },
+            },
+          },
           {
             /* Code loaded on demand: named by its content, so a cached copy
                is always right. */

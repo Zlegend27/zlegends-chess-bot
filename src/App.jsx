@@ -51,7 +51,9 @@ const ModePages = lazy(() => import("./components/ModePages"));
 const ProfilePage = lazy(() => import("./components/ProfilePage"));
 const LegalPage = lazy(() => import("./components/LegalPage"));
 const GuidesPage = lazy(() => import("./components/GuidesPage"));
-const WelcomeSheet = lazy(() => import("./components/WelcomeSheet"));
+/* Loaded with the app (it's small), so a first visit shows it with the page
+   instead of popping it in a moment later. */
+import WelcomeSheet from "./components/WelcomeSheet";
 const GameHistoryPage = lazy(() => import("./components/GameHistoryPage"));
 const AvatarBuilderPage = lazy(() => import("./components/AvatarBuilderPage"));
 const LobbyPage = lazy(() => import("./pvp/LobbyPage"));

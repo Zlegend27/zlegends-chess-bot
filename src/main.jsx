@@ -11,13 +11,13 @@ import { reloadIfStaleBuild } from "./utils/staleBuild";
 import { rememberInviteFromUrl } from "./utils/invite";
 import "./index.css";
 
-/* With registerType "autoUpdate" this reloads the page as soon as a new
-   deploy's service worker takes control, instead of quietly caching it
-   for the NEXT visit (which left users one version behind and made
-   fresh deploys look like they hadn't shipped). The update check only
-   happens at page load, so an in-progress game can't be yanked away
-   mid-session. */
-registerSW({ immediate: true });
+/* Pages always come from the server first (vite.config.js), so the page is
+   already the newest deploy when a new service worker takes over: no
+   reload. (It used to reload here, so every visit after a deploy loaded
+   the site twice, a second or two apart.) If a page did come from the
+   offline copy and is out of date, the stale-build check below reloads it
+   when a part of it fails to load. */
+registerSW({ immediate: true, onNeedReload() {} });
 
 /* A 1v1 invite link: kept before the app tidies the address (utils/invite.js). */
 rememberInviteFromUrl();

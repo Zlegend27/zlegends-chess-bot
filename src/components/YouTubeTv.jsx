@@ -13,6 +13,10 @@ import BotBubble from "./BotBubble";
    the video is actually playing, so nothing flashes black. */
 const DWELL_MS = 2000;
 const PRELOAD_MARGIN = "400px 0px";
+/* The player (about 1 MB of YouTube's code) waits until the visitor first
+   touches, scrolls or types, or this long, so it never competes with the
+   site itself on the first seconds of a visit. */
+const HOLD_PLAYER_MS = 5000;
 
 /* The TV is drawn straight on, in a 200 by 250 grid. The screen is taller
    than it is wide, so more of a vertical Short fits on it. */
@@ -83,14 +87,27 @@ export default function YouTubeTv() {
     return () => { live = false; };
   }, []);
 
-  /* Load the player only once the TV is about to come on screen. */
+  /* Load the player only once the TV is about to come on screen, and not
+     before the visitor has done something (or HOLD_PLAYER_MS has passed). */
   useEffect(() => {
     if (!video || !boxRef.current) return;
-    const io = new IntersectionObserver(([entry]) => {
-      if (entry.isIntersecting) { setNear(true); io.disconnect(); }
-    }, { rootMargin: PRELOAD_MARGIN });
-    io.observe(boxRef.current);
-    return () => io.disconnect();
+    let io = null;
+    const events = ["pointerdown", "keydown", "wheel", "scroll"];
+    const arm = () => {
+      if (io || !boxRef.current) return;
+      for (const ev of events) window.removeEventListener(ev, arm);
+      io = new IntersectionObserver(([entry]) => {
+        if (entry.isIntersecting) { setNear(true); io.disconnect(); }
+      }, { rootMargin: PRELOAD_MARGIN });
+      io.observe(boxRef.current);
+    };
+    for (const ev of events) window.addEventListener(ev, arm, { passive: true });
+    const timer = setTimeout(arm, HOLD_PLAYER_MS);
+    return () => {
+      clearTimeout(timer);
+      for (const ev of events) window.removeEventListener(ev, arm);
+      io?.disconnect();
+    };
   }, [video]);
 
   useEffect(() => {
@@ -202,6 +219,7 @@ export default function YouTubeTv() {
                 src={`https://i.ytimg.com/vi/${video.id}/hqdefault.jpg`}
                 alt=""
                 aria-hidden="true"
+                // eslint-disable-next-line react/no-unknown-property -- Preact passes the attribute through as written
                 fetchpriority="high"
                 style={FRAME_STYLE}
                 className={`object-cover transition-opacity duration-300 ${playing ? "opacity-0" : "opacity-100"}`}
