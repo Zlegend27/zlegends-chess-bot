@@ -1,0 +1,100 @@
+-- The whole site in one answer: paste this into the Supabase SQL Editor,
+-- run it, and copy the single cell it returns (it only reads). Covers the
+-- last 30 days unless a section says otherwise. Visits are counted by
+-- client_id, which is made up fresh for every visit (see stats.sql).
+with ev as (
+  select * from public.events where created_at > now() - interval '30 days'
+),
+visit as (
+  select client_id,
+    min(created_at) as started,
+    max(created_at) - min(created_at) as length,
+    count(*) filter (where name = 'page') as pages,
+    bool_or(name in ('puzzle', 'text_puzzle', 'review_run', 'lesson_open', 'trainer_open', 'tactica_mode', 'pvp_end', 'blind_drill_start', 'rankbot_feel')) as did_something,
+    min(detail->>'view') filter (where name = 'app_open') as landed_on,
+    min(detail->>'referrer') filter (where name = 'app_open') as referrer,
+    bool_or((detail->>'width')::int < 768) filter (where name = 'app_open') as phone,
+    bool_or((detail->>'installed')::boolean) filter (where name = 'app_open') as installed
+  from ev where client_id is not null group by 1
+)
+select jsonb_pretty(jsonb_build_object(
+  'days', (select jsonb_agg(d order by d.day desc) from (
+    select created_at::date as day,
+      count(distinct client_id) filter (where name = 'app_open') as visits,
+      count(*) filter (where name = 'page') as pages,
+      count(*) filter (where name = 'sign_in') as sign_ins,
+      count(*) filter (where name = 'error') as crashes
+    from ev group by 1) d),
+  'event_counts', (select jsonb_object_agg(name, n) from (select name, count(*) as n from ev group by 1) e),
+  'visits', (select jsonb_build_object(
+      'total', count(*),
+      'phone_pct', round(100.0 * count(*) filter (where phone) / nullif(count(*), 0)),
+      'installed_app', count(*) filter (where installed),
+      'one_page_only_pct', round(100.0 * count(*) filter (where pages <= 1 and not coalesce(did_something, false)) / nullif(count(*), 0)),
+      'did_something_pct', round(100.0 * count(*) filter (where did_something) / nullif(count(*), 0)),
+      'median_minutes', round((percentile_cont(0.5) within group (order by extract(epoch from length)) / 60)::numeric, 1),
+      'p75_minutes', round((percentile_cont(0.75) within group (order by extract(epoch from length)) / 60)::numeric, 1)
+    ) from visit),
+  'landing_pages', (select jsonb_agg(l order by l.visits desc) from (
+    select landed_on, count(*) as visits,
+      round(100.0 * count(*) filter (where did_something) / count(*)) as did_something_pct,
+      round(100.0 * count(*) filter (where pages <= 1 and not coalesce(did_something, false)) / count(*)) as left_at_once_pct
+    from visit group by 1 having count(*) >= 3) l),
+  'referrers', (select jsonb_agg(r order by r.visits desc) from (
+    select coalesce(referrer, '(none)') as referrer, count(*) as visits from visit group by 1 order by 2 desc limit 15) r),
+  'pages_used', (select jsonb_agg(p order by p.times desc) from (
+    select detail->>'view' as page, count(*) as times, count(distinct client_id) as visits
+    from ev where name = 'page' group by 1) p),
+  'features', (select jsonb_agg(f order by f.times desc) from (
+    select name, coalesce(detail->>'mode', detail->>'kind', detail->>'lesson', detail->>'stage') as which, count(*) as times, count(distinct client_id) as visits
+    from ev where name in ('tactica_mode', 'lesson_open', 'trainer_open', 'review_run', 'blind_drill_start', 'blind_drill_done', 'tactica_memory_start', 'tactica_memory_done', 'share', 'pvp_end')
+    group by 1, 2) f),
+  'puzzles', (select jsonb_agg(p) from (
+    select detail->>'kind' as kind,
+      count(*) filter (where (detail->>'solved')::boolean) as solved,
+      count(*) filter (where not (detail->>'solved')::boolean) as failed
+    from ev where name in ('puzzle', 'text_puzzle') group by 1) p),
+  'tactica_runs', (select jsonb_agg(t) from (
+    select name, count(*) as runs, count(distinct client_id) as visits,
+      round(avg((detail->>'score')::numeric), 1) as avg_score, max((detail->>'score')::int) as best,
+      round(avg((detail->>'floor')::numeric), 1) as avg_floor_reached
+    from ev where name in ('tactica_blitz_end', 'tactica_run_end') group by 1) t),
+  'tactica_floors', (select jsonb_agg(f order by f.floor) from (
+    select (detail->>'floor')::int as floor,
+      count(*) filter (where detail->>'how' = 'cleared') as cleared,
+      count(*) filter (where detail->>'how' <> 'cleared') as ended_here,
+      round(avg((detail->>'seconds')::numeric)) as secs,
+      round(avg((detail->>'wrong')::numeric), 2) as wrong,
+      round(avg((detail->>'healthBefore')::numeric - (detail->>'healthAfter')::numeric), 1) as health_lost
+    from ev where name = 'tactica_floor' group by 1) f),
+  'tactica_errors', (select jsonb_agg(t order by t.times desc) from (
+    select left(coalesce(detail->>'message', detail::text), 160) as message, count(*) as times
+    from ev where name = 'tactica_error' group by 1 order by 2 desc limit 10) t),
+  'rankbot_feel', (select jsonb_agg(r order by r.answers desc) from (
+    select detail->>'feel' as felt, detail->>'result' as result, count(*) as answers
+    from ev where name = 'rankbot_feel' group by 1, 2) r),
+  'crashes', (select jsonb_agg(c order by c.times desc) from (
+    select left(detail->>'message', 160) as message, detail->>'view' as page, detail->>'where' as source,
+      count(*) as times, count(distinct client_id) as visits, max(app_version) as newest_version
+    from ev where name = 'error' and created_at > now() - interval '14 days'
+    group by 1, 2, 3 order by 4 desc limit 20) c),
+  'speed', (select jsonb_agg(s order by s.visits desc) from (
+    select detail->>'path' as page,
+      case when (detail->>'width')::int < 768 then 'phone' else 'computer' end as device,
+      count(*) as visits,
+      round(percentile_cont(0.75) within group (order by (detail->>'lcp')::numeric)) as lcp_p75_ms,
+      round(percentile_cont(0.75) within group (order by (detail->>'inp')::numeric)) as inp_p75_ms,
+      round((percentile_cont(0.75) within group (order by (detail->>'cls')::numeric))::numeric, 3) as cls_p75,
+      round(percentile_cont(0.75) within group (order by (detail->>'ttfb')::numeric)) as ttfb_p75_ms
+    from ev where name = 'vitals' group by 1, 2 having count(*) >= 3) s),
+  'feedback', (select jsonb_agg(f order by f.created_at desc) from (
+    select created_at, detail->>'kind' as kind, left(detail->>'text', 300) as text, detail->>'view' as page, (detail->>'width')::int as width
+    from public.events where name = 'feedback' order by created_at desc limit 25) f),
+  'games', (select jsonb_build_object(
+      'last_30_days', count(*) filter (where created_at > now() - interval '30 days'),
+      'all_time', count(*),
+      'by_end', (select jsonb_object_agg(coalesce(result_reason, '(none)'), n) from (
+        select result_reason, count(*) as n from public.games where created_at > now() - interval '30 days' group by 1) r)
+    ) from public.games),
+  'players', (select count(*) from public.players)
+)) as report;
