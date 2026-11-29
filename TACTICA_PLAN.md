@@ -1,0 +1,124 @@
+# Chess Tactica: from "AI-built" to a game people love
+
+Written 2026-11-29. Status: **not started.** Phases go in order; nothing in
+Phase 3+ starts before Phases 0-2 are done.
+
+## Why
+
+Research on what makes games read as "vibe-coded slop" versus a real game
+(sources at the bottom) comes down to four things:
+
+1. **Lots of features, none deep.** Easy to add with AI, hard to finish.
+2. **Things that half-work.** Bugs, missed taps, black screens. Players
+   forgive ugly; they don't forgive broken.
+3. **Choices that don't matter.** In a roguelite, a run that plays the same
+   every time makes players quit. Unlocks should add options, not raw power.
+4. **No point of view.** Generic text, mixed art styles, nothing that feels
+   made on purpose by one person.
+
+And the positive side: every action needs clear feedback ("juice": hit
+pauses, particles, camera, sound), applied evenly, with the polish going
+first to the opening and the moments every player touches.
+
+## Where Tactica stands (2026-11-29)
+
+**Strong, keep:** original premise (pieces as characters, the bin, bosses
+that slam the board); real puzzles with "your wrong move gets punished",
+which teaches chess by feel; music per world; a boss per world; the
+Zlegend2700 persona. Run is the most-used part (56 starts from 17 visits
+in 30 days).
+
+**Reads as slop:**
+
+1. **Trust breakers.** Black screen a few floors into a Run (graphics
+   memory leak, fixed 2026-11-29 but unconfirmed on a phone), needing 3-4
+   taps to select (fixed the same day), slow first load.
+2. **Floor 1 loses people.** 11 of 20 runs that reached floor 1 ended
+   there; it averages 82 s and costs ~29% health. Average Run score 0.5,
+   best 3. (These "ended" counts included quits; "left" runs weren't
+   counted before 2026-11-29. Re-check with supabase/report.sql.)
+3. **Feature sprawl.** Run, Puzzle Rush, Regular, Bot, Versus, Tutorial,
+   Memories, story cards, bonds, escape floors, opening film, credits.
+   In 30 days: Puzzle Rush 7 runs, Versus 2, Memories 3.
+4. **Choices don't change play.** Between-floor picks are stat tweaks
+   (+10 s, heal, shield, harder puzzles, heavy rush, short fuse, no map).
+5. **No "why".** You rarely learn what the puzzle was (fork, pin,
+   deflection); a wrong move hurts but isn't explained.
+6. **Uneven feel.** Bosses have big animations and the sharp style; normal
+   moves and captures feel small. Text-heavy screens. The confirm tap
+   ("Tap e4 again to move") adds friction to every move.
+
+Items 2 and 6 are partly judgment: watching real players will confirm or
+overturn them.
+
+## The plan
+
+### Phase 0: Trust (first)
+- Confirm on a real phone that the black screen and tap fixes hold past
+  floor 4.
+- Run `tactica-design/test-checklist.md`.
+- Targets: zero Tactica crashes in the report; under 5 s from tapping Run
+  to playing floor 1.
+- Rule: no new modes or features until Phases 1 and 2 are done.
+
+### Phase 1: The first five minutes
+- Floor 1 is a sure win: easier puzzles (~400-500), generous or hidden
+  timer, one guided move, the first capture shown off.
+- The "wow" within 60 s of tapping Run, not after story cards.
+- Rethink the two-tap confirm: one tap plus a short undo window, or
+  confirm only for moves that cost health. Owner picks; test both.
+- Target: over 80% of runs clear floor 1 (about 45% now).
+
+### Phase 2: Every move feels good
+- Correct move: short hit pause, camera nudge, a sound that climbs with a
+  streak, a streak counter.
+- Capture: one satisfying shatter or knock-out for every piece, not just
+  bosses.
+- Wrong move: slow-motion replay of the punishment with one line of why
+  ("Your queen was undefended").
+- After each floor: a tactic card naming the ideas used ("Fork x2,
+  Pin x1"). This is the "genuinely useful" part.
+- One art style everywhere (sharp or not).
+
+### Phase 3: Choices that matter
+- Replace stat picks with abilities that change how you play, e.g.
+  Knight's Eye (knights glow where they'd fork), Second Chance (undo one
+  wrong move per floor), Lantern (one hint per world), Pawn Storm (pawn
+  moves cost no time), Bounty (captures heal).
+- A branching floor map: safe path vs harder path with better rewards.
+- A score worth chasing: speed, streaks, first-try solves.
+- Daily Run: the same seeded run for everyone, on the Run leaderboard.
+
+### Phase 4: Reasons to come back
+- Unlocks add options, not power: new abilities in the pool, starting from
+  a world you've reached, character looks from bonds.
+- Small achievements tied to chess ideas ("Win a floor with only a fork").
+
+### Phase 5: Cut and focus
+- Run is the front door. Puzzle Rush folds in as a Run mode, or stays as
+  the quick option.
+- Versus, Memories and Regular move under "More".
+- Story cards: one line each, full text optional.
+
+### Phase 6: Your voice
+- The Zlegend2700 persona through the game: boss taunts, short floor-end
+  lines, the owner's own humour.
+- Hand-made touches that couldn't come from a generator.
+
+## How we'll know
+
+From `supabase/report.sql` (tactica_floors, tactica_run_endings):
+floor-1 survival, runs reaching world 2, runs ended by quitting or leaving
+vs losing, Tactica sessions per visit. And watch 3-5 real people play
+without helping them.
+
+## Sources
+
+- [Steam Next Fest under fire for AI slop](https://www.timeextension.com/news/2026/10/thin-end-of-the-wedge-steam-next-fest-under-fire-as-demo-festival-drowns-in-a-flood-of-ai-slop)
+- [itch.io swamped by AI games (Aftermath)](https://aftermath.site/itch-ai-games-pc-slop/)
+- [Is the era of mobile AI slop games here? (Naavik)](https://naavik.co/digest/is-the-era-of-mobile-ai-slop-games-here/)
+- [itch.io comment on AI and slop](https://itch.io/post/15578989)
+- [Game feel: why juice matters (bugnet)](https://bugnet.io/blog/game-feel-why-juice-matters-and-how-to-add-it)
+- [Squeezing more juice out of your design (Game Developer)](https://gamedeveloper.com/design/squeezing-more-juice-out-of-your-game-design-)
+- [How to design a roguelike's run structure (bugnet)](https://bugnet.io/blog/how-to-design-a-roguelikes-run-structure)
+- [Key design elements of roguelikes (Tuts+)](https://code.tutsplus.com/the-key-design-elements-of-roguelikes--cms-23510a)
