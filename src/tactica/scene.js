@@ -163,6 +163,17 @@ const templates = new Map();
 const SKIN_PIECES = true;
 /* Named meshes no code looks up, so free to merge. */
 const MERGEABLE_NAMES = new Set(["turnedBody"]);
+/** Frees what a removed character holds on the graphics card. Every
+ *  character's skeleton keeps its bone positions in a small texture there,
+ *  and removing the character from the scene doesn't free it: every new
+ *  puzzle phase, reset after a wrong move and capture left a dozen behind,
+ *  hundreds a floor, until a phone ran out of graphics memory a few floors
+ *  into a Run and the 3D went black (taps still worked). Safe to call on a
+ *  character that is shown again later: three.js rebuilds the texture. */
+export function freeBones(object) {
+  object.traverse((o) => { if (o.isSkinnedMesh) o.skeleton?.dispose(); });
+}
+
 function modelFor(kind, colour) {
   const key = kind + colour;
   if (!templates.has(key)) {
@@ -389,8 +400,13 @@ export class TacticaScene {
     this.buildBoard();
     this.scene.add(this.marks, this.hoverMark, this.hints);
 
-    this.onLostEvent = (e) => { e.preventDefault(); onLost?.(); };
+    let lostTold = false;
+    this.onLostEvent = (e) => { e?.preventDefault(); if (lostTold) return; lostTold = true; onLost?.(); };
     canvas.addEventListener("webglcontextlost", this.onLostEvent);
+    /* Some phones drop the 3D without sending that event (or send it while
+       the page is hidden and it never arrives): checked every 2 seconds too. */
+    const gl = this.renderer.getContext();
+    this.lostCheck = setInterval(() => { if (gl.isContextLost()) this.onLostEvent(); }, 2000);
     this.bindPointer();
     this.resizeObserver = new ResizeObserver(() => this.resize());
     this.resizeObserver.observe(canvas.parentElement);
@@ -511,7 +527,7 @@ export class TacticaScene {
        put their pieces back on it (see animateMove). */
     this.generation = (this.generation ?? 0) + 1;
     this.stopAttacks(() => false);
-    for (const entry of this.pieces.values()) this.scene.remove(entry.group);
+    for (const entry of this.pieces.values()) { this.scene.remove(entry.group); freeBones(entry.group); }
     this.pieces.clear();
     for (const piece of pieces) this.addPiece(piece);
     this.wake();
@@ -1650,7 +1666,7 @@ export class TacticaScene {
         for (const e of leaving) e.group.scale.setScalar(Math.max(0.001, 1 - k));
         for (const e of grown) e.group.scale.setScalar(Math.max(0.001, k));
       }, () => {
-        for (const e of leaving) this.scene.remove(e.group);
+        for (const e of leaving) { this.scene.remove(e.group); freeBones(e.group); }
         for (const e of grown) e.group.scale.setScalar(1);
         for (const m of moves) m.e.group.position.copy(m.to);
         resolve();
@@ -1997,7 +2013,7 @@ export class TacticaScene {
   settle(mover, from, to, captured) {
     if (captured != null) {
       const victim = this.pieces.get(captured);
-      if (victim && victim !== mover) { this.scene.remove(victim.group); this.pieces.delete(captured); }
+      if (victim && victim !== mover) { this.scene.remove(victim.group); freeBones(victim.group); this.pieces.delete(captured); }
     }
     if (this.pieces.get(from) === mover) this.pieces.delete(from);
     this.pieces.set(to, mover);
@@ -2061,6 +2077,7 @@ export class TacticaScene {
         want.delete(sq);
       } else {
         this.scene.remove(entry.group);
+        freeBones(entry.group);
         this.pieces.delete(sq);
       }
     }
@@ -2581,6 +2598,7 @@ export class TacticaScene {
     this.running = false;
     clearTimeout(this.warmTimer);
     clearTimeout(this.frameTimer);
+    clearInterval(this.lostCheck);
     this.resizeObserver.disconnect();
     this.canvas.removeEventListener("pointerdown", this.onDown);
     this.canvas.removeEventListener("pointerup", this.onUp);

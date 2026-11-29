@@ -137,7 +137,11 @@ function bishopCut({ scene, victim, from, to, scale, victimColour }) {
     },
     dispose() {
       if (!split) return;
-      for (const h of split.halves) h.obj.parent?.remove(h.obj);
+      for (const h of split.halves) {
+        h.obj.parent?.remove(h.obj);
+        /* The halves' copied skeletons hold bone textures on the graphics card (see scene.js freeBones). */
+        h.obj.traverse((o) => { if (o.isSkinnedMesh) o.skeleton?.dispose(); });
+      }
       scene.remove(split.flash);
     },
   };
