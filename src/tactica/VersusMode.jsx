@@ -8,7 +8,7 @@ import { useLobby, useLobbyMe } from "../pvp/useLobby";
 import { usePvpMatch } from "../pvp/usePvpMatch";
 import { TacticaScene, SET_BOARD } from "./scene";
 import { dressTrashBin } from "./sets/trashBin";
-import { BrassButton, MapButton, MenuButton, PromotionPicker, useViewSource, LearnHints, useLostRebuild, useBackLayer, SettingsPlank, InGameSettings } from "./ui";
+import { BrassButton, MapButton, MenuButton, PromotionPicker, useViewSource, LearnHints, useLostRebuild, useBackLayer, useHeldTap, SettingsPlank, InGameSettings } from "./ui";
 import { track } from "../utils/track";
 import { play as playSound, sting } from "./sound";
 import { applyStory } from "./bonds";
@@ -366,8 +366,10 @@ function VersusGame({ supabase, me, match, signedIn, sweetheart, pieceImgSrc, on
   const cycleRef = useRef(null);
   cycleRef.current = cycle;
   const tapRef = useRef(null);
+  const holdTap = useHeldTap(busy, over, (sq) => { if (friends.includes(sq)) tapRef.current(sq); });
   tapRef.current = (sq) => {
-    if (busy || over) return;
+    if (over) return;
+    if (busy) { holdTap(sq); return; }
     if (canMove && targets.includes(sq)) {
       if (sq === chosen) play(sq);
       else setChosen(sq);

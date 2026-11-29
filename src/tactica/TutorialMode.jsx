@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { createEngine, mFrom, mPromo, mTo, M120TO64, EMPTY } from "../engine/chessEngine";
 import { TacticaScene, SET_BOARD } from "./scene";
 import { dressTrashBin } from "./sets/trashBin";
-import { BrassButton, MapButton, MenuButton, useViewSource, useBackLayer, SettingsPlank, InGameSettings } from "./ui";
+import { BrassButton, MapButton, MenuButton, useViewSource, useBackLayer, useHeldTap, SettingsPlank, InGameSettings } from "./ui";
 import { play as playSound, playMusic, stopMusic } from "./sound";
 import { applyStory } from "./bonds";
 
@@ -190,8 +190,9 @@ export default function TutorialMode({ pieceImgSrc, sweetheart, onExit }) {
     setView("close");
   };
   const tapRef = useRef(null);
+  const holdTap = useHeldTap(busy, step, (sq) => { if (friends.includes(sq)) tapRef.current(sq); });
   tapRef.current = (sq) => {
-    if (busy) return;
+    if (busy) { holdTap(sq); return; }
     if (canMove && targets.includes(sq)) {
       if (sq === chosen) play(sq, "tap");
       else setChosen(sq);

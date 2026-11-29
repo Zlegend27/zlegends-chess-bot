@@ -6,7 +6,7 @@ import { gameResult, resultSentence } from "../utils/gameResult";
 import { loadSetting, saveSetting } from "../utils/storage";
 import { TacticaScene, SET_BOARD } from "./scene";
 import { dressTrashBin } from "./sets/trashBin";
-import { BrassButton, MapButton, MenuButton, PromotionPicker, useViewSource, LearnHints, useLostRebuild, useBackLayer, SettingsPlank, InGameSettings } from "./ui";
+import { BrassButton, MapButton, MenuButton, PromotionPicker, useViewSource, LearnHints, useLostRebuild, useBackLayer, useHeldTap, SettingsPlank, InGameSettings } from "./ui";
 import { play as playSound, sting } from "./sound";
 import { applyStory } from "./bonds";
 import { useBestMove, scoreLabel } from "../utils/useBestMove";
@@ -487,8 +487,10 @@ export default function BotMode({ pieceImgSrc, sweetheart, onExit, self = false 
   const cycleRef = useRef(null);
   cycleRef.current = cycle;
   const tapRef = useRef(null);
+  const holdTap = useHeldTap(busy, stage, (sq) => { if (friends.includes(sq)) tapRef.current(sq); });
   tapRef.current = (sq) => {
-    if (busyRef.current || stage !== "playing") return;
+    if (stage !== "playing") return;
+    if (busyRef.current) { holdTap(sq); return; }
     if (canMove && targets.includes(sq)) {
       if (sq === chosen) play(sq);
       else setChosen(sq);

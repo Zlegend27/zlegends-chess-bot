@@ -14,6 +14,27 @@ import { soundOn, setSoundOn, onSoundChange, soundLevel, setSoundLevel, musicVol
    backLayer(). Nothing registered: TacticaPage decides (the menu, then out). */
 const layers = [];
 /** While `active`, Back (or Escape) calls `onBack` instead of leaving. */
+/** A tap on one of your characters while a move is still playing out used
+ *  to be dropped, so a quick player had to tap again, sometimes three or
+ *  four times. Now it's kept, and replayed the moment the move is over if
+ *  it came in the last 1.5 s and the same position (`key`) is still being
+ *  played. `replay` decides what to do with it (the modes only replay
+ *  picking a character, never a move). Returns the function that keeps a
+ *  tap. */
+export function useHeldTap(busy, key, replay) {
+  const held = useRef(null);
+  const replayRef = useRef(replay);
+  replayRef.current = replay;
+  useEffect(() => {
+    if (busy) return;
+    const tap = held.current;
+    held.current = null;
+    if (tap && tap.key === key && performance.now() - tap.at < 1500) replayRef.current(tap.sq);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [busy]);
+  return (sq) => { held.current = { sq, at: performance.now(), key }; };
+}
+
 export function useBackLayer(active, onBack) {
   const ref = useRef(onBack);
   ref.current = onBack;

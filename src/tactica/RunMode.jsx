@@ -7,7 +7,7 @@ import { judgePuzzleMove } from "../utils/puzzleSession";
 import { TacticaScene, SET_BOARD } from "./scene";
 import { dressTrashBin, placeEscapeProps } from "./sets/trashBin";
 import { artSettled } from "./sets/art";
-import { BrassButton, MapButton, MenuButton, useViewSource, LearnHints, useLostRebuild, useBackLayer, SettingsPlank, InGameSettings } from "./ui";
+import { BrassButton, MapButton, MenuButton, useViewSource, LearnHints, useLostRebuild, useBackLayer, useHeldTap, SettingsPlank, InGameSettings } from "./ui";
 import { play as playSound, buzz, setScore as setMusicMood, playMusic, stopMusic, preloadMusic, prepareMusic, duckMusic, muffleMusic, musicNow } from "./sound";
 import { track } from "../utils/track";
 import { makeEscape, movesOf, apply, escaped, strikerOf, piecesOf, fenOf, escapeClock, closeRing, outerRing, ringSquares, allStuck } from "./escape";
@@ -1185,8 +1185,10 @@ export default function RunMode({ pieceImgSrc, sweetheart, best, onBest, display
   const cycleRef = useRef(null);
   cycleRef.current = cycle;
   const tapRef = useRef(null);
+  const holdTap = useHeldTap(busy, puzzle, (sq) => { if (friends.includes(sq)) tapRef.current(sq); });
   tapRef.current = (sq) => {
-    if (busyRef.current || stage !== "playing") return;
+    if (stage !== "playing") return;
+    if (busyRef.current) { holdTap(sq); return; }
     if (canMove && targets.includes(sq)) {
       if (sq === chosen) play(sq);
       else setChosen(sq);

@@ -2156,15 +2156,43 @@ export class TacticaScene {
       const rect = this.canvas.getBoundingClientRect();
       raycaster.setFromCamera(new THREE.Vector2(((e.clientX - rect.left) / rect.width) * 2 - 1, -((e.clientY - rect.top) / rect.height) * 2 + 1), this.camera);
     };
-    /* Every character body under the finger, nearest first. */
-    /* Every character body under the finger, nearest first, and where the
-       finger met each one. */
-    const pieceHits = () => {
+    /* Every character the finger could mean, best match first, and where
+       the finger met each invisible tap column it went through. The tap
+       columns are wide and tall, so from the usual angle a character's
+       column covers the lower half of the one standing behind it: ordering
+       by column depth picked the front one for most taps on the back one.
+       So each character is scored by how far the finger is from its outline
+       on screen (a tapered shape from its feet to near its head), in its
+       own widths, and the closest outline comes first. A finger just beside
+       a character (within a third of its width) still counts. */
+    const pieceHits = (e) => {
       const points = new Map();
       for (const h of raycaster.intersectObjects([...this.pieces.values()].map((v) => v.hit))) {
         if (!points.has(h.object.userData.sq)) points.set(h.object.userData.sq, h.point.clone());
       }
-      return points;
+      const rect = this.canvas.getBoundingClientRect();
+      const px = e.clientX - rect.left, py = e.clientY - rect.top;
+      const right = new THREE.Vector3().setFromMatrixColumn(this.camera.matrixWorld, 0);
+      const v = new THREE.Vector3();
+      const project = (at, side) => {
+        v.copy(at).addScaledVector(right, side).project(this.camera);
+        return v.z > 1 ? null : [((v.x + 1) / 2) * rect.width, ((1 - v.y) / 2) * rect.height];
+      };
+      const score = new Map();
+      for (const [sq, entry] of this.pieces) {
+        if (!entry.group.visible) continue;
+        const base = entry.group.position.clone().setY(entry.group.position.y + 0.05);
+        const top = base.clone().setY(base.y + (TAP_HEIGHT[entry.kind] ?? 1.4) * 0.9);
+        const b = project(base, 0), t = project(top, 0), bw = project(base, 0.34), tw = project(top, 0.22);
+        if (!b || !t || !bw || !tw) { if (points.has(sq)) score.set(sq, 1); continue; }
+        const wb = Math.hypot(bw[0] - b[0], bw[1] - b[1]), wt = Math.hypot(tw[0] - t[0], tw[1] - t[1]);
+        const sx = t[0] - b[0], sy = t[1] - b[1];
+        const k = Math.max(0, Math.min(1, ((px - b[0]) * sx + (py - b[1]) * sy) / (sx * sx + sy * sy || 1)));
+        const d = Math.hypot(px - (b[0] + k * sx), py - (b[1] + k * sy)) / Math.max(1, wb + (wt - wb) * k);
+        if (d < 1.33 || points.has(sq)) score.set(sq, d);
+      }
+      const order = [...score.keys()].sort((a, c) => score.get(a) - score.get(c));
+      return { order, points };
     };
     let down = null, drag = null, lastTap = null;
     /* Turning the view: with a character selected, one finger held down
@@ -2256,8 +2284,7 @@ export class TacticaScene {
       /* What a tap means is fixed where the finger lands, not where it lifts:
          a fast tap drifts, sometimes onto the next square or off the board. */
       const tile = raycaster.intersectObjects(this.tiles)[0]?.object.userData.sq ?? null;
-      const points = pieceHits();
-      const hits = [...points.keys()];
+      const { order: hits, points } = pieceHits(e);
       down = { id: e.pointerId, x: e.clientX, y: e.clientY, sq: hits[0] ?? null, hits, points, tile, at: performance.now() };
     };
     this.onMove = (e) => {
@@ -2335,8 +2362,10 @@ export class TacticaScene {
         return;
       }
       if (Math.abs(dx) > SWIPE_PX && Math.abs(dx) > Math.abs(dy)) { this.swiped(dx < 0 ? 1 : -1); return; }
-      const quick = performance.now() - pressed.at < QUICK_TAP_MS;
-      if (Math.hypot(dx, dy) > (quick ? QUICK_TAP_SLOP_PX : TAP_SLOP_PX)) return;
+      /* A slow tap may drift as far as a quick one: no other gesture here
+         is a short slow slide (a swipe is caught above, a drag never gets
+         this far), and the stricter limit dropped taps from wobbly fingers. */
+      if (Math.hypot(dx, dy) > QUICK_TAP_SLOP_PX) return;
       /* A tap on a character means that character (an enemy on a glowing
          square is that square anyway); otherwise the square the finger landed
          on. While a character is selected, a glowing square under the finger
