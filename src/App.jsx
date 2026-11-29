@@ -1186,6 +1186,13 @@ export default function ZlegendsBot() {
     };
   }, [eng]);
 
+  /* Bot games, for the site numbers: "game_start" on the first move,
+     "game_end" when it's decided or left (a new game, quitting, another
+     mode). Starts with no end are games closed with the page. */
+  const trackGameEnd = (over, plies) => track("game_end", {
+    bot: difficultyRef.current.id, reason: over.reason ?? null, plies,
+    won: over.winner == null ? null : over.winner === playerColorRef.current,
+  });
   const engineSearchIdRef = useRef(0);
   const engineMove = useCallback((currentMoveList) => {
     setThinking(true);
@@ -1204,6 +1211,7 @@ export default function ZlegendsBot() {
       rerender();
     };
     const diff = difficultyRef.current;
+    if (currentMoveList.length === 0) track("game_start", { bot: diff.id, side: "black" });
     const botColorNow = -playerColorRef.current;
     const whiteEvalNow = eng.evalWhite();
     const botAdvantagePawns = (botColorNow === 1 ? whiteEvalNow : -whiteEvalNow) / 100;
@@ -1228,6 +1236,7 @@ export default function ZlegendsBot() {
         setResult(over);
         if (over) {
           setReviewIndex(eng.plyCount());
+          trackGameEnd(over, newMoveList.length);
           const isRankBot = difficultyRef.current.id === "rank";
           saveGame({
             difficultyLabel: difficultyRef.current.label, playerColor: playerColorRef.current, moveList: newMoveList,
@@ -1425,6 +1434,7 @@ export default function ZlegendsBot() {
   };
 
   const playMove = useCallback((m) => {
+    if (moveListRef.current.length === 0) track("game_start", { bot: difficultyRef.current.id, side: "white" });
     const cap = isCaptureMove(m);
     const san = eng.sanOf(m);
     eng.make(m);
@@ -1439,6 +1449,7 @@ export default function ZlegendsBot() {
     setResult(over);
     if (over) {
       setReviewIndex(eng.plyCount());
+      trackGameEnd(over, newMoveList.length);
       const isRankBot = difficultyRef.current.id === "rank";
       saveGame({
         difficultyLabel: difficultyRef.current.label, playerColor: playerColorRef.current, moveList: newMoveList,
@@ -1581,6 +1592,7 @@ export default function ZlegendsBot() {
      (winner:null would otherwise count as a draw). */
   const maybeSaveAbandonedGame = () => {
     if (mode !== "play" || result || activePuzzle || quizOpening || spectateMode || pastedGame) return;
+    if (moveListRef.current.length > 0) trackGameEnd({ reason: "Left" }, moveListRef.current.length);
     if (moveListRef.current.length < 8) return;
     const isRankBot = difficultyRef.current.id === "rank";
     saveGame({

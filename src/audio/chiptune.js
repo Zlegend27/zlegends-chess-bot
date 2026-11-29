@@ -46,6 +46,19 @@ export function createAudio(initialTrackIdx = 0, initialVolume = 0.6, initialSfx
     }
     if (st.ctx.state === "suspended") st.ctx.resume();
   };
+  /* A sound effect before any sound has played: starting the browser's
+     audio takes about 300 ms on a computer and more on a phone, and doing
+     it inside the tap froze the first move of every game for that long
+     (the slowest tap on the site). The first sound waits until just after
+     the screen has updated instead; the rest play at once. */
+  const ready = (again) => {
+    if (st.ctx) { ensure(); return true; }
+    if (!st.starting) {
+      st.starting = true;
+      requestAnimationFrame(() => setTimeout(() => { st.starting = false; ensure(); again(); }, 0));
+    }
+    return false;
+  };
   const voice = (freq, t, dur, type, g0, output = st.master) => {
     const o = st.ctx.createOscillator(), g = st.ctx.createGain();
     o.type = type; o.frequency.value = freq;
@@ -108,12 +121,12 @@ export function createAudio(initialTrackIdx = 0, initialVolume = 0.6, initialSfx
   st.setVolume = v => { st.volume = v; if (st.master) st.master.gain.value = v; };
   st.setSfxOn = on => { st.sfxOn = on; if (st.sfx) st.sfx.gain.value = on ? SFX_LEVEL : 0; };
   st.sfxMove = () => {
-    ensure();
+    if (!ready(() => st.sfxMove())) return;
     const t = st.ctx.currentTime;
     voice(520, t, 0.07, "triangle", 0.14, st.sfx);
   };
   st.sfxCapture = () => {
-    ensure();
+    if (!ready(() => st.sfxCapture())) return;
     const t = st.ctx.currentTime;
     const o = st.ctx.createOscillator(), g = st.ctx.createGain();
     o.type = "sawtooth";
@@ -125,7 +138,7 @@ export function createAudio(initialTrackIdx = 0, initialVolume = 0.6, initialSfx
     o.start(t); o.stop(t + 0.2);
   };
   st.sfxWrong = () => {
-    ensure();
+    if (!ready(() => st.sfxWrong())) return;
     const t = st.ctx.currentTime;
     const o = st.ctx.createOscillator(), g = st.ctx.createGain();
     o.type = "square";
@@ -139,7 +152,7 @@ export function createAudio(initialTrackIdx = 0, initialVolume = 0.6, initialSfx
   /* Checkmate, timed to KingShatter: the crack creeps with small ticks, then
      the king breaks with a snap and a thud and crumbles. */
   st.sfxCheckmate = () => {
-    ensure();
+    if (!ready(() => st.sfxCheckmate())) return;
     const t = st.ctx.currentTime;
     const rate = st.ctx.sampleRate;
     const noise = st.ctx.createBuffer(1, rate * 0.5, rate);
@@ -170,7 +183,7 @@ export function createAudio(initialTrackIdx = 0, initialVolume = 0.6, initialSfx
   };
   /* Puzzle Rush clock hitting zero -- two-note alarm buzz. */
   st.sfxTimeUp = () => {
-    ensure();
+    if (!ready(() => st.sfxTimeUp())) return;
     const t = st.ctx.currentTime;
     [0, 0.16].forEach(off => {
       const o = st.ctx.createOscillator(), g = st.ctx.createGain();
@@ -185,7 +198,7 @@ export function createAudio(initialTrackIdx = 0, initialVolume = 0.6, initialSfx
   };
   /* Rush milestone (every 50 solved) -- rising major arpeggio. */
   st.sfxWin = () => {
-    ensure();
+    if (!ready(() => st.sfxWin())) return;
     const t = st.ctx.currentTime;
     [523.25, 659.25, 783.99, 1046.5].forEach((freq, i) => {
       voice(freq, t + i * 0.09, 0.3, "triangle", 0.16, st.sfx);

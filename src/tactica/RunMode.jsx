@@ -9,7 +9,7 @@ import { dressTrashBin, placeEscapeProps } from "./sets/trashBin";
 import { artSettled } from "./sets/art";
 import { BrassButton, MapButton, MenuButton, useViewSource, LearnHints, useLostRebuild, useBackLayer, useHeldTap, SettingsPlank, InGameSettings } from "./ui";
 import { play as playSound, buzz, setScore as setMusicMood, playMusic, stopMusic, preloadMusic, prepareMusic, duckMusic, muffleMusic, musicNow } from "./sound";
-import { track } from "../utils/track";
+import { track, flushEvents } from "../utils/track";
 import { makeEscape, movesOf, apply, escaped, strikerOf, piecesOf, fenOf, escapeClock, closeRing, outerRing, ringSquares, allStuck } from "./escape";
 import { loadSetting, saveSetting } from "../utils/storage";
 import { noteTacticaChange } from "./accountSync.js";
@@ -886,6 +886,26 @@ export default function RunMode({ pieceImgSrc, sweetheart, best, onBest, display
       healthBefore: start.health, healthAfter: healthRef.current, challenge: effect?.kind === "challenge" ? effect.id : null,
     });
   };
+  /* A run left without finishing it (back to the menu, another page, the
+     app closed) used to send nothing, so the numbers only knew of runs that
+     were lost or quit. It's counted now, as "left". */
+  const leftRef = useRef(null);
+  leftRef.current = () => {
+    const r = runRef.current;
+    if (!r?.startedAt || r.preview || r.leftTracked || ["intro", "over", "credits"].includes(stage)) return;
+    r.leftTracked = true;
+    trackFloor("left");
+    track("tactica_run_end", {
+      score, floor, world: worldOf(floor).id, from: r.from, how: "left", health: healthRef.current, hard,
+      wrong: r.wrong, rushes: r.rushes, challenge: effect?.kind === "challenge" ? effect.id : null,
+    });
+    flushEvents();
+  };
+  useEffect(() => {
+    const onHide = () => leftRef.current();
+    window.addEventListener("pagehide", onHide);
+    return () => { window.removeEventListener("pagehide", onHide); leftRef.current(); };
+  }, []);
   useEffect(() => {
     if (stage !== "over") return;
     const beat = fullRun && score > (best || 0);

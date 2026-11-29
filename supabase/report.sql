@@ -10,7 +10,7 @@ visit as (
     min(created_at) as started,
     max(created_at) - min(created_at) as length,
     count(*) filter (where name = 'page') as pages,
-    bool_or(name in ('puzzle', 'text_puzzle', 'review_run', 'lesson_open', 'trainer_open', 'tactica_mode', 'pvp_end', 'blind_drill_start', 'rankbot_feel')) as did_something,
+    bool_or(name in ('puzzle', 'text_puzzle', 'review_run', 'lesson_open', 'trainer_open', 'tactica_mode', 'pvp_end', 'blind_drill_start', 'rankbot_feel', 'game_start')) as did_something,
     min(detail->>'view') filter (where name = 'app_open') as landed_on,
     min(detail->>'referrer') filter (where name = 'app_open') as referrer,
     bool_or((detail->>'width')::int < 768) filter (where name = 'app_open') as phone,
@@ -63,10 +63,24 @@ select jsonb_pretty(jsonb_build_object(
     select (detail->>'floor')::int as floor,
       count(*) filter (where detail->>'how' = 'cleared') as cleared,
       count(*) filter (where detail->>'how' <> 'cleared') as ended_here,
+      count(*) filter (where detail->>'how' in ('lost', 'ended')) as lost_here,
+      count(*) filter (where detail->>'how' = 'quit') as quit_here,
+      count(*) filter (where detail->>'how' = 'left') as left_here,
       round(avg((detail->>'seconds')::numeric)) as secs,
       round(avg((detail->>'wrong')::numeric), 2) as wrong,
       round(avg((detail->>'healthBefore')::numeric - (detail->>'healthAfter')::numeric), 1) as health_lost
     from ev where name = 'tactica_floor' group by 1) f),
+  'tactica_run_endings', (select jsonb_agg(t order by t.runs desc) from (
+    select coalesce(detail->>'how', '(none)') as how, count(*) as runs, round(avg((detail->>'floor')::numeric), 1) as avg_floor
+    from ev where name = 'tactica_run_end' group by 1) t),
+  'bot_games', (select jsonb_agg(g order by g.started desc) from (
+    select coalesce(detail->>'bot', '?') as bot,
+      count(*) filter (where name = 'game_start') as started,
+      count(*) filter (where name = 'game_end' and detail->>'reason' <> 'Left') as finished,
+      count(*) filter (where name = 'game_end' and detail->>'reason' = 'Left') as left_mid_game,
+      count(*) filter (where name = 'game_end' and (detail->>'won')::boolean) as player_won,
+      round(avg((detail->>'plies')::numeric) filter (where name = 'game_end'), 1) as avg_plies
+    from ev where name in ('game_start', 'game_end') group by 1) g),
   'tactica_errors', (select jsonb_agg(t order by t.times desc) from (
     select left(coalesce(detail->>'message', detail::text), 160) as message, count(*) as times
     from ev where name = 'tactica_error' group by 1 order by 2 desc limit 10) t),
