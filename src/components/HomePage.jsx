@@ -53,7 +53,7 @@ export default function HomePage({ onEnter, onPlay, onQuickPlay, hasLiveGame, sw
           </span>
           <span className="min-w-0">
             <span className={"block text-sm font-bold " + T.ink}>Game Review</span>
-            <span className={"mt-1 block text-xs leading-relaxed " + T.dimText}>Paste any game, even one from Chess.com or Lichess, and see every move graded.</span>
+            <span className={"mt-1 block text-xs leading-relaxed " + T.dimText}>Review your Chess.com games FOR FREE, just type your username!</span>
           </span>
         </button>
 
