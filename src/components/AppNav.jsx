@@ -128,6 +128,14 @@ export function AppHeader({ section, onSection, profile, avatar, email, sweethea
   /* Bumped by nudgeAccount(): the Log in button hops once (keyed, so it replays). */
   const [hop, setHop] = useState(0);
   useEffect(() => onAccountNudge(() => setHop((n) => n + 1)), []);
+  /* The first hop of a visit also says why, for a few seconds. */
+  const [why, setWhy] = useState(false);
+  useEffect(() => {
+    if (hop !== 1 || profile) return;
+    setWhy(true);
+    const t = setTimeout(() => setWhy(false), 3500);
+    return () => clearTimeout(t);
+  }, [hop, profile]);
   const T = themeFor(sweetheart, dark);
   const surface = surfaceFor(sweetheart, dark);
   const focus = `focus-visible:outline-none focus-visible:ring-2 ${T.ring}`;
@@ -167,6 +175,11 @@ export function AppHeader({ section, onSection, profile, avatar, email, sweethea
             >
               Log in
             </button>
+          )}
+          {!profile && why && (
+            <span role="status" className={`tacticaNote pointer-events-none absolute right-0 top-full mt-1 whitespace-nowrap rounded-lg border ${T.cardBorder} ${surface} px-2.5 py-1.5 text-xs font-bold ${T.ink} shadow-lg`}>
+              Log in to keep your games and rating
+            </span>
           )}
           <button
             type="button"

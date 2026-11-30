@@ -57,6 +57,16 @@ export default function GameHistoryPage({ onBack, onOpenSaved, profile, onSignIn
     <SubPage onBack={onBack} sweetheart={sweetheart}>
       <h1 className="boxHead m-0">Game History</h1>
 
+      {/* Not logged in, with games: what an account would keep, up top. */}
+      {!profile && games?.length > 0 && (
+        <div className={`flex items-center gap-3 rounded-xl border ${T.cardBorder} px-3 py-2`}>
+          <p className={"m-0 flex-1 text-sm " + T.ink}>
+            {more ? "These games are" : games.length === 1 ? "This game is" : `These ${games.length} games are`} only on this device.
+          </p>
+          <button type="button" className="btn ghost" style={{ minHeight: 36, padding: "6px 12px", fontSize: 12 }} onClick={onSignIn}>Log in to keep them</button>
+        </div>
+      )}
+
       {games === null ? (
         <p className={"m-0 text-sm " + T.dimText} role="status">Loading…</p>
       ) : games.length === 0 && !error ? (
@@ -94,7 +104,7 @@ export default function GameHistoryPage({ onBack, onOpenSaved, profile, onSignIn
         </div>
       )}
 
-      {!profile && (
+      {!profile && !(games?.length > 0) && (
         <p className={"m-0 text-xs " + T.dimText}>
           These are the games played in this browser. <button type="button" className={"cursor-pointer border-0 bg-transparent p-0 text-xs font-bold underline " + T.interactiveText} onClick={onSignIn}>Log in</button> to keep them on every device.
         </p>

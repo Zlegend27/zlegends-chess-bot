@@ -3,6 +3,7 @@ import StarField from "./StarField";
 import PixelAvatar, { ZPAL, ZPIX, TPAL, TPIX } from "./PixelAvatar";
 import { getUiTheme } from "../utils/uiTheme";
 import ConfirmModal from "./ConfirmModal";
+import PageGuide from "./PageGuide";
 import { cburnettPieceSvgUrl } from "../utils/cburnettPieceSvg";
 
 /* Small line icons for the modes without a character of their own. */
@@ -14,6 +15,16 @@ const MicIcon = () => (
 const TvIcon = () => (
   <svg width="30" height="30" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
     <path d="M21 6h-7.59l3.29-3.29L16 2l-4 4-4-4-.71.71L10.59 6H3a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h18a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2zm0 13H3V8h18zM9 10v7l6-3.5z" />
+  </svg>
+);
+
+/* Play with yourself: a fist gripping a pawn (you, moving both sides). */
+const FistPawn = () => (
+  <svg width="40" height="40" viewBox="0 0 40 40" aria-hidden="true" className="shrink-0">
+    <image href={cburnettPieceSvgUrl(1, true)} x="3" y="-3" width="34" height="34" />
+    <path d="M11 23h17a3.5 3.5 0 0 1 3.5 3.5v5a6 6 0 0 1-6 6H15a6 6 0 0 1-6-6v-6.5a2 2 0 0 1 2-2z" fill="#F2C9A0" stroke="#3B1E7A" strokeWidth="1.5" strokeLinejoin="round" />
+    <path d="M16 23v4.5M21 23v4.5M26 23v4.5" stroke="#3B1E7A" strokeWidth="1.3" strokeLinecap="round" />
+    <path d="M10 31.5c4-2.6 9.5-2.6 13.5-.6" fill="none" stroke="#3B1E7A" strokeWidth="1.5" strokeLinecap="round" />
   </svg>
 );
 
@@ -30,17 +41,20 @@ export default function PlayPage({ levels, hasLiveGame, onPick, onResume, onQuit
   const [quitting, setQuitting] = useState(false);
   const card = `rounded-2xl border ${T.cardBorder} ${T.panelBg} backdrop-blur-sm`;
   const focus = `focus-visible:outline-none focus-visible:ring-2 ${T.ring}`;
-  /* Every mode reads the same way: an icon, its name, one line. */
+  /* Every mode reads the same way: an icon, its name, and maybe one line;
+     every row is the same height, with or without the line. */
   const label = (name, desc) => (
     <span className="flex flex-1 flex-col">
       <span className={"text-base font-bold " + T.ink}>{name}</span>
-      <span className={"mt-0.5 text-xs leading-relaxed " + T.dimText}>{desc}</span>
+      {desc && <span className={"mt-0.5 text-xs leading-relaxed " + T.dimText}>{desc}</span>}
     </span>
   );
+  const row = "flex h-[76px] w-full items-center gap-3 px-4 text-left";
 
   return (
     <div className="root">
       <StarField sweetheart={sweetheart} />
+      <PageGuide page="play" className="mb-3" />
       <div className="relative z-10 flex w-full max-w-md flex-col gap-3">
         {hasLiveGame && (
           <div className="flex gap-2">
@@ -62,10 +76,10 @@ export default function PlayPage({ levels, hasLiveGame, onPick, onResume, onQuit
             type="button"
             aria-expanded={open}
             onClick={() => setOpen((o) => !o)}
-            className={`flex w-full items-center gap-3 rounded-2xl bg-transparent p-4 text-left ${focus}`}
+            className={`${row} rounded-2xl bg-transparent ${focus}`}
           >
             <PixelAvatar rows={ZPIX} pal={ZPAL} size={40} />
-            {label("Play vs Bot", "From a bot that plays like you to full engine strength.")}
+            {label("Play vs Bot")}
             <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"
               className={`${T.dimText} transition-transform ${open ? "rotate-180" : ""}`}>
               <path d="M7.41 8.59 12 13.17l4.59-4.58L18 10l-6 6-6-6z" />
@@ -97,14 +111,14 @@ export default function PlayPage({ levels, hasLiveGame, onPick, onResume, onQuit
         <button
           type="button"
           onClick={onTactica}
-          className={`${card} flex w-full cursor-pointer items-center gap-3 p-4 text-left transition hover:-translate-y-0.5 ${focus}`}
+          className={`${card} ${row} cursor-pointer transition hover:-translate-y-0.5 ${focus}`}
         >
           <PixelAvatar rows={TPIX} pal={TPAL} size={40} />
           {label("Chess Tactica", "A 3D story adventure with living chess pieces.")}
         </button>
 
         {/* 1v1: Zlegend squaring up to a pawn. Opens the lobby. */}
-        <button type="button" onClick={onLobby} className={`${card} flex w-full cursor-pointer items-center gap-3 p-4 text-left transition hover:-translate-y-0.5 ${focus}`}>
+        <button type="button" onClick={onLobby} className={`${card} ${row} cursor-pointer transition hover:-translate-y-0.5 ${focus}`}>
           <span className="flex shrink-0 items-center" aria-hidden="true">
             <PixelAvatar rows={ZPIX} pal={ZPAL} size={40} />
             <svg width="18" height="18" viewBox="0 0 24 24" className={"-mx-0.5 " + T.accentText} fill="currentColor">
@@ -112,16 +126,13 @@ export default function PlayPage({ levels, hasLiveGame, onPick, onResume, onQuit
             </svg>
             <img src={cburnettPieceSvgUrl(1, false)} alt="" width="36" height="36" style={{ transform: "scaleX(-1)" }} />
           </span>
-          {label("1v1", "Play a real person online, or invite a friend.")}
+          {label("1v1", "Play a real person, or invite a friend.")}
         </button>
 
         {/* Play with yourself: move both sides to try out ideas. */}
-        <button type="button" onClick={onSelf} className={`${card} flex w-full cursor-pointer items-center gap-3 p-4 text-left transition hover:-translate-y-0.5 ${focus}`}>
-          <span className="relative block shrink-0" style={{ width: 40, height: 40 }} aria-hidden="true">
-            <img src={cburnettPieceSvgUrl(6, true)} alt="" width="30" height="30" className="absolute top-0 left-0" />
-            <img src={cburnettPieceSvgUrl(6, false)} alt="" width="30" height="30" className="absolute right-0 bottom-0" />
-          </span>
-          {label("Play with yourself", "Move both sides to try out ideas.")}
+        <button type="button" onClick={onSelf} className={`${card} ${row} cursor-pointer transition hover:-translate-y-0.5 ${focus}`}>
+          <FistPawn />
+          {label("Play with yourself")}
         </button>
 
         {OTHER_MODES.map((m) => (
@@ -129,7 +140,7 @@ export default function PlayPage({ levels, hasLiveGame, onPick, onResume, onQuit
             key={m.id}
             type="button"
             onClick={() => onMode(m.id)}
-            className={`${card} flex w-full cursor-pointer items-center gap-3 p-4 text-left transition hover:-translate-y-0.5 ${focus}`}
+            className={`${card} ${row} cursor-pointer transition hover:-translate-y-0.5 ${focus}`}
           >
             <span className={"flex size-10 shrink-0 items-center justify-center " + T.accentText}><m.Icon /></span>
             {label(m.label, m.desc)}

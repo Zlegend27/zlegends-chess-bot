@@ -95,6 +95,11 @@ export default function ProfilePage({ profile, account, rating, displayName, onS
           {rating != null ? <><b style={{ color: "var(--cyan)" }}>~{rating} Elo</b>. </> : "Unrated so far. "}
           <span className={T.dimText}>It comes from games against Rank Bot and ranked 1v1 games; nothing else changes it.</span>
         </p>
+        {!profile && rating != null && (
+          <p className={"m-0 text-sm " + T.dimText}>
+            It's only on this device for now. <button type="button" className={"cursor-pointer border-0 bg-transparent p-0 text-sm font-bold underline " + T.interactiveText} onClick={onSignIn}>Log in</button> to keep it everywhere.
+          </p>
+        )}
       </div>
 
       <button type="button" className="btn ghost" style={{ width: "100%" }} onClick={onYourGames}>Game history</button>

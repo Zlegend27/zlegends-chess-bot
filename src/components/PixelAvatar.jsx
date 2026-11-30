@@ -148,26 +148,17 @@ export default function PixelAvatar({ rows, pal, size, className }) {
   );
 }
 
-/* Zlegend2700's face, blindfolded, for the Blind Chess Trainer: drawn for
-   small sizes (his full avatar is mostly hood, and cropped that small it read
-   as a hat). Spiky green hair, the gold band with its amber gem, his blue
-   face, a dark blindfold knotted at the side, and his grin. */
-export const ZBLIND_PAL = { o: "#160a26", h: "#7fdc6a", H: "#4fae4a", l: "#b8f08a", g: "#f2c14a", a: "#ff9a1f", f: "#4fb4d4", F: "#3a8fae", b: "#1d1033", B: "#43306e", w: "#ffffff", m: "#6a1626" };
-export const ZBLIND = [
-  "...o.....o......",
-  "..olo...olo..o..",
-  ".olhho.olhhoolo.",
-  ".ohhhhohhhhhhho.",
-  "ohhlhhhhhlhhhhho",
-  "ohhhhHhhhhHhhhho",
-  "oggggggaagggggo.",
-  "offffffffffffffo",
-  "oBBBBBBBBBBBBBBoBo",
-  "obbbbbbbbbbbbbbbbo",
-  "offffffffffffffob.",
-  "offFfffffffffFfo..",
-  ".offwwwwwwwwffo...",
-  ".offfwmwmwmwffo...",
-  "..offfffffffoo....",
-  "...oooooooooo.....",
-];
+/* Zlegend2700's own sprite (ZPIX), cropped to his hooded face, with a dark
+   blindfold over his eyes knotted at the side: the Blind Chess Trainer's
+   button on Learn. Made from ZPIX so it always matches him. */
+export const ZBLINDFOLD_PAL = { ...ZPAL, B: "#1d1033", L: "#4a3a78" };
+export const ZBLINDFOLD = (() => {
+  const rows = ZPIX.map((r) => [...r]);
+  for (let x = 8; x <= 23; x++) {
+    if (rows[14][x] !== ".") rows[14][x] = "L";
+    if (rows[15][x] !== ".") rows[15][x] = "B";
+    if (rows[16][x] !== ".") rows[16][x] = "B";
+  }
+  for (const [y, x] of [[15, 24], [16, 25], [17, 25], [17, 26], [18, 26]]) rows[y][x] = "B";
+  return rows.slice(3, 23).map((r) => r.slice(6, 26).join(""));
+})();

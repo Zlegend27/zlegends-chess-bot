@@ -8,7 +8,8 @@ import LessonPlayer from "./LessonPlayer";
 const OpeningTrainer = lazy(() => import("./openings/OpeningTrainer"));
 import { LESSONS } from "../data/lessons";
 import { PUBLISHED_GUIDES } from "../data/guides";
-import PixelAvatar, { ZBLIND, ZBLIND_PAL } from "./PixelAvatar";
+import PixelAvatar, { ZBLINDFOLD, ZBLINDFOLD_PAL } from "./PixelAvatar";
+import PageGuide from "./PageGuide";
 
 /* The Opening Trainer's icon: a pawn stepping through an open door. */
 function OpeningDoorIcon() {
@@ -112,13 +113,16 @@ export default function LessonsPage({ onOpenings, onBlind, sweetheart }) {
 
   /* One course in the list: its picture if it has one, name, line, and how
      much of it is ready. */
+  /* Every Learn card is the same height (76 px), except How to play, which
+     stays a slim first row. */
+  const tall = "h-[76px]";
   const courseCard = (l) => {
     const ready = l.chapters.filter(c => !c.comingSoon).length;
     return (
       <button
         key={l.id}
         onClick={() => setLessonId(l.id)}
-        className={`flex items-center gap-3 rounded-2xl border ${T.cardBorder} ${T.panelBg} px-4 py-3 text-left backdrop-blur-sm transition hover:-translate-y-0.5 ${cardHoverBorder} focus-visible:outline-none focus-visible:ring-2 ${T.ring}`}
+        className={`flex ${l.id === "how-to-play" ? "" : tall} items-center gap-3 rounded-2xl border ${T.cardBorder} ${T.panelBg} px-4 py-3 text-left backdrop-blur-sm transition hover:-translate-y-0.5 ${cardHoverBorder} focus-visible:outline-none focus-visible:ring-2 ${T.ring}`}
       >
         {l.cover && (
           <img src={l.cover} alt="" className={`h-14 w-14 flex-none rounded-xl border ${T.cardBorder} object-cover`} />
@@ -137,7 +141,9 @@ export default function LessonsPage({ onOpenings, onBlind, sweetheart }) {
 
       {lesson && backLink("Back", () => setLessonId(null))}
 
-      <div className="hdr">
+      {!lesson && <h1 className="sr-only">Learn</h1>}
+      {!lesson && <PageGuide page="learn" />}
+      {lesson && <div className="hdr">
         <h1 style={{ fontSize: 34, display: "flex", alignItems: "center", justifyContent: "center", gap: 10, paddingRight: "0.2em", paddingBottom: "0.1em" }}>
           {/* fill is an explicit color, not currentColor: .hdr h1 sets
               color:transparent (a background-clip:text gradient-title
@@ -149,14 +155,7 @@ export default function LessonsPage({ onOpenings, onBlind, sweetheart }) {
           {lesson ? "Lessons" : "Learn"}
         </h1>
         {lesson && <div className="sub">{lesson.title}</div>}
-      </div>
-
-      {!lesson && (
-        <div className="mt-1 flex w-full max-w-md items-center gap-3">
-          <img src="/sweetheart-still.png" alt="" width="83" height="64" className="h-16 w-auto shrink-0" />
-          <p className={`relative m-0 rounded-2xl border ${T.cardBorder} ${T.panelBg} px-4 py-2.5 text-sm font-bold ${T.ink}`}>Wanna learn something?</p>
-        </div>
-      )}
+      </div>}
 
       <div className="mt-4 flex w-full max-w-md flex-col gap-3">
         {/* The beginner course leads: it's where someone new starts. */}
@@ -164,7 +163,7 @@ export default function LessonsPage({ onOpenings, onBlind, sweetheart }) {
         {!lesson && (
           <button
             onClick={() => setTrainerOpen(true)}
-            className={`rounded-2xl border ${featureBorder} bg-transparent bg-gradient-to-br ${featureGradientFrom} ${featureGradientTo} px-4 py-3 text-left backdrop-blur-sm transition hover:-translate-y-0.5 ${featureBorderHover} focus-visible:outline-none focus-visible:ring-2 ${T.ring}`}
+            className={`${tall} rounded-2xl border ${featureBorder} bg-transparent bg-gradient-to-br ${featureGradientFrom} ${featureGradientTo} px-4 py-3 text-left backdrop-blur-sm transition hover:-translate-y-0.5 ${featureBorderHover} focus-visible:outline-none focus-visible:ring-2 ${T.ring}`}
           >
             <span className="flex items-center gap-3">
               <OpeningDoorIcon />
@@ -174,9 +173,9 @@ export default function LessonsPage({ onOpenings, onBlind, sweetheart }) {
         )}
         {!lesson && onBlind && (
           <button type="button" onClick={onBlind}
-            className={`rounded-2xl border ${T.cardBorder} ${T.panelBg} px-4 py-3 text-left backdrop-blur-sm transition hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 ${T.ring}`}>
+            className={`${tall} rounded-2xl border ${T.cardBorder} ${T.panelBg} px-4 py-3 text-left backdrop-blur-sm transition hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 ${T.ring}`}>
             <span className="flex items-center gap-3">
-              <PixelAvatar rows={ZBLIND} pal={ZBLIND_PAL} size={44} className="shrink-0" />
+              <PixelAvatar rows={ZBLINDFOLD} pal={ZBLINDFOLD_PAL} size={44} className="shrink-0" />
               <span className={"font-bold " + T.ink}>Blind Chess Trainer</span>
             </span>
           </button>

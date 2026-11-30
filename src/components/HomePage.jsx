@@ -2,8 +2,6 @@ import { lazy, Suspense, useMemo, useState } from "react";
 import { PUBLISHED_GUIDES } from "../data/guides";
 import StarField from "./StarField";
 import SocialBanner from "./SocialBanner";
-import BotBubble from "./BotBubble";
-import { pickWelcomeLine } from "../utils/botLines";
 import { getUiTheme } from "../utils/uiTheme";
 import { SUPPORT_URL } from "../utils/links";
 import HomeBoardButton from "./HomeBoardButton";
@@ -17,25 +15,18 @@ const YouTubeTv = lazy(() => import("./YouTubeTv"));
    reviews are paid, so it's the thing to point at. */
 const REVIEW_ICON = "M15.5 14h-.79l-.28-.27A6.47 6.47 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z";
 
-/** The front door: the mascot's greeting, one big way straight into a game
+/** The front door: one big way straight into a game
  *  against Rank Bot (drawn on the board itself, so it feels like sitting
  *  down at it), Game Review, then the TV. Half of first visits used to
  *  leave Home without doing anything, so the first screen is one action,
  *  not a menu: the menu (AppNav.jsx) covers the full tour. Everything above
  *  the socials should fit on a phone screen. */
-export default function HomePage({ onEnter, onPlay, onQuickPlay, hasLiveGame, firstVisit, rankElo, rankGames, sweetheart, boardColors, pieceImgSrc }) {
-  /* Picked once per mount so it doesn't reroll mid-typewriter. */
-  const [dismissed, setDismissed] = useState(false);
+export default function HomePage({ onEnter, onPlay, onQuickPlay, hasLiveGame, sweetheart, boardColors, pieceImgSrc }) {
   /* "New here?": what the site is, for anyone arriving for the first time
      (and for search engines, which get the same words in the page's HTML).
      Stays until hidden. */
   const [newcomerHidden, setNewcomerHidden] = useState(() => !!loadSetting("newcomerHidden", false));
   const hideNewcomer = () => { setNewcomerHidden(true); saveSetting("newcomerHidden", true); };
-  const welcomeLine = useMemo(
-    () => pickWelcomeLine({ firstVisit, rankElo, games: rankGames }),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    []
-  );
 
   const T = useMemo(() => getUiTheme(sweetheart), [sweetheart]);
   const card = `flex w-full items-center gap-4 rounded-2xl border ${T.cardBorder} ${T.panelBg} p-3 text-left backdrop-blur-sm transition hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 ${T.ring}`;
@@ -48,9 +39,8 @@ export default function HomePage({ onEnter, onPlay, onQuickPlay, hasLiveGame, fi
           column in the middle of an empty screen. */}
       <div className="relative z-10 flex w-full flex-col items-center lg:flex-row lg:items-start lg:justify-center lg:gap-12">
       <div className="flex w-full max-w-md flex-col items-center">
-      {!dismissed && <BotBubble line={welcomeLine} onDismiss={() => setDismissed(true)} />}
 
-      <div className="relative z-10 mt-3 flex w-full max-w-md flex-col gap-3">
+      <div className="relative z-10 flex w-full max-w-md flex-col gap-3">
         {/* The board itself is the button: one tap and you're in the game. */}
         <HomeBoardButton boardColors={boardColors} pieceImgSrc={pieceImgSrc} hasLiveGame={hasLiveGame} onClick={onQuickPlay ?? onPlay} sweetheart={sweetheart} />
         <button type="button" onClick={onPlay} className={`-mt-1 self-center border-0 bg-transparent py-2 text-sm font-bold underline-offset-4 hover:underline ${T.interactiveText} focus-visible:outline-none focus-visible:ring-2 ${T.ring}`}>

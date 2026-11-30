@@ -11,7 +11,8 @@ import { charBlip } from "../utils/lessonVoice";
 
 const TYPE_MS = 18;
 
-export default function BotBubble({ line, muted = false, onDismiss, avatarSize = 40, className = "" }) {
+/* `avatar`: who's talking, if not Zlegend2700 (Sweetheart on Learn and Puzzles). */
+export default function BotBubble({ line, muted = false, onDismiss, avatarSize = 40, className = "", avatar = null }) {
   const [typedLen, setTypedLen] = useState(0);
 
   useEffect(() => {
@@ -32,7 +33,7 @@ export default function BotBubble({ line, muted = false, onDismiss, avatarSize =
 
   return (
     <div className={"botBubbleRow " + className}>
-      <PixelAvatar rows={ZPIX} pal={ZPAL} size={avatarSize} />
+      {avatar ?? <PixelAvatar rows={ZPIX} pal={ZPAL} size={avatarSize} />}
       <div className="botBubble" onClick={() => setTypedLen(line.length)}>
         {/* The whole line, invisible, holds the bubble at its final size
             from the first frame, and the typing is drawn over it: a

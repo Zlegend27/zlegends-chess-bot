@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import StarField from "./StarField";
+import PageGuide from "./PageGuide";
 import { fetchRecentGames, summarizeGame } from "../utils/gameHistory";
 import { getUiTheme } from "../utils/uiTheme";
 import { overlayOpen } from "../utils/routes";
@@ -176,6 +177,7 @@ export default function GameReviewPage({ onBack, sweetheart, onReview, onImport,
   return (
     <div className="root">
       <StarField sweetheart={sweetheart} />
+      <PageGuide page="review" className="mb-3" />
 
       <div className="hdr">
         <h1 style={{ fontSize: 34, paddingRight: "0.15em" }}>Game Review</h1>

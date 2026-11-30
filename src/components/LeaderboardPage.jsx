@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import PageGuide from "./PageGuide";
 import StarField from "./StarField";
 import { fetchLeaderboard, fetchRunLeaderboard, LOAD_FAILED, TACTICA_RUSH_SECONDS } from "../utils/leaderboard";
 import { RUSH_DURATIONS } from "../utils/rushDurations";
@@ -61,6 +62,7 @@ export default function LeaderboardPage({ initialDuration = 60, initialBoard = "
         <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20z" /></svg>
         Back
       </button>
+      <PageGuide page="leaderboard" className="mb-3" />
 
       <div className="hdr">
         <h1 style={{ fontSize: 34, display: "flex", alignItems: "center", justifyContent: "center", gap: 10 }}>
