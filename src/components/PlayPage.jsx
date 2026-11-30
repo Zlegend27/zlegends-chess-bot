@@ -18,13 +18,23 @@ const TvIcon = () => (
   </svg>
 );
 
-/* Play with yourself: a fist gripping a pawn (you, moving both sides). */
+/* Play with yourself: a fist gripping a pawn upright, the way you hold a
+   piece you are about to move: its head pokes out above the fist, its base
+   below, the fingers curled round it from the side. */
+const INK = "#3B1E7A", SKIN = "#F2C9A0", PAWN = "#F4EFFF";
 const FistPawn = () => (
   <svg width="40" height="40" viewBox="0 0 40 40" aria-hidden="true" className="shrink-0">
-    <image href={cburnettPieceSvgUrl(1, true)} x="3" y="-3" width="34" height="34" />
-    <path d="M11 23h17a3.5 3.5 0 0 1 3.5 3.5v5a6 6 0 0 1-6 6H15a6 6 0 0 1-6-6v-6.5a2 2 0 0 1 2-2z" fill="#F2C9A0" stroke="#3B1E7A" strokeWidth="1.5" strokeLinejoin="round" />
-    <path d="M16 23v4.5M21 23v4.5M26 23v4.5" stroke="#3B1E7A" strokeWidth="1.3" strokeLinecap="round" />
-    <path d="M10 31.5c4-2.6 9.5-2.6 13.5-.6" fill="none" stroke="#3B1E7A" strokeWidth="1.5" strokeLinecap="round" />
+    {/* The pawn: head and collar above the fist, its base below. */}
+    <circle cx="20" cy="6.5" r="4.6" fill={PAWN} stroke={INK} strokeWidth="1.4" />
+    <rect x="15.5" y="10.6" width="9" height="3" rx="1.2" fill={PAWN} stroke={INK} strokeWidth="1.3" />
+    <path d="M14 32h12l2.5 5.2h-17z" fill={PAWN} stroke={INK} strokeWidth="1.4" strokeLinejoin="round" />
+    {/* The fist from the side: the back of the hand, then four curled fingers stacked down the front. */}
+    <path d="M10.5 13.5h9v19.5h-9a2.5 2.5 0 0 1-2.5-2.5V16a2.5 2.5 0 0 1 2.5-2.5z" fill={SKIN} stroke={INK} strokeWidth="1.4" strokeLinejoin="round" />
+    {[13.6, 18.4, 23.2, 28].map((y) => (
+      <rect key={y} x="15" y={y} width="16.5" height="4.8" rx="2.4" fill={SKIN} stroke={INK} strokeWidth="1.3" />
+    ))}
+    {/* The thumb, wrapped over the top finger. */}
+    <path d="M9.5 15.5c3-3.2 9.5-3.6 14.5-1.6" fill="none" stroke={INK} strokeWidth="1.5" strokeLinecap="round" />
   </svg>
 );
 
