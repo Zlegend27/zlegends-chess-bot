@@ -6,10 +6,9 @@ import BotBubble from "./BotBubble";
 import { pickWelcomeLine } from "../utils/botLines";
 import { getUiTheme } from "../utils/uiTheme";
 import { SUPPORT_URL } from "../utils/links";
-import MiniBoard from "./MiniBoard";
+import HomeBoardButton from "./HomeBoardButton";
 import { loadSetting, saveSetting } from "../utils/storage";
 
-const START_FEN = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
 
 /* Below the buttons, so it loads after the first page instead of with it. */
 const YouTubeTv = lazy(() => import("./YouTubeTv"));
@@ -52,25 +51,8 @@ export default function HomePage({ onEnter, onPlay, onQuickPlay, hasLiveGame, fi
       {!dismissed && <BotBubble line={welcomeLine} onDismiss={() => setDismissed(true)} />}
 
       <div className="relative z-10 mt-3 flex w-full max-w-md flex-col gap-3">
-        {/* The whole board is the button: one tap and you're in the game. */}
-        <button type="button" onClick={onQuickPlay ?? onPlay}
-          className={`group relative block h-[232px] w-full rounded-2xl border-0 bg-transparent p-0 focus-visible:outline-none focus-visible:ring-2 ${T.ring}`}>
-          {/* The board, tilted as if you'd just sat down at it, White (you) nearest. */}
-          <span aria-hidden="true" className="pointer-events-none absolute left-1/2 top-1 transition-transform duration-500 group-hover:scale-[1.03]"
-            style={{ transform: "translateX(-50%) perspective(560px) rotateX(48deg)", transformOrigin: "50% 0", filter: "drop-shadow(0 10px 18px rgba(0,0,0,0.5))" }}>
-            <MiniBoard fen={START_FEN} colors={boardColors} pieceImgSrc={pieceImgSrc} size={228} flipped={false} label="" />
-          </span>
-          {/* The words sit on the empty middle of the board. */}
-          <span className="pointer-events-none absolute inset-x-0 top-[34%] flex flex-col items-center gap-1 px-4 text-center">
-            <span className="block text-2xl tracking-wide"
-              style={{ fontFamily: "var(--font-display)", color: "var(--yellow)", fontStyle: "italic", textShadow: "0 2px 0 #000, 0 0 14px rgba(0,0,0,0.9)" }}>
-              {hasLiveGame ? "RESUME GAME" : "PLAY RANK BOT"}
-            </span>
-            <span className="block text-xs font-bold" style={{ color: "var(--white)", textShadow: "0 1px 2px #000, 0 0 10px rgba(0,0,0,0.95)" }}>
-              {hasLiveGame ? "Your game is waiting." : "He finds your level, then plays one step above it."}
-            </span>
-          </span>
-        </button>
+        {/* The board itself is the button: one tap and you're in the game. */}
+        <HomeBoardButton boardColors={boardColors} pieceImgSrc={pieceImgSrc} hasLiveGame={hasLiveGame} onClick={onQuickPlay ?? onPlay} />
         <button type="button" onClick={onPlay} className={`-mt-1 self-center border-0 bg-transparent py-2 text-sm font-bold underline-offset-4 hover:underline ${T.interactiveText} focus-visible:outline-none focus-visible:ring-2 ${T.ring}`}>
           Play Sumthin Else
         </button>

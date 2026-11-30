@@ -1,13 +1,13 @@
 import { pieceSvgUrl } from "./chessPieceSvg";
 import { sweetheartPieceUrl } from "./sweetheartPieceSvg";
+import { cburnettPieceSvgUrl } from "./cburnettPieceSvg";
 
-/* Standard and Wood are large SVG sets (about 11 and 22 KB), and a player
-   only ever sees one set at a time, so they load when chosen rather than
-   with the first page. Until one has loaded, it draws as Classic. App.jsx
-   loads the chosen set at start (long before any board is on screen) and
-   every set when the Piece Designs picker opens, then redraws. */
+/* Standard is the default set, so it comes with the first page (about 11
+   KB): loaded on demand, a first visit drew Classic pieces for a moment and
+   then swapped them. Wood (about 22 KB) still loads when chosen; until it
+   has, it draws as Classic. App.jsx loads the chosen set at start and every
+   set when the Piece Designs picker opens, then redraws. */
 const LOADERS = {
-  standard: () => import("./cburnettPieceSvg").then((m) => m.cburnettPieceSvgUrl),
   wood: () => import("./woodPieceSvg").then((m) => m.woodPieceSvgUrl),
 };
 const loaded = {};
@@ -22,7 +22,7 @@ const lazySet = (id) => (type, isWhite) => (loaded[id] ?? pieceSvgUrl)(type, isW
 
 export const PIECE_SETS = [
   { id: "classic", label: "Classic", svgUrl: pieceSvgUrl },
-  { id: "standard", label: "Standard", svgUrl: lazySet("standard") },
+  { id: "standard", label: "Standard", svgUrl: cburnettPieceSvgUrl },
   { id: "wood", label: "Wood", svgUrl: lazySet("wood") },
   { id: "sweetheart", label: "Sweetheart", svgUrl: sweetheartPieceUrl },
 ];

@@ -4,6 +4,7 @@ import SocialLinks from "./SocialLinks";
 import AccountAvatar from "./AccountAvatar";
 import { SUPPORT_URL } from "../utils/links";
 import { getUiTheme } from "../utils/uiTheme";
+import { onAccountNudge } from "../utils/signInPrompt";
 
 /* The app's one menu. It's rendered by App.jsx above every page rather than
    by each page, so it never disappears or redraws as the player moves
@@ -124,6 +125,9 @@ function ProfileMenu({ profile, avatar, email, onClose, onSignIn, onSignOut, onP
 
 export function AppHeader({ section, onSection, profile, avatar, email, sweetheart, dark, ...menuActions }) {
   const [menuOpen, setMenuOpen] = useState(false);
+  /* Bumped by nudgeAccount(): the Log in button hops once (keyed, so it replays). */
+  const [hop, setHop] = useState(0);
+  useEffect(() => onAccountNudge(() => setHop((n) => n + 1)), []);
   const T = themeFor(sweetheart, dark);
   const surface = surfaceFor(sweetheart, dark);
   const focus = `focus-visible:outline-none focus-visible:ring-2 ${T.ring}`;
@@ -156,9 +160,10 @@ export function AppHeader({ section, onSection, profile, avatar, email, sweethea
         <div className="relative ml-auto flex items-center gap-2">
           {!profile && (
             <button
+              key={"login" + hop}
               type="button"
               onClick={menuActions.onSignIn}
-              className={`h-11 rounded-lg border ${T.cardBorder} bg-transparent px-3 text-sm font-bold ${T.ink} transition-colors hover:bg-violet/15 ${focus}`}
+              className={`h-11 rounded-lg border ${T.cardBorder} bg-transparent px-3 text-sm font-bold ${T.ink} transition-colors hover:bg-violet/15 ${focus}${hop ? " accountHop" : ""}`}
             >
               Log in
             </button>

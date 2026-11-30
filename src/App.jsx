@@ -14,7 +14,7 @@ import { pickPostGameLine, pickOpeningLine } from "./utils/botLines";
 import { signOut, watchAuthState, accountProfile, accountInfo, saveAccountName, accountRating, saveAccountRating } from "./utils/auth";
 import { storedSession } from "./utils/restApi";
 import { syncTacticaAccount } from "./tactica/accountSync";
-import { openSignIn } from "./utils/signInPrompt";
+import { openSignIn, nudgeAccount } from "./utils/signInPrompt";
 import { UNRATED_ELO } from "./utils/lobby";
 import { track } from "./utils/track";
 import { claimAnonymousData } from "./utils/accountMigration";
@@ -1094,6 +1094,7 @@ export default function ZlegendsBot() {
     setMoveGrades(grades);
     setGradeDetail({ scores, bestSans, scoreOk, plyScores, fens });
     setGrading(false);
+    if (!storedSession()) nudgeAccount();
 
     /* The report is usable now, so the close calls get their deeper look in
        the background and labels firm up as a second step. Accuracy stays on
@@ -1914,6 +1915,7 @@ export default function ZlegendsBot() {
   const finishRush = (reason) => {
     if (rushFinishedRef.current) return;
     rushFinishedRef.current = true;
+    if (!storedSession()) nudgeAccount(1500);
     /* A "next puzzle" or reply still waiting would otherwise load a new
        puzzle behind the results, replacing the final position. */
     clearTimeout(puzzleTimeoutRef.current);
@@ -2190,6 +2192,7 @@ export default function ZlegendsBot() {
          after a miss was already counted as failed once). */
       if (!(rushMode && missedAttemptRef.current)) track("puzzle", { kind: rushMode ? "rush" : puzzleBand ? "ranked" : "daily", solved: true, firstTry: puzzleFailTrackedRef.current !== activePuzzle.id, rating: activePuzzle.rating });
       setPuzzleSolved(true);
+      if (!rushMode && !storedSession()) nudgeAccount();
       try { audio.sfxCapture(); } catch { /* audio unavailable */ }
       const daily = homeDaily ?? dailyPuzzle(pz.PUZZLES);
       if (daily && activePuzzle.id === daily.id) {
@@ -2503,6 +2506,7 @@ export default function ZlegendsBot() {
   const youDiff = playerColor === 1 ? mat.diff : -mat.diff;
   useEffect(() => {
     if (!result || spectateMode || activePuzzle || rushMode || pastedGame) { setBotLine(null); return; }
+    if (!session?.user?.id) nudgeAccount(1200);
     setBotLine(pickPostGameLine({
       result,
       playerWon: result.winner === playerColor,
