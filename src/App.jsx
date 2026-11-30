@@ -10,7 +10,7 @@ import TacticaLoading from "./tactica/TacticaLoading";
 import { nextStreak, utcDay } from "./utils/dailyStreak";
 import { historyStep, pathForView, sectionForView, viewForPath, hiddenHeadingFor, titleFor } from "./utils/routes";
 import { courseForPath } from "./data/openingPages";
-import { pickPostGameLine } from "./utils/botLines";
+import { pickPostGameLine, pickOpeningLine } from "./utils/botLines";
 import { signOut, watchAuthState, accountProfile, accountInfo, saveAccountName, accountRating, saveAccountRating } from "./utils/auth";
 import { storedSession } from "./utils/restApi";
 import { syncTacticaAccount } from "./tactica/accountSync";
@@ -52,9 +52,6 @@ const ModePages = lazy(() => import("./components/ModePages"));
 const ProfilePage = lazy(() => import("./components/ProfilePage"));
 const LegalPage = lazy(() => import("./components/LegalPage"));
 const GuidesPage = lazy(() => import("./components/GuidesPage"));
-/* Loaded with the app (it's small), so a first visit shows it with the page
-   instead of popping it in a moment later. */
-import WelcomeSheet from "./components/WelcomeSheet";
 const GameHistoryPage = lazy(() => import("./components/GameHistoryPage"));
 const AvatarBuilderPage = lazy(() => import("./components/AvatarBuilderPage"));
 const LobbyPage = lazy(() => import("./pvp/LobbyPage"));
@@ -131,7 +128,8 @@ export default function ZlegendsBot() {
   const eng = initRef.current.engine;
   const resumed = initRef.current.resumed;
 
-  const [pieceSetId, setPieceSetId] = useState(() => loadSetting("pieceSet", "classic"));
+  /* Standard (the familiar tournament pieces) unless the player picked another set. */
+  const [pieceSetId, setPieceSetId] = useState(() => loadSetting("pieceSet", "standard"));
   const [boardColorId, setBoardColorId] = useState(() => loadSetting("boardColor", "default"));
   /* Single source of truth for the app-wide light theme, Sweetheart's, chosen
      in Settings and independent of the board and pieces (see tokens.css's
@@ -193,8 +191,6 @@ export default function ZlegendsBot() {
      one also requires musicSource === "chiptune"). */
   const isFirstVisitRef = useRef(!loadSetting("visitedBefore", false));
   /* A brand-new visitor arriving on Home gets a one-screen welcome, once. */
-  const [welcomeOpen, setWelcomeOpen] = useState(() => isFirstVisitRef.current && !loadSetting("welcomeSeen", false) && viewForPath(window.location.pathname) === "home" && !window.location.hash && !initialShared);
-  const closeWelcome = () => { setWelcomeOpen(false); saveSetting("welcomeSeen", true); };
   /* Flips for every first-time visitor once this render has read it. It also
      arms the first-visit theme music (see hooks/useMusic.js), which reads
      the flag before this effect runs. */
@@ -2517,6 +2513,14 @@ export default function ZlegendsBot() {
     }));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [result]);
+  /* Rank Bot opens every new game with a line (gone after the first moves). */
+  useEffect(() => {
+    if (mode !== "play" || result || spectateMode || activePuzzle || rushMode || pastedGame || quizOpening || analyzing) return;
+    if (difficultyRef.current.id !== "rank") return;
+    if (moveList.length === 0) setBotLine(pickOpeningLine({ rankElo: rankBotAssessedElo ?? (rankBotGames > 0 ? rankBotElo : null), games: rankBotGames }));
+    else if (moveList.length === 3) setBotLine(null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [moveList.length, result, mode, spectateMode, activePuzzle, rushMode, pastedGame, difficultyIdx]);
   const liveOpening = (mode === "play" && !activePuzzle && !quizOpening)
     ? (ecoData ? detectEcoOpening(moveList, ecoData) : detectOpening(moveList))
     : null;
@@ -2816,6 +2820,8 @@ export default function ZlegendsBot() {
         rankElo={rankBotAssessedElo ?? (rankBotGames > 0 ? rankBotElo : null)}
         rankGames={rankBotGames}
         sweetheart={sweetheart}
+        boardColors={getBoardColor(boardColorId)}
+        pieceImgSrc={pieceImgSrc}
       />
     );
   }
@@ -3028,7 +3034,7 @@ export default function ZlegendsBot() {
 
   return (
     <Suspense fallback={null}>
-      <PlayView mateFxProps={mateFxProps} rechecking={rechecking} betterMoveLine={betterMoveLine} rankTestNote={rankBotTest && difficultyRef.current.id === "rank" ? (rankTestNote || {}) : null} Tray={Tray} activeOpening={activeOpening} activePuzzle={activePuzzle} analysisBusy={analysisBusy} analysisContent={analysisContent} analysisLabel={analysisLabel} analysisMove={analysisMove} analyzing={analyzing} arrowLine={arrowLine} bestArrow={bestArrow} boardColorId={boardColorId} boardRef={boardRef} boardVars={boardVars} botColor={botColor} botLine={botLine} botMood={botMood} botTaken={botTaken} colorPick={colorPick} curMoveIdx={curMoveIdx} difficultyIdx={difficultyIdx} difficultyRef={difficultyRef} displayName={displayName} dragCellSize={dragCellSize} dragFrom={dragFrom} dragPos={dragPos} eng={eng} evalLabel={evalLabel} evalPawns={evalPawns} exitMissedAttempt={exitMissedAttempt} exitPractice={exitPractice} exitPuzzle={exitPuzzle} exitReplay={exitReplay} exitRush={exitRush} endRush={endRush} formatClock={formatClock} gameStyle={gameStyle} gradeDetail={gradeDetail} gradeProgress={gradeProgress} grading={grading} hideEvalBar={hideEvalBar} hideRushSummary={hideRushSummary} hinting={hinting} inChk={inChk} liveOpening={liveOpening} missedAttempt={missedAttempt} mode={mode} moveGrades={moveGrades} moveList={moveList} nameDraft={nameDraft} nameEditOpen={nameEditOpen} newGame={newGame} newGameConfirm={newGameConfirm} nextPuzzle={nextPuzzle} onCopyPgn={onCopyPgn} onDifficultyChange={onDifficultyChange} onHint={onHint} openLeaderboard={openLeaderboard} openReviewPage={openReviewPage} pairs={pairs} pastedGame={pastedGame} pauseSpectate={pauseSpectate} pgnToast={pgnToast} pieceImgSrc={pieceImgSrc} pieceSetId={pieceSetId} playMove={playMove} playerAdvantageCp={playerAdvantageCp} playerColor={playerColor} playerShare={playerShare} practice={practice} practiceMove={practiceMove} practiceNext={practiceNext} practiceReveal={practiceReveal} promo={promo} puzzleBand={puzzleBand} puzzleFeedback={puzzleFeedback} puzzleMove={puzzleMove} puzzleSolved={puzzleSolved} pz={pz} quizDoneToast={quizDoneToast} quizMove={quizMove} quizOpening={quizOpening} rankBotAssessedElo={rankBotAssessedElo} rankBotGames={rankBotGames} playerRating={playerRating} replayFull={replayFull} replayIndex={replayIndex} replayPlaying={replayPlaying} replayStep={replayStep} result={result} resumeSpectate={resumeSpectate} reviewSpectateGame={reviewSpectateGame} spectateFromFen={!!spectateStartFenRef.current} spectateFen={spectateFen} reviewIndex={reviewIndex} reviewInfo={reviewInfo} reviewMissedPuzzle={reviewMissedPuzzle} reviewing={reviewing} rows={rows} rushBandIdx={rushBandIdx} rushDuration={rushDuration} rushMilestone={rushMilestone} rushMissed={rushMissed} rushMissedSolved={rushMissedSolved} playAgain={retryRush} rushMistakes={rushMistakes} rushMode={rushMode} rushResult={rushResult} rushSolved={rushSolved} rushSummaryOpen={rushSummaryOpen} rushTimeLeft={rushTimeLeft} saveDisplayName={saveDisplayName} setBotLine={setBotLine} setColorPick={setColorPick} setNameDraft={setNameDraft} setNameEditOpen={setNameEditOpen} setNewGameConfirm={setNewGameConfirm} setPlayerColor={setPlayerColor} setPromo={setPromo} setReplayIndex={setReplayIndex} setReviewIndex={setReviewIndex} setRushSummaryOpen={setRushSummaryOpen} setShareLinkFallback={setShareLinkFallback} setShareToast={setShareToast} setSiteView={setSiteView} shareLinkFallback={shareLinkFallback} shareToast={shareToast} spectateBlackIdx={spectateBlackIdx} spectateMode={spectateMode} spectateOpeningId={spectateOpeningId} spectatePaused={spectatePaused} spectateWhiteIdx={spectateWhiteIdx} startPuzzle={startPuzzle} startQuiz={startQuiz} startSpectate={startSpectate} status={status} stopSpectate={stopSpectate} sweetheart={sweetheart} thinking={thinking} toggleAnalyze={toggleAnalyze} toggleReplayPlay={toggleReplayPlay} uiT={uiT} undo={undo} youDiff={youDiff} youTaken={youTaken} onQuit={quitGame} profile={session?.user?.id ? profile : null} accountAvatar={session?.user?.id ? avatarFromSession(session) : null} />
+      <PlayView mateFxProps={mateFxProps} rechecking={rechecking} betterMoveLine={betterMoveLine} rankTestNote={rankBotTest && difficultyRef.current.id === "rank" ? (rankTestNote || {}) : null} Tray={Tray} activeOpening={activeOpening} activePuzzle={activePuzzle} analysisBusy={analysisBusy} analysisContent={analysisContent} analysisLabel={analysisLabel} analysisMove={analysisMove} analyzing={analyzing} arrowLine={arrowLine} bestArrow={bestArrow} boardColorId={boardColorId} boardRef={boardRef} boardVars={boardVars} botColor={botColor} botLine={botLine} botMood={botMood} botTaken={botTaken} colorPick={colorPick} curMoveIdx={curMoveIdx} difficultyIdx={difficultyIdx} difficultyRef={difficultyRef} displayName={displayName} dragCellSize={dragCellSize} dragFrom={dragFrom} dragPos={dragPos} eng={eng} evalLabel={evalLabel} evalPawns={evalPawns} exitMissedAttempt={exitMissedAttempt} exitPractice={exitPractice} exitPuzzle={exitPuzzle} exitReplay={exitReplay} exitRush={exitRush} endRush={endRush} formatClock={formatClock} gameStyle={gameStyle} gradeDetail={gradeDetail} gradeProgress={gradeProgress} grading={grading} hideEvalBar={hideEvalBar} hideRushSummary={hideRushSummary} hinting={hinting} inChk={inChk} liveOpening={liveOpening} missedAttempt={missedAttempt} mode={mode} moveGrades={moveGrades} moveList={moveList} nameDraft={nameDraft} nameEditOpen={nameEditOpen} newGame={newGame} newGameConfirm={newGameConfirm} nextPuzzle={nextPuzzle} onCopyPgn={onCopyPgn} onDifficultyChange={onDifficultyChange} onHint={onHint} openLeaderboard={openLeaderboard} openReviewPage={openReviewPage} pairs={pairs} pastedGame={pastedGame} pauseSpectate={pauseSpectate} pgnToast={pgnToast} pieceImgSrc={pieceImgSrc} pieceSetId={pieceSetId} playMove={playMove} playerAdvantageCp={playerAdvantageCp} playerColor={playerColor} playerShare={playerShare} practice={practice} practiceMove={practiceMove} practiceNext={practiceNext} practiceReveal={practiceReveal} promo={promo} puzzleBand={puzzleBand} puzzleFeedback={puzzleFeedback} puzzleMove={puzzleMove} puzzleSolved={puzzleSolved} pz={pz} quizDoneToast={quizDoneToast} quizMove={quizMove} quizOpening={quizOpening} rankBotAssessedElo={rankBotAssessedElo} rankBotGames={rankBotGames} playerRating={playerRating} replayFull={replayFull} replayIndex={replayIndex} replayPlaying={replayPlaying} replayStep={replayStep} result={result} resumeSpectate={resumeSpectate} reviewSpectateGame={reviewSpectateGame} spectateFromFen={!!spectateStartFenRef.current} spectateFen={spectateFen} reviewIndex={reviewIndex} reviewInfo={reviewInfo} reviewMissedPuzzle={reviewMissedPuzzle} reviewing={reviewing} rows={rows} rushBandIdx={rushBandIdx} rushDuration={rushDuration} rushMilestone={rushMilestone} rushMissed={rushMissed} rushMissedSolved={rushMissedSolved} playAgain={retryRush} rushMistakes={rushMistakes} rushMode={rushMode} rushResult={rushResult} rushSolved={rushSolved} rushSummaryOpen={rushSummaryOpen} rushTimeLeft={rushTimeLeft} saveDisplayName={saveDisplayName} setBotLine={setBotLine} setColorPick={setColorPick} setNameDraft={setNameDraft} setNameEditOpen={setNameEditOpen} setNewGameConfirm={setNewGameConfirm} setPlayerColor={setPlayerColor} setPromo={setPromo} setReplayIndex={setReplayIndex} setReviewIndex={setReviewIndex} setRushSummaryOpen={setRushSummaryOpen} setShareLinkFallback={setShareLinkFallback} setShareToast={setShareToast} setSiteView={setSiteView} shareLinkFallback={shareLinkFallback} shareToast={shareToast} spectateBlackIdx={spectateBlackIdx} spectateMode={spectateMode} spectateOpeningId={spectateOpeningId} spectatePaused={spectatePaused} spectateWhiteIdx={spectateWhiteIdx} startPuzzle={startPuzzle} startQuiz={startQuiz} startSpectate={startSpectate} status={status} stopSpectate={stopSpectate} sweetheart={sweetheart} thinking={thinking} toggleAnalyze={toggleAnalyze} toggleReplayPlay={toggleReplayPlay} uiT={uiT} undo={undo} youDiff={youDiff} youTaken={youTaken} onQuit={quitGame} profile={session?.user?.id ? profile : null} accountAvatar={session?.user?.id ? avatarFromSession(session) : null} signedIn={!!session?.user?.id} onSignIn={openSignIn} />
     </Suspense>
   );
   };
@@ -3083,11 +3089,6 @@ export default function ZlegendsBot() {
       />}
       {feedbackOpen && (
         <Suspense fallback={null}><FeedbackModal open onClose={() => setFeedbackOpen(false)} /></Suspense>
-      )}
-      {welcomeOpen && siteView === "home" && (
-        <Suspense fallback={null}>
-          <WelcomeSheet open onClose={closeWelcome} onPlay={() => { closeWelcome(); quickPlay(); }} />
-        </Suspense>
       )}
       {/* The page itself: the "main" landmark screen readers jump to. */}
       <main id="content" key={siteView} className="pageIn" tabIndex={-1} style={{ outline: "none" }}>

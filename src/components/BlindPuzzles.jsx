@@ -72,7 +72,7 @@ export function nextRating(mine, puzzleRating, solved) {
 
 const name64 = (i120) => { const t = M120TO64[i120]; return "abcdefgh"[t % 8] + (((t / 8) | 0) + 1); };
 
-export default function BlindPuzzles({ sweetheart, pieceSetId = "classic" }) {
+export default function BlindPuzzles({ sweetheart, pieceSetId = "standard" }) {
   const T = getUiTheme(sweetheart);
   const focus = `focus-visible:outline-none focus-visible:ring-2 ${T.ring}`;
   const [rating, setRating] = useState(() => loadSetting("textPuzzleRating", 700));

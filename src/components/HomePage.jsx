@@ -6,12 +6,10 @@ import BotBubble from "./BotBubble";
 import { pickWelcomeLine } from "../utils/botLines";
 import { getUiTheme } from "../utils/uiTheme";
 import { SUPPORT_URL } from "../utils/links";
-import { SECTIONS } from "./AppNav";
+import MiniBoard from "./MiniBoard";
 import { loadSetting, saveSetting } from "../utils/storage";
 
-const iconOf = (id) => SECTIONS.find((s) => s.id === id)?.icon;
-/* A cube for Chess Tactica, the 3D game. */
-const CUBE_ICON = "M12 2 3 7v10l9 5 9-5V7l-9-5zm0 2.3L18.7 8 12 11.7 5.3 8 12 4.3zM5 9.7l6 3.3v6.6l-6-3.3V9.7zm8 9.9V13l6-3.3v6.6l-6 3.3z";
+const START_FEN = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
 
 /* Below the buttons, so it loads after the first page instead of with it. */
 const YouTubeTv = lazy(() => import("./YouTubeTv"));
@@ -20,11 +18,13 @@ const YouTubeTv = lazy(() => import("./YouTubeTv"));
    reviews are paid, so it's the thing to point at. */
 const REVIEW_ICON = "M15.5 14h-.79l-.28-.27A6.47 6.47 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z";
 
-/** The front door: the mascot's greeting, Play, and Game Review, then the
- *  TV. Nothing else: the menu (AppNav.jsx) covers the full tour, and the
- *  daily puzzle and suggestions that used to sit here made it cluttered.
- *  Everything above the socials should fit on a phone screen. */
-export default function HomePage({ onEnter, onPlay, onQuickPlay, onTactica, hasLiveGame, firstVisit, rankElo, rankGames, sweetheart }) {
+/** The front door: the mascot's greeting, one big way straight into a game
+ *  against Rank Bot (drawn on the board itself, so it feels like sitting
+ *  down at it), Game Review, then the TV. Half of first visits used to
+ *  leave Home without doing anything, so the first screen is one action,
+ *  not a menu: the menu (AppNav.jsx) covers the full tour. Everything above
+ *  the socials should fit on a phone screen. */
+export default function HomePage({ onEnter, onPlay, onQuickPlay, hasLiveGame, firstVisit, rankElo, rankGames, sweetheart, boardColors, pieceImgSrc }) {
   /* Picked once per mount so it doesn't reroll mid-typewriter. */
   const [dismissed, setDismissed] = useState(false);
   /* "New here?": what the site is, for anyone arriving for the first time
@@ -52,8 +52,26 @@ export default function HomePage({ onEnter, onPlay, onQuickPlay, onTactica, hasL
       {!dismissed && <BotBubble line={welcomeLine} onDismiss={() => setDismissed(true)} />}
 
       <div className="relative z-10 mt-3 flex w-full max-w-md flex-col gap-3">
-        <button type="button" className="btn gold" style={{ width: "100%" }} onClick={onPlay}>
-          {hasLiveGame ? "Resume Game" : "Play"}
+        {/* The whole board is the button: one tap and you're in the game. */}
+        <button type="button" onClick={onQuickPlay ?? onPlay}
+          className={`group relative block w-full overflow-hidden rounded-2xl border ${T.cardBorder} ${T.panelBg} p-0 text-left backdrop-blur-sm focus-visible:outline-none focus-visible:ring-2 ${T.ring}`}>
+          {/* The board, tilted as if you'd just sat down at it, White (you) nearest. */}
+          <span aria-hidden="true" className="pointer-events-none relative block h-52 overflow-hidden">
+            <span className="absolute left-1/2 top-3 transition-transform duration-500 group-hover:scale-[1.03]"
+              style={{ transform: "translateX(-50%) perspective(520px) rotateX(48deg)", transformOrigin: "50% 0" }}>
+              <MiniBoard fen={START_FEN} colors={boardColors} pieceImgSrc={pieceImgSrc} size={196} flipped={false} label="" />
+            </span>
+            <span className="absolute inset-0" style={{ background: "linear-gradient(to bottom, rgba(14,6,32,0.55) 0%, rgba(14,6,32,0) 45%)" }} />
+          </span>
+          <span className="relative flex flex-col gap-2 px-3 pb-3">
+            <span className="block text-sm font-bold" style={{ color: "var(--white)" }}>
+              {hasLiveGame ? "Your game is waiting." : "Rank Bot finds your level, then plays one step above it."}
+            </span>
+            <span className="btn gold" style={{ width: "100%" }}>{hasLiveGame ? "Resume game" : "Play Rank Bot"}</span>
+          </span>
+        </button>
+        <button type="button" onClick={onPlay} className={`-mt-1 self-center border-0 bg-transparent py-2 text-sm font-bold underline-offset-4 hover:underline ${T.interactiveText} focus-visible:outline-none focus-visible:ring-2 ${T.ring}`}>
+          Other bots and ways to play
         </button>
 
         <button type="button" className={card} onClick={() => onEnter("review")}>
@@ -75,26 +93,8 @@ export default function HomePage({ onEnter, onPlay, onQuickPlay, onTactica, hasL
               </button>
             </div>
             <p className={"m-0 mt-1 text-sm leading-relaxed " + T.dimText}>
-              Zlegend2700 is free chess with no ads and no account needed. Play bots that play like real people at your level, get your games graded, and more:
+              Zlegend2700 is free chess: bots that play like real people at your level, puzzles, lessons, and free reviews of your games.
             </p>
-            <div className="mt-3 grid grid-cols-2 gap-2">
-              {[
-                { label: "Play a bot", icon: iconOf("play"), go: onQuickPlay ?? onPlay },
-                { label: "Puzzles", icon: iconOf("puzzles"), go: () => onEnter("puzzles") },
-                { label: "Learn", icon: iconOf("learn"), go: () => onEnter("lessons") },
-                { label: "Chess Tactica", icon: CUBE_ICON, go: onTactica },
-              ].map((item) => (
-                <button
-                  key={item.label}
-                  type="button"
-                  onClick={item.go}
-                  className={`flex min-h-11 items-center gap-2 rounded-lg border ${T.cardBorder} bg-transparent px-3 text-left text-sm font-bold ${T.ink} transition-colors focus-visible:outline-none focus-visible:ring-2 ${T.ring}`}
-                >
-                  <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" className={"shrink-0 " + T.accentText}><path d={item.icon} /></svg>
-                  {item.label}
-                </button>
-              ))}
-            </div>
           </section>
         )}
       </div>

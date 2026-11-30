@@ -49,7 +49,7 @@ export default function LessonsPage({ onOpenings, onBlind, sweetheart }) {
     document.title = course ? `${course.name} · Zlegend2700` : titleFor("lessons");
   }, []);
   const closeTrainer = () => { setTrainerOpen(false); onCourseChange(null); };
-  const pieceSetId = loadSetting("pieceSet", "classic");
+  const pieceSetId = loadSetting("pieceSet", "standard");
   const T = getUiTheme(sweetheart);
   const cardHoverBorder = sweetheart ? "hover:border-sh-lteal/50" : "hover:border-cyan/40";
   const mutedLabel = T.mutedLabel;

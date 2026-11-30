@@ -16,6 +16,7 @@ import { RANK_BOT_ASSESSMENT_EVERY } from "../utils/rankBotMath";
 import { RUSH_DURATIONS } from "../utils/rushDurations";
 import { moveCounter } from "../utils/moveNumber";
 import { track } from "../utils/track";
+import { loadSetting, saveSetting } from "../utils/storage";
 
 /* After a Rank Bot game: one tap on how it felt. He's tuned from what real
    games show, and how a game felt is the one thing the moves can't say. */
@@ -34,10 +35,31 @@ function RankFeel({ outcome }) {
   );
 }
 
+/* After a finished bot game, for someone not logged in: what an account
+   actually adds (games and the Rank Bot rating on every device), with a
+   way out. At most once a visit, and "Not now" hides it for a week. It's a
+   suggestion at the moment there's something worth keeping, never a wall:
+   everything here works without an account. */
+const NUDGE_QUIET_MS = 7 * 24 * 60 * 60 * 1000;
+let nudgedThisVisit = false;
+function SignInNudge({ onSignIn, rated }) {
+  const [hidden, setHidden] = useState(() => nudgedThisVisit || Date.now() - Number(loadSetting("signInNudgeAt", 0)) < NUDGE_QUIET_MS);
+  useEffect(() => { if (!hidden) { nudgedThisVisit = true; track("signin_nudge", { action: "shown" }); } }, [hidden]);
+  if (hidden) return null;
+  const small = { minHeight: 30, padding: "5px 10px", fontSize: 11 };
+  return (
+    <div className="newGameConfirm" role="group" aria-label="Keep your games">
+      <span>{rated ? "Log in to keep your rating and your games on every device." : "Log in to keep your games on every device."}</span>
+      <button className="btn ghost" style={small} onClick={() => { track("signin_nudge", { action: "open" }); onSignIn(); }}>Log in</button>
+      <button className="btn ghost" style={small} onClick={() => { saveSetting("signInNudgeAt", Date.now()); setHidden(true); }}>Not now</button>
+    </div>
+  );
+}
+
 /* The game screen: the board, the bot card, the move list and the controls
    for a live game, a puzzle, a review or a rush. Loaded when a game starts
    (see App.jsx). Everything it reads or does comes in as a prop. */
-export default function PlayView({ mateFxProps, rechecking, betterMoveLine, rankTestNote, Tray, activeOpening, activePuzzle, analysisBusy, analysisContent, analysisLabel, analysisMove, analyzing, arrowLine, bestArrow, boardColorId, boardRef, boardVars, botColor, botLine, botMood, botTaken, colorPick, curMoveIdx, difficultyIdx, difficultyRef, displayName, dragCellSize, dragFrom, dragPos, eng, evalLabel, evalPawns, exitMissedAttempt, exitPractice, exitPuzzle, exitReplay, exitRush, endRush, formatClock, gameStyle, gradeDetail, gradeProgress, grading, hideEvalBar, hideRushSummary, hinting, inChk, liveOpening, missedAttempt, mode, moveGrades, moveList, nameDraft, nameEditOpen, newGame, newGameConfirm, nextPuzzle, onCopyPgn, onDifficultyChange, onHint, openLeaderboard, openReviewPage, pairs, pastedGame, pauseSpectate, pgnToast, pieceImgSrc, pieceSetId, playMove, playerAdvantageCp, playerColor, playerShare, practice, practiceMove, practiceNext, practiceReveal, promo, puzzleBand, puzzleFeedback, puzzleMove, puzzleSolved, pz, quizDoneToast, quizMove, quizOpening, rankBotAssessedElo, rankBotGames, playerRating, replayFull, replayIndex, replayPlaying, replayStep, result, resumeSpectate, reviewSpectateGame, spectateFromFen, spectateFen, reviewIndex, reviewInfo, reviewMissedPuzzle, reviewing, rows, rushBandIdx, rushDuration, rushMilestone, rushMissed, rushMissedSolved = [], playAgain, rushMistakes, rushMode, rushResult, rushSolved, rushSummaryOpen, rushTimeLeft, saveDisplayName, setBotLine, setColorPick, setNameDraft, setNameEditOpen, setNewGameConfirm, setPlayerColor, setPromo, setReplayIndex, setReviewIndex, setRushSummaryOpen, setShareLinkFallback, setShareToast, setSiteView, shareLinkFallback, shareToast, spectateBlackIdx, spectateMode, spectateOpeningId, spectatePaused, spectateWhiteIdx, startPuzzle, startQuiz, startSpectate, status, stopSpectate, sweetheart, thinking, toggleAnalyze, toggleReplayPlay, uiT, undo, youDiff, youTaken, onQuit, profile, accountAvatar }) {
+export default function PlayView({ mateFxProps, rechecking, betterMoveLine, rankTestNote, Tray, activeOpening, activePuzzle, analysisBusy, analysisContent, analysisLabel, analysisMove, analyzing, arrowLine, bestArrow, boardColorId, boardRef, boardVars, botColor, botLine, botMood, botTaken, colorPick, curMoveIdx, difficultyIdx, difficultyRef, displayName, dragCellSize, dragFrom, dragPos, eng, evalLabel, evalPawns, exitMissedAttempt, exitPractice, exitPuzzle, exitReplay, exitRush, endRush, formatClock, gameStyle, gradeDetail, gradeProgress, grading, hideEvalBar, hideRushSummary, hinting, inChk, liveOpening, missedAttempt, mode, moveGrades, moveList, nameDraft, nameEditOpen, newGame, newGameConfirm, nextPuzzle, onCopyPgn, onDifficultyChange, onHint, openLeaderboard, openReviewPage, pairs, pastedGame, pauseSpectate, pgnToast, pieceImgSrc, pieceSetId, playMove, playerAdvantageCp, playerColor, playerShare, practice, practiceMove, practiceNext, practiceReveal, promo, puzzleBand, puzzleFeedback, puzzleMove, puzzleSolved, pz, quizDoneToast, quizMove, quizOpening, rankBotAssessedElo, rankBotGames, playerRating, replayFull, replayIndex, replayPlaying, replayStep, result, resumeSpectate, reviewSpectateGame, spectateFromFen, spectateFen, reviewIndex, reviewInfo, reviewMissedPuzzle, reviewing, rows, rushBandIdx, rushDuration, rushMilestone, rushMissed, rushMissedSolved = [], playAgain, rushMistakes, rushMode, rushResult, rushSolved, rushSummaryOpen, rushTimeLeft, saveDisplayName, setBotLine, setColorPick, setNameDraft, setNameEditOpen, setNewGameConfirm, setPlayerColor, setPromo, setReplayIndex, setReviewIndex, setRushSummaryOpen, setShareLinkFallback, setShareToast, setSiteView, shareLinkFallback, shareToast, spectateBlackIdx, spectateMode, spectateOpeningId, spectatePaused, spectateWhiteIdx, startPuzzle, startQuiz, startSpectate, status, stopSpectate, sweetheart, thinking, toggleAnalyze, toggleReplayPlay, uiT, undo, youDiff, youTaken, onQuit, profile, accountAvatar, signedIn, onSignIn }) {
   /* Zoom on the game screen, the way Lichess and Chess.com do it (checked
      2026-11-23): the board itself never zooms (it takes its own touches),
      double-tap zoom is off everywhere (taps on buttons used to zoom the page
@@ -485,6 +507,9 @@ export default function PlayView({ mateFxProps, rechecking, betterMoveLine, rank
           )}
           {mode === "play" && result && !pastedGame && !activePuzzle && !spectateMode && difficultyRef.current.id === "rank" && (
             <RankFeel key={moveList.length} outcome={result.winner === playerColor ? "won" : result.winner ? "lost" : "draw"} />
+          )}
+          {mode === "play" && result && !pastedGame && !activePuzzle && !spectateMode && !signedIn && onSignIn && moveList.length >= 8 && (
+            <SignInNudge onSignIn={onSignIn} rated={difficultyRef.current.id === "rank"} />
           )}
           <ConfirmModal
             open={!!newGameConfirm}

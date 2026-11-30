@@ -13,7 +13,7 @@ export const isLightSquare = (square) => ("abcdefgh".indexOf(square[0]) + Number
 const NAMES = { p: "pawn", n: "knight", b: "bishop", r: "rook", q: "queen", k: "king" };
 
 export default function TapBoard({
-  fen = null, coords = true, colored = true, flipped = false, pieceSetId = "classic", colors,
+  fen = null, coords = true, colored = true, flipped = false, pieceSetId = "standard", colors,
   onTap, picked = null, marks = {}, disabled = false, label = "Board",
 }) {
   const grid = {};

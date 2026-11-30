@@ -38,7 +38,7 @@ export const SEO_PAGES = [
        the two main features. Search results keep the title above. */
     share: { title: "Zlegend2700", description: "Face Rank Bot, the chess bot that adapts to your level, and get free game reviews." },
     intro: [
-      "Zlegend2700 is a free chess site with no ads and no account needed. Play bots that play like real people at your level, get every move of your games graded, solve puzzles, learn openings, and play Chess Tactica, a 3D story adventure with living chess pieces.",
+      "Zlegend2700 is a free chess site with no ads. Play bots that play like real people at your level, get every move of your games graded, solve puzzles, learn openings, and play Chess Tactica, a 3D story adventure with living chess pieces.",
     ],
     links: ["/play", "/review", "/puzzles", "/lessons", "/tactica"],
   },

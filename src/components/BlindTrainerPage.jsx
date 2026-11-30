@@ -83,7 +83,7 @@ function revealFor(q) {
   return q.fen || null;
 }
 
-export default function BlindTrainerPage({ onBack, onRegisterBack, sweetheart, pieceSetId = "classic", startScreen = "home", session: authSession }) {
+export default function BlindTrainerPage({ onBack, onRegisterBack, sweetheart, pieceSetId = "standard", startScreen = "home", session: authSession }) {
   const T = getUiTheme(sweetheart);
   const focus = `focus-visible:outline-none focus-visible:ring-2 ${T.ring}`;
   const [screen, setScreen] = useState(startScreen); // home | session | done | game

@@ -41,6 +41,22 @@ const welcomeBack = (rankElo, games) => {
   ]);
 };
 
+/* The first thing Rank Bot says when a new game starts. */
+export function pickOpeningLine({ rankElo, games }) {
+  if (rankElo == null || !games) {
+    return pick([
+      "New challenger. I'll find your level in a few moves, then play one step above it. Your move.",
+      "First game? I adapt to you. Beat me and I get better. Lose and... I still get better.",
+      "Let's see what you've got. I'm watching every move you make.",
+    ]);
+  }
+  return pick([
+    `Last time I had you around ${rankElo}. Let's see if that's changed.`,
+    `Game ${games + 1}. I remember how you play. Do you remember how I play?`,
+    `${rankElo}? I've been waiting for a rematch.`,
+  ]);
+}
+
 export function pickWelcomeLine({ firstVisit, rankElo, games }) {
   return firstVisit ? pick(WELCOME_FIRST_TIME) : welcomeBack(rankElo, games);
 }
