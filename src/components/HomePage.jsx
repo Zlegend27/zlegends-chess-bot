@@ -52,7 +52,7 @@ export default function HomePage({ onEnter, onPlay, onQuickPlay, hasLiveGame, fi
 
       <div className="relative z-10 mt-3 flex w-full max-w-md flex-col gap-3">
         {/* The board itself is the button: one tap and you're in the game. */}
-        <HomeBoardButton boardColors={boardColors} pieceImgSrc={pieceImgSrc} hasLiveGame={hasLiveGame} onClick={onQuickPlay ?? onPlay} />
+        <HomeBoardButton boardColors={boardColors} pieceImgSrc={pieceImgSrc} hasLiveGame={hasLiveGame} onClick={onQuickPlay ?? onPlay} sweetheart={sweetheart} />
         <button type="button" onClick={onPlay} className={`-mt-1 self-center border-0 bg-transparent py-2 text-sm font-bold underline-offset-4 hover:underline ${T.interactiveText} focus-visible:outline-none focus-visible:ring-2 ${T.ring}`}>
           Play Sumthin Else
         </button>

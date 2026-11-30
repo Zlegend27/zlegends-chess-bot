@@ -1,182 +1,159 @@
 import { useEffect, useRef, useState } from "react";
-import MiniBoard from "./MiniBoard";
-import PixelAvatar from "./PixelAvatar";
+import PixelAvatar, { ZPAL, ZPIX } from "./PixelAvatar";
 
-/* Home's main button: a chess board, flat, that is itself "Play Rank Bot".
-   A tiny Zlegend2700 walks along the empty ranks either side of the words
-   and zaps pieces off the board with a laser, then the board resets. Only
-   while the board is on screen and the tab is visible; with reduced motion
-   he just stands there. Nothing here does any chess: it's a picture. */
+/* Home's main button: "Play Rank Bot" on a solid label, over a short strip
+   of chessboard (three ranks, in the player's board colours). Zlegend2700,
+   the same sprite as the greeting above it, with a tiny yellow laser gun,
+   hops along the strip and zaps a piece now and then; zapped pieces come
+   back. Only while it's on screen and the tab is visible; with reduced
+   motion he just stands there. The label is opaque, so its text reads the
+   same on every board colour and theme. */
 
-const START = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR";
-const startSquares = () => START.split("/").flatMap((row) => [...row].flatMap((c) => (/\d/.test(c) ? Array(Number(c)).fill(null) : [c])));
-const fenOf = (sq) => {
-  const rows = [];
-  for (let r = 0; r < 8; r++) {
-    let row = "", gap = 0;
-    for (let c = 0; c < 8; c++) {
-      const p = sq[r * 8 + c];
-      if (p) { if (gap) row += gap; gap = 0; row += p; } else gap++;
-    }
-    rows.push(row + (gap || ""));
-  }
-  return rows.join("/") + " w - - 0 1";
+const COLS = 8, ROWS = 3;
+/* Black's pieces along the top rank, White's along the bottom; he walks the middle. */
+const START = {
+  0: "r", 1: "n", 6: "n", 7: "r", 2: "b", 5: "b",
+  16: "P", 17: "P", 22: "P", 23: "P", 18: "N", 21: "B",
 };
+/* He only stands and shoots in the columns either side of the label. */
+const SPOTS = [0, 1, 6, 7];
 
-/* Zlegend2700, small and facing right: spiky green hair, the gold band, his
-   blue face, the purple hoodie and a laser gun. Two frames for walking. */
-const SPRITE_PAL = { o: "#160a26", h: "#7fdc6a", H: "#4fae4a", g: "#f2c14a", f: "#4fb4d4", F: "#3a8fae", w: "#ffffff", k: "#160a26", p: "#8B2FC9", P: "#5a1d8a", s: "#2a1450", G: "#9aa3b5", c: "#3EE7F5" };
-const BODY = [
-  "...o.o.o........",
-  "..ohohoho.......",
-  ".ohhhhhhho......",
-  ".oHgggggHo......",
-  ".offfffffo......",
-  ".offwkffwko.....",
-  ".offfffffo......",
-  "..oFFFFFo.......",
-  ".oppppppo.......",
-  "opppppppoGGGGGc.",
-  "oPpppppPoGGo....",
-  ".oppppppo.......",
-];
-const FRAMES = [
-  [...BODY, ".oPPooPPo.......", ".opo..opo.......", ".oso..oso.......", "................"],
-  [...BODY, "..oPPPPo........", "..opooopo.......", "..oso.oso.......", "................"],
-];
+/* The site's Zlegend2700 with a small yellow laser gun in his right hand. */
+const GUN_PAL = { ...ZPAL, Y: "#F5D93E", Z: "#B8901A", W: "#FFFFFF" };
+const GUNNED = (() => {
+  const rows = ZPIX.map((r) => [...r]);
+  const put = (y, x, c) => { rows[y][x] = c; };
+  for (let x = 23; x <= 28; x++) put(21, x, "p");
+  put(22, 22, "p"); for (let x = 23; x <= 27; x++) put(22, x, "Y"); put(22, 28, "W");
+  put(23, 22, "p"); put(23, 23, "Y"); put(23, 24, "Z"); for (let x = 25; x <= 28; x++) put(23, x, "p");
+  put(24, 23, "p"); put(24, 24, "p");
+  return rows.map((r) => r.join(""));
+})();
 
-/* He walks the empty rank in front of each army: rank 6 to zap Black, rank 3 to zap White. */
-const LANES = [{ row: 2, targets: [0, 1] }, { row: 5, targets: [6, 7] }];
-const ZAPS_PER_ROUND = 6;
+const TYPE = { p: 1, n: 2, b: 3, r: 4, q: 5, k: 6 };
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
-export default function HomeBoardButton({ boardColors, pieceImgSrc, hasLiveGame, onClick }) {
+export default function HomeBoardButton({ boardColors, pieceImgSrc, hasLiveGame, onClick, sweetheart }) {
   const boxRef = useRef(null);
-  const [size, setSize] = useState(0);
-  const [squares, setSquares] = useState(startSquares);
-  const [hero, setHero] = useState({ col: 3, row: 5, facing: 1, frame: 0, moveMs: 0 });
+  const [width, setWidth] = useState(0);
+  const [pieces, setPieces] = useState(START);
+  const [hero, setHero] = useState({ col: 0, facing: 1, moveMs: 0, hopping: false });
   const [beam, setBeam] = useState(null);
   const [burst, setBurst] = useState(null);
   const [onScreen, setOnScreen] = useState(false);
   const reduced = typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
 
-  /* The board is as wide as the space it has, up to 380 px. */
   useEffect(() => {
     const el = boxRef.current;
     if (!el) return;
-    const fit = () => setSize(Math.min(380, Math.floor(el.clientWidth)));
+    const fit = () => setWidth(Math.floor(el.clientWidth));
     fit();
     const ro = new ResizeObserver(fit);
     ro.observe(el);
-    const io = new IntersectionObserver(([e]) => setOnScreen(e.isIntersecting), { threshold: 0.3 });
+    const io = new IntersectionObserver(([e]) => setOnScreen(e.isIntersecting), { threshold: 0.4 });
     io.observe(el);
     return () => { ro.disconnect(); io.disconnect(); };
   }, []);
 
-  /* The show: walk, turn, zap, repeat; reset the board every few zaps. */
   useEffect(() => {
-    if (!onScreen || reduced || !size) return;
+    if (!onScreen || reduced || !width) return;
     let live = true;
-    const board = { sq: startSquares() };
-    let at = { col: 3, row: 5 };
+    let at = 0;
+    const board = { ...START };
     (async () => {
-      await wait(900);
-      let zaps = 0, lane = 0;
+      await wait(1200);
       while (live) {
         if (document.hidden) { await wait(500); continue; }
-        const { row, targets } = LANES[lane];
-        const choices = [];
-        for (const r of targets) for (let c = 0; c < 8; c++) if (board.sq[r * 8 + c]) choices.push(r * 8 + c);
-        if (!choices.length || zaps >= ZAPS_PER_ROUND) {
-          await wait(900);
-          if (!live) return;
-          board.sq = startSquares();
-          setSquares(board.sq);
-          zaps = 0;
-          await wait(900);
-          continue;
-        }
-        const target = choices[(Math.random() * choices.length) | 0];
-        const tCol = target % 8;
-        /* Stand a square or two to the side of the target, on his lane. */
-        const side = tCol <= 1 ? 1 : tCol >= 6 ? -1 : (Math.random() < 0.5 ? -1 : 1);
-        const col = Math.max(0, Math.min(7, tCol + side * (1 + ((Math.random() * 2) | 0))));
-        const dist = Math.abs(col - at.col) + Math.abs(row - at.row);
-        const moveMs = Math.max(250, dist * 170);
-        const facing = col > at.col ? 1 : col < at.col ? -1 : (tCol >= col ? 1 : -1);
-        setHero({ col, row, facing, frame: 0, moveMs });
-        /* Legs move while he walks. */
-        for (let t = 0, f = 0; t < moveMs; t += 140, f ^= 1) {
-          setHero((h) => ({ ...h, frame: f ^ 1 }));
-          await wait(140);
-          if (!live) return;
-        }
-        at = { col, row };
-        setHero((h) => ({ ...h, frame: 0, facing: tCol >= col ? 1 : -1, moveMs: 0 }));
-        await wait(260);
+        /* A piece he can reach from one of the side columns. */
+        const targets = Object.keys(board).map(Number).filter((sq) => SPOTS.includes(sq % COLS));
+        if (!targets.length) { Object.assign(board, START); setPieces({ ...board }); await wait(800); continue; }
+        const target = targets[(Math.random() * targets.length) | 0];
+        const tCol = target % COLS;
+        const col = tCol <= 1 ? (tCol === 0 ? 1 : 0) : (tCol === 6 ? 7 : 6);
+        const moveMs = Math.max(300, Math.abs(col - at) * 160);
+        setHero({ col, facing: col > at ? 1 : col < at ? -1 : (tCol > col ? 1 : -1), moveMs, hopping: col !== at });
+        await wait(moveMs);
         if (!live) return;
-        setBeam({ fromCol: col, fromRow: row, to: target, facing: tCol >= col ? 1 : -1 });
-        await wait(170);
+        at = col;
+        const facing = tCol >= col ? 1 : -1;
+        setHero({ col, facing, moveMs: 0, hopping: false });
+        await wait(300);
+        if (!live) return;
+        setBeam({ col, facing, to: target });
+        await wait(160);
         if (!live) return;
         setBeam(null);
         setBurst({ sq: target, id: Math.random() });
-        board.sq = board.sq.map((p, i) => (i === target ? null : p));
-        setSquares(board.sq);
-        zaps++;
-        lane ^= 1;
-        await wait(950);
+        const gone = board[target];
+        delete board[target];
+        setPieces({ ...board });
+        /* It comes back a little later, so the strip never empties. */
+        setTimeout(() => { if (!live) return; board[target] = gone; setPieces({ ...board }); }, 3200);
+        await wait(1500);
       }
     })();
     return () => { live = false; };
-  }, [onScreen, reduced, size]);
+  }, [onScreen, reduced, width]);
 
-  const s = size / 8;
-  const spriteSize = s * 0.95;
-  /* Where his gun is, and the middle of a square, in pixels. */
-  const gunAt = (b) => ({ x: b.fromCol * s + s / 2 + b.facing * spriteSize * 0.42, y: b.fromRow * s + s * 0.42 });
-  const centre = (sq) => ({ x: (sq % 8) * s + s / 2, y: ((sq / 8) | 0) * s + s / 2 });
+  const s = width / COLS;
+  const height = s * ROWS;
+  const spriteSize = s * 1.05;
+  const centre = (sq) => ({ x: (sq % COLS) * s + s / 2, y: ((sq / COLS) | 0) * s + s / 2 });
+  /* The gun's muzzle: right of centre at hand height, mirrored when he faces left. */
+  const muzzle = (b) => ({ x: b.col * s + s / 2 + b.facing * spriteSize * 0.4, y: s + (s - spriteSize) / 2 + spriteSize * 0.71 });
+  const label = sweetheart
+    ? { bg: "var(--sh-lcard)", border: "var(--sh-lborder)", title: "var(--sh-red)", text: "var(--sh-link)" }
+    : { bg: "var(--panel)", border: "var(--violet)", title: "var(--yellow)", text: "var(--white)" };
 
   return (
     <div ref={boxRef} className="w-full">
-      <button type="button" onClick={onClick} aria-label={hasLiveGame ? "Resume your game" : "Play Rank Bot"}
-        className="group relative mx-auto block rounded-lg border-0 bg-transparent p-0 transition-transform duration-200 hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan"
-        style={{ width: size || "100%", height: size || 0, boxShadow: "0 12px 28px rgba(0,0,0,0.45)" }}>
-        {size > 0 && (
-          <span aria-hidden="true" className="pointer-events-none absolute inset-0 block overflow-hidden rounded-lg">
-            <MiniBoard fen={fenOf(squares)} colors={boardColors} pieceImgSrc={pieceImgSrc} size={size} flipped={false} label="" />
-
+      <button type="button" onClick={onClick}
+        className="group relative block w-full overflow-hidden rounded-2xl border-0 bg-transparent p-0 transition-transform duration-200 hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan"
+        style={{ height: height || 132, boxShadow: "0 8px 22px rgba(0,0,0,0.35)" }}>
+        {width > 0 && (
+          <span aria-hidden="true" className="pointer-events-none absolute inset-0 block">
+            {Array.from({ length: COLS * ROWS }, (_, i) => {
+              const light = (((i / COLS) | 0) + (i % COLS)) % 2 === 0;
+              const p = pieces[i];
+              return (
+                <span key={i} className="absolute block" style={{ left: (i % COLS) * s, top: ((i / COLS) | 0) * s, width: s, height: s, background: light ? boardColors.light : boardColors.dark }}>
+                  {p && <img src={pieceImgSrc(TYPE[p.toLowerCase()], p === p.toUpperCase())} alt="" className="block size-full p-[6%]" />}
+                </span>
+              );
+            })}
             {burst && (
               <span key={burst.id} className="zapBurst absolute block rounded-full"
                 style={{ left: centre(burst.sq).x - s * 0.6, top: centre(burst.sq).y - s * 0.6, width: s * 1.2, height: s * 1.2 }} />
             )}
             {beam && (() => {
-              const a = gunAt(beam), b = centre(beam.to);
+              const a = muzzle(beam), b = centre(beam.to);
               const len = Math.hypot(b.x - a.x, b.y - a.y), ang = Math.atan2(b.y - a.y, b.x - a.x);
               return <span className="zapBeam absolute block" style={{ left: a.x, top: a.y - 2, width: len, height: 4, transform: `rotate(${ang}rad)`, transformOrigin: "0 50%" }} />;
             })()}
-
-            <span className="absolute block"
+            <span className={"absolute block" + (hero.hopping ? " zapHop" : "")}
               style={{
-                left: hero.col * s + (s - spriteSize) / 2, top: hero.row * s + (s - spriteSize) / 2 - s * 0.08,
+                left: hero.col * s + (s - spriteSize) / 2, top: s + (s - spriteSize) / 2,
                 width: spriteSize, height: spriteSize,
-                transition: hero.moveMs ? `left ${hero.moveMs}ms linear, top ${hero.moveMs}ms linear` : "none",
-                transform: `scaleX(${hero.facing})`, filter: "drop-shadow(0 2px 1px rgba(0,0,0,0.6))",
+                transition: hero.moveMs ? `left ${hero.moveMs}ms ease-in-out` : "none",
+                filter: "drop-shadow(0 2px 2px rgba(0,0,0,0.55))",
               }}>
-              <PixelAvatar rows={FRAMES[hero.frame]} pal={SPRITE_PAL} size={spriteSize} />
-            </span>
-
-            {/* The words, on the two empty middle ranks. */}
-            <span className="absolute inset-x-0 flex flex-col items-center justify-center gap-1 px-3 text-center" style={{ top: 3 * s, height: 2 * s }}>
-              <span className="block tracking-wide"
-                style={{ fontFamily: "var(--font-display)", fontSize: Math.max(20, s * 0.62), color: "var(--yellow)", fontStyle: "italic", textShadow: "0 2px 0 #000, 0 0 14px rgba(0,0,0,0.9)" }}>
-                {hasLiveGame ? "RESUME GAME" : "PLAY RANK BOT"}
-              </span>
-              <span className="block text-xs font-bold" style={{ color: "var(--white)", textShadow: "0 1px 2px #000, 0 0 10px rgba(0,0,0,0.95)" }}>
-                {hasLiveGame ? "Your game is waiting." : "He finds your level, then plays one step above it."}
+              <span className="block" style={{ transform: `scaleX(${hero.facing})` }}>
+                <PixelAvatar rows={GUNNED} pal={GUN_PAL} size={spriteSize} />
               </span>
             </span>
           </span>
         )}
+        {/* The words, on their own solid label so they read on any board. */}
+        <span className="absolute left-1/2 top-1/2 flex -translate-x-1/2 -translate-y-1/2 flex-col items-center gap-0.5 rounded-xl border-2 px-1 py-1.5 text-center"
+          style={{ width: s * 4 - 6, background: label.bg, borderColor: label.border, boxShadow: "0 4px 14px rgba(0,0,0,0.35)" }}>
+          <span className="block whitespace-nowrap leading-tight tracking-wide"
+            style={{ fontFamily: "var(--font-display)", color: label.title, fontStyle: "italic", fontSize: Math.max(13, s * 0.37) }}>
+            {hasLiveGame ? "RESUME GAME" : "PLAY RANK BOT"}
+          </span>
+          <span className="block whitespace-nowrap font-bold leading-snug" style={{ color: label.text, fontSize: Math.max(9, s * 0.23) }}>
+            {hasLiveGame ? "Your game is waiting" : "He plays one step above you"}
+          </span>
+        </span>
       </button>
     </div>
   );

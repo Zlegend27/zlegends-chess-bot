@@ -1008,12 +1008,15 @@ html.noZoom, html.noZoom body, html.noZoom .tactica{ touch-action:pan-x pan-y; }
 
 /* Home's board button: Zlegend2700's laser and the zapped piece's burst
    (HomeBoardButton.jsx). */
-.zapBeam{ background:linear-gradient(90deg, #fff, var(--cyan) 30%, var(--magenta)); border-radius:2px; box-shadow:0 0 8px var(--cyan), 0 0 16px var(--magenta); animation:zapBeam .17s ease-out both; }
+.zapBeam{ background:linear-gradient(90deg, #fff, var(--yellow) 35%, #ffb31f); border-radius:2px; box-shadow:0 0 8px var(--yellow), 0 0 16px rgba(255,179,31,.8); animation:zapBeam .17s ease-out both; }
 @keyframes zapBeam{ from{ opacity:0; } 30%{ opacity:1; } to{ opacity:.85; } }
-.zapBurst{ background:radial-gradient(circle, #fff 0%, var(--cyan) 35%, rgba(217,75,240,.6) 60%, transparent 72%); animation:zapBurst .45s ease-out both; }
+.zapBurst{ background:radial-gradient(circle, #fff 0%, var(--yellow) 35%, rgba(255,140,31,.6) 60%, transparent 72%); animation:zapBurst .45s ease-out both; }
 @keyframes zapBurst{ from{ opacity:1; transform:scale(.3); } to{ opacity:0; transform:scale(1.4); } }
 
 /* The header's Log in button hopping after something worth keeping (signInPrompt.js nudgeAccount). */
 .accountHop{ animation:accountHop .8s cubic-bezier(.3,1.6,.5,1) both; }
 @keyframes accountHop{ 0%,100%{ transform:none; } 25%{ transform:translateY(-6px) scale(1.06); box-shadow:0 0 0 3px rgba(62,231,245,.35); } 50%{ transform:none; } 70%{ transform:translateY(-3px); } }
 @media (prefers-reduced-motion: reduce){ .accountHop, .zapBeam, .zapBurst{ animation:none; } }
+.zapHop{ animation:zapHop .32s ease-in-out infinite; }
+@keyframes zapHop{ 0%,100%{ transform:translateY(0); } 50%{ transform:translateY(-14%); } }
+@media (prefers-reduced-motion: reduce){ .zapHop{ animation:none; } }
