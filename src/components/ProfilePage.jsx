@@ -35,7 +35,7 @@ export default function ProfilePage({ profile, account, rating, displayName, onS
     <button
       type="button" role="radio" aria-checked={kind === id} onClick={() => choose(id)}
       className={"flex flex-1 cursor-pointer flex-col items-center gap-2 rounded-2xl border bg-transparent p-3 focus-visible:outline-none focus-visible:ring-2 " + T.ring + " "
-        + (kind === id ? "border-cyan bg-cyan/10" : "border-violet/30")}
+        + (kind === id ? "border-cyan bg-cyan/10" : "border-violet/60")}
     >
       {picture}
       <span className={"text-sm font-bold " + (kind === id ? T.ink : T.dimText)}>{title}</span>

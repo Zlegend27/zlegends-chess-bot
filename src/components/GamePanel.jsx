@@ -40,7 +40,7 @@ export default function GamePanel({
 
   return (
     <div className={`overflow-hidden rounded-2xl border ${T.cardBorder} ${T.panelBg} backdrop-blur-sm`}>
-      <div className={"flex flex-wrap items-center gap-1 border-b p-1.5 " + (sweetheart ? "border-sh-rose/24" : "border-violet/24")}>
+      <div className={"flex flex-wrap items-center gap-1 border-b p-1.5 " + (sweetheart ? "border-sh-rose/45" : "border-violet/45")}>
         <TabButton active={tab === "moves"} onClick={() => { setTab("moves"); setOpen(true); }} sweetheart={sweetheart}>Moves</TabButton>
         <TabButton active={tab === "analysis"} onClick={() => { setTab("analysis"); setOpen(true); }} sweetheart={sweetheart}>{analysisLabel}</TabButton>
         <button type="button" aria-expanded={open} onClick={() => setOpen(o => !o)} className={"md:hidden flex h-8 items-center whitespace-nowrap rounded-lg border-0 bg-transparent px-2.5 text-[11px] font-bold tracking-wide " + T.dimText}>{open ? "Hide" : "Show"}</button>

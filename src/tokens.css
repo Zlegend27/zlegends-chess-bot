@@ -12,7 +12,7 @@
      reference one of these, not a fresh hex literal. */
   --void:#0E0620; --void2:#1A0B33; --panel:#1D1038;
   --violet:#8B2FC9; --magenta:#D94BF0; --cyan:#3EE7F5; --yellow:#F5D93E;
-  --liliac:#C9C2E8; --sqdark:#4A2A7A; --white:#F4EFFF; --dim:#9D8FC4;
+  --liliac:#C9C2E8; --sqdark:#4A2A7A; --white:#F4EFFF; --dim:#B3A7DA;
   --boardLight:#C9C2E8; --boardDark:#4A2A7A;
 
   /* Sweetheart's own palette -- a second, deliberate exception to "reuse

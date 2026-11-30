@@ -12,8 +12,9 @@ import { GameRow } from "./GameHistoryPage";
 /* The last few games sit here for a quick review; all of them are on the
    Game History page. */
 const RECENT = 5;
-/* Games shown per press from a site: a busy player's month can hold hundreds. */
-const PAGE = 10;
+/* Games shown at first, and per "Show older games": a short list is easier
+   to scan, and a busy player's month can hold hundreds. */
+const PAGE = 5;
 
 const TABS = [
   { id: "chesscom", label: "Chess.com" },
@@ -70,6 +71,9 @@ export default function GameReviewPage({ onBack, sweetheart, onReview, onImport,
      are on screen), more (what to ask the site for next, if anything) }. */
   const [found, setFound] = useState({ chesscom: null, lichess: null });
   const [loading, setLoading] = useState(null); // the site being fetched
+  /* Once a player's games are showing, the username box tucks away behind a
+     search button (true while it's open again to look someone else up). */
+  const [editing, setEditing] = useState(false);
   const [siteError, setSiteError] = useState(null);
   const [text, setText] = useState("");
   const [error, setError] = useState(null);
@@ -107,6 +111,7 @@ export default function GameReviewPage({ onBack, sweetheart, onReview, onImport,
       if (r.error) { setSiteError(r.error); return; }
       saveSetting("reviewUser_" + site, name);
       setNames((n) => ({ ...n, [site]: name }));
+      setEditing(false);
       setFound((f) => {
         const old = more ? f[site] : null;
         return { ...f, [site]: { name, games: [...(old?.games ?? []), ...r.games], shown: (old?.shown ?? 0) + PAGE, more: r.more } };
@@ -118,6 +123,7 @@ export default function GameReviewPage({ onBack, sweetheart, onReview, onImport,
   useEffect(() => {
     saveSetting("reviewSource", tab);
     setSiteError(null);
+    setEditing(false);
     if (tab !== "paste" && !found[tab] && cleanUsername(names[tab])) search(tab, names[tab]);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tab]);
@@ -178,17 +184,9 @@ export default function GameReviewPage({ onBack, sweetheart, onReview, onImport,
     <div className="root">
       <StarField sweetheart={sweetheart} />
       <PageGuide page="review" className="mb-3" />
+      <h1 className="sr-only">Game Review</h1>
 
-      <div className="hdr">
-        <h1 style={{ fontSize: 34, paddingRight: "0.15em" }}>Game Review</h1>
-        <div className="sub">every move graded, free</div>
-      </div>
-
-      <p className={"mt-3 max-w-md text-center text-sm leading-relaxed " + T.mutedLabel}>
-        Bring in a game from Chess.com or Lichess with just a username. See your accuracy, your best moves and your mistakes, then practice the ones you missed.
-      </p>
-
-      <div className={`mt-5 flex flex-col gap-3 ${card}`}>
+      <div className={`flex flex-col gap-3 ${card}`}>
         <div className="flex gap-1.5" role="tablist" aria-label="Where the game is from">
           {TABS.map((t) => (
             <button
@@ -210,7 +208,16 @@ export default function GameReviewPage({ onBack, sweetheart, onReview, onImport,
 
         {site ? (
           <>
-            <form className="flex flex-col gap-2" onSubmit={(e) => { e.preventDefault(); search(site, names[site]); }}>
+            {list && !editing && (
+              <div className="flex items-center justify-between gap-2">
+                <h2 className={"m-0 text-base font-bold " + T.ink}>{list.name}&apos;s games</h2>
+                <button type="button" onClick={() => setEditing(true)} aria-label={`Look up another ${SITES[site].label} username`} title="Another username"
+                  className={`flex size-11 items-center justify-center rounded-lg border ${T.cardBorder} bg-transparent ${T.interactiveText} focus-visible:outline-none focus-visible:ring-2 ${T.ring}`}>
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M15.5 14h-.79l-.28-.27A6.47 6.47 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z" /></svg>
+                </button>
+              </div>
+            )}
+            {(!list || editing) && <form className="flex flex-col gap-2" onSubmit={(e) => { e.preventDefault(); search(site, names[site]); }}>
               <label htmlFor="reviewUser" className={eyebrow}>{SITES[site].label} username</label>
               <div className="flex gap-2">
                 <input
@@ -218,24 +225,18 @@ export default function GameReviewPage({ onBack, sweetheart, onReview, onImport,
                   value={names[site]}
                   onChange={(e) => { setNames((n) => ({ ...n, [site]: e.target.value })); setSiteError(null); }}
                   placeholder="Yours, or anyone's"
-                  autoComplete="off" autoCapitalize="none" autoCorrect="off" spellCheck={false}
+                  autoComplete="off" autoCapitalize="none" autoCorrect="off" spellCheck={false} autoFocus={editing}
                   className="modalInput"
                   style={{ flex: 1, minWidth: 0 }}
                 />
-                <button type="submit" className={"btn" + (list ? " ghost" : " gold")} disabled={!names[site].trim() || loading === site}>
-                  {loading === site && !list ? "Looking…" : "Find games"}
+                <button type="submit" className="btn gold" disabled={!names[site].trim() || loading === site}>
+                  {loading === site ? "Looking…" : "Find games"}
                 </button>
               </div>
-            </form>
+            </form>}
             {siteError && <p role="alert" className="pasteError m-0 text-[13px] font-bold leading-relaxed">{siteError}</p>}
-            {!list && loading !== site && !siteError && (
-              <p className={"m-0 text-xs leading-relaxed " + T.dimText}>
-                Their latest games show up here. Tap one to review it. No password or sign-in needed, and the name is remembered on this device.
-              </p>
-            )}
             {list && (
               <div>
-                <h2 className={"m-0 mb-1 " + eyebrow}>{list.name}&apos;s latest games</h2>
                 {list.games.length === 0
                   ? <p className={"m-0 text-sm leading-relaxed " + T.dimText}>No finished games found for {list.name}. A game shows up here once it&apos;s over; check the spelling, or bring a game in with Paste a game.</p>
                   : list.games.slice(0, list.shown).map((g) => <ImportedRow key={g.id} game={g} onOpen={open} />)}
@@ -291,6 +292,18 @@ export default function GameReviewPage({ onBack, sweetheart, onReview, onImport,
             You have a game in progress. Reviewing a game here will end it.
           </p>
         )}
+
+        {/* What this is, for anyone who wants to know, out of the way. */}
+        <details className="group">
+          <summary className={`flex min-h-11 cursor-pointer list-none items-center gap-2 text-sm font-bold ${T.interactiveText} focus-visible:outline-none focus-visible:ring-2 ${T.ring}`}>
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M11 7h2v2h-2zm0 4h2v6h-2zm1-9C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 18c-4.41 0-8-3.59-8-8s3.59-8 8-8 8 3.59 8 8-3.59 8-8 8z" /></svg>
+            How does it work?
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" className="ml-auto transition-transform group-open:rotate-180"><path d="M7.41 8.59 12 13.17l4.59-4.58L18 10l-6 6-6-6z" /></svg>
+          </summary>
+          <p className={"m-0 mt-1 text-sm leading-relaxed " + T.mutedLabel}>
+            Type a Chess.com or Lichess username and their latest finished games show up. Tap one and every move gets graded: your accuracy, your best moves and your mistakes, then practice the ones you missed. No password or sign-in needed, and the name is remembered on this device. A game from anywhere else can come in as a PGN or a link with Paste a game.
+          </p>
+        </details>
       </div>
 
       <div className={"mt-4 " + card}>

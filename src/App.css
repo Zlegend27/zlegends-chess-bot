@@ -74,8 +74,8 @@
    + board), and its left padding matches that same 24px so the avatar lines
    up with the board's left edge rather than the evalbar's — otherwise the
    board reads as shifted right relative to the cards above/below it. */
-.card{ display:flex; align-items:center; gap:10px; background:#1D1038CC;
-  border:1px solid #8B2FC966; border-radius:var(--r-md); padding:8px 12px 8px 24px;
+.card{ display:flex; align-items:center; gap:10px; background:#1D1038F2;
+  border:1px solid #8B2FC9B3; border-radius:var(--r-md); padding:8px 12px 8px 24px;
   box-shadow:0 0 18px #8B2FC922, inset 0 0 22px #8B2FC91A; width:calc(min(88vw,440px) + 24px); box-sizing:border-box; }
 .card.turnGlow{ border-color:var(--cyan); box-shadow:0 0 18px #3EE7F544, inset 0 0 22px #3EE7F51A; }
 .avatarBox{ background:#120A26; border-radius:var(--r-xs); padding:4px; border:1px solid #ffffff18; flex:none; }
@@ -132,7 +132,7 @@
   background: radial-gradient(900px 500px at 50% 0%, #FFD9E8 0%, var(--void2) 45%, var(--void) 100%);
 }
 :root[data-theme="sweetheart"] .card{
-  background:#FFF6E9E6; border-color:#F06BAE55; box-shadow:0 2px 14px #C2799126;
+  background:#FFF6E9F7; border-color:#F06BAEA6; box-shadow:0 2px 14px #C2799126;
 }
 /* :not(.ghost) matters: [data-theme="sweetheart"] .btn on its own is
    (0,3,0) specificity (:root + the attribute selector + .btn), which
@@ -147,7 +147,7 @@
   background:linear-gradient(180deg,#FFE9A8,#E0B93E); box-shadow:0 3px 0 #C2799180, 0 2px 8px #00000022;
 }
 :root[data-theme="sweetheart"] .btn.gold:active:not(:disabled){ box-shadow:0 1px 0 #C2799180, 0 1px 4px #00000022; }
-:root[data-theme="sweetheart"] .btn.ghost{ border-color:#F06BAE66; }
+:root[data-theme="sweetheart"] .btn.ghost{ border-color:#F06BAEB3; }
 :root[data-theme="sweetheart"] .btn.ghost:hover:not(:disabled){ background:#F06BAE1A; }
 :root[data-theme="sweetheart"] .status{ color:var(--dim); }
 :root[data-theme="sweetheart"] .status.over{ color:var(--sh-red); text-shadow:none; }
@@ -164,7 +164,7 @@
 :root[data-theme="sweetheart"] select{ background:#FFF6E9; border-color:#F06BAE66; }
 :root[data-theme="sweetheart"] .modalInput{ background:#FFF6E9; border-color:#F06BAE66; }
 :root[data-theme="sweetheart"] .lessonBubble{ background:#FFF6E9; border-color:#F06BAE4D; }
-:root[data-theme="sweetheart"] .botBubble{ background:#FFF6E9E6; border-color:#F06BAE66; }
+:root[data-theme="sweetheart"] .botBubble{ background:#FFF6E9FA; border-color:#F06BAEA6; }
 :root[data-theme="sweetheart"] .botBubbleClose:hover{ background:#F06BAE22; }
 :root[data-theme="sweetheart"] .box{ background:#FFF6E9E6; border-color:#F06BAE66; }
 
@@ -213,9 +213,11 @@
    Colours are the grade palette already used for the move report, so a
    win/loss reads the same way it does everywhere else in the app. */
 .recentRow{ display:flex; justify-content:space-between; align-items:center; gap:10px; width:100%; text-align:left;
-  background:transparent; border:none; border-bottom:1px solid #8B2FC92E; font:inherit; color:inherit; cursor:pointer; padding:8px 2px; }
-.recentMeta{ font-size:11px; opacity:.7; }
-.recentOutcome{ font-size:12px; font-weight:700; white-space:nowrap; }
+  background:transparent; border:none; border-bottom:1px solid #8B2FC966; font:inherit; color:inherit; cursor:pointer; padding:11px 4px; min-height:52px; line-height:1.4; }
+.recentRow:last-of-type{ border-bottom:none; }
+:root[data-theme="sweetheart"] .recentRow{ border-bottom-color:#F06BAE66; }
+.recentMeta{ font-size:12px; opacity:.85; }
+.recentOutcome{ font-size:12px; font-weight:700; white-space:nowrap; padding:3px 9px; border-radius:var(--r-pill); background:color-mix(in srgb, currentColor 16%, transparent); }
 .recentOutcome.win{ color:#6FCF97; }
 .recentOutcome.loss{ color:#F05348; }
 .recentOutcome.draw{ color:var(--dim); }
@@ -345,7 +347,7 @@
 .pc.b{ filter:drop-shadow(0 2px 2px #00000088); }
 .dot{ position:absolute; width:26%; height:26%; border-radius:50%; background:#1D9EB3; box-shadow:0 0 0 2px #1D10384D, 0 0 8px #3EE7F599; z-index:1; }
 .dot.ring{ width:88%; height:88%; background:transparent; border:4px solid #1D9EB3; box-shadow:0 0 0 2px #1D10384D; }
-.coord{ position:absolute; font-size:10px; font-weight:700; opacity:.6; font-family:var(--font-mono); color:#150C24; }
+.coord{ position:absolute; font-size:10px; font-weight:700; opacity:.85; font-family:var(--font-mono); color:#150C24; }
 .sq.dark .coord{ color:#C9C2E8; }
 .coord.rk{ top:3px; left:4px; } .coord.fl{ bottom:2px; right:4px; }
 .statusRow{ display:flex; align-items:center; justify-content:center; gap:10px; min-height:26px; flex-wrap:wrap; }
@@ -490,7 +492,7 @@ input[type=range]{ flex:1; min-width:0; accent-color:var(--magenta); }
 .btn.gold{ background:linear-gradient(180deg,#FFE873,#E0B93E); color:#3A2A00;
   box-shadow:0 3px 0 #150C24, 0 0 14px #F5D93E66; }
 .btn.gold:active:not(:disabled){ box-shadow:0 1px 0 #150C24, 0 0 10px #F5D93E66; }
-.btn.ghost{ background:transparent; border:1px solid #8B2FC966; box-shadow:none; color:var(--liliac); }
+.btn.ghost{ background:transparent; border:1px solid #8B2FC9CC; box-shadow:none; color:var(--liliac); }
 .btn.ghost:hover:not(:disabled){ filter:none; border-color:var(--cyan); color:var(--cyan); background:#3EE7F511; }
 .btn.ghost:active:not(:disabled){ transform:translateY(1px); box-shadow:none; }
 .btn:disabled{ opacity:.4; cursor:default; }
@@ -673,7 +675,7 @@ select:hover{ border-color:var(--cyan); }
    but standalone -- this shows up next to plain page content, not inside
    a .lessonBox card. */
 .botBubbleRow{ display:flex; align-items:flex-start; gap:10px; width:min(94vw,440px); }
-.botBubble{ position:relative; flex:1; min-width:0; background:#1D1038CC; border:1px solid #8B2FC966;
+.botBubble{ position:relative; flex:1; min-width:0; background:#1D1038F2; border:1px solid #8B2FC9B3;
   border-radius:var(--r-md) var(--r-md) var(--r-md) var(--r-2xs); padding:10px 30px 10px 14px;
   font-size:13.5px; color:var(--liliac); line-height:1.5; cursor:pointer; backdrop-blur:8px; }
 .botBubbleCaret{ color:var(--cyan); animation:blink 1s infinite; }

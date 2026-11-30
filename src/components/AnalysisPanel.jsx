@@ -131,7 +131,7 @@ export default function AnalysisPanel({ siteAccuracy, activePuzzle, missedAttemp
         </div>
       )}
       {gradeReport && !grading && (
-        <div className={`rounded-xl border p-3 ${sweetheart ? "border-sh-rose/24 bg-sh-lcard/70" : "border-violet/24 bg-[#150C2466]"}`}>
+        <div className={`rounded-xl border p-3 ${sweetheart ? "border-sh-rose/50 bg-sh-lcard/95" : "border-violet/50 bg-[#150C24E6]"}`}>
           <div className={"mb-2 text-[10px] font-bold uppercase tracking-[0.14em] " + uiT.dimText}>Game report</div>
           {gradeReport.cols.some(c => c.stats) && (
             <div className="mb-2.5 grid grid-cols-2 gap-2">

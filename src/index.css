@@ -35,7 +35,7 @@
   --color-yellow: #F5D93E;
   --color-liliac: #C9C2E8;
   --color-paper: #F4EFFF;
-  --color-dim: #9D8FC4;
+  --color-dim: #B3A7DA;
 
   /* Same bridge, for Sweetheart's palette (src/tokens.css's --sh-*
      block). Used by src/utils/uiTheme.js's getUiTheme() to pick a

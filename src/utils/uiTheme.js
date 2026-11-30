@@ -22,8 +22,8 @@ export function getUiTheme(sweetheart) {
     // sh-rose/sh-red stay as accents in both modes; sh-gold/sh-teal get
     // darker (sh-lgold/sh-lteal) variants here since the originals were
     // tuned as light text for a dark background and fail contrast on paper.
-    panelBg: "bg-sh-lcard/90",
-    cardBorder: "border-sh-rose/40",
+    panelBg: "bg-sh-lcard/[0.97]",
+    cardBorder: "border-sh-rose/70",
     navBorder: "border-sh-rose/60",
     avatarRing: "ring-sh-rose/60",
     dimText: "text-sh-link-dim",
@@ -37,8 +37,8 @@ export function getUiTheme(sweetheart) {
     hoverInk: "hover:text-sh-link",
     mutedLabel: "text-sh-link/85",
   } : {
-    panelBg: "bg-panel/80",
-    cardBorder: "border-violet/40",
+    panelBg: "bg-panel/95",
+    cardBorder: "border-violet/70",
     navBorder: "border-violet/60",
     avatarRing: "ring-violet/60",
     dimText: "text-dim",
