@@ -105,6 +105,48 @@ overturn them.
   lines, the owner's own humour.
 - Hand-made touches that couldn't come from a generator.
 
+## Who does what
+
+### Claude can do without the owner
+- Phase 0: measure load time from tapping Run to floor 1 and cut it; keep
+  the graphics-memory check running across all four worlds.
+- Phase 1: easier floor-1 puzzles, gentler floor-1 timer, the guided first
+  move, moving the first "wow" ahead of the story cards (built behind a
+  dev switch until the owner has seen it).
+- Phase 2: hit pause, camera nudge, streak counter and climbing sound,
+  the same capture effect for every piece, wrong-move replay with a
+  one-line reason, the post-floor tactic card (puzzle themes come with
+  the puzzle data).
+- Phase 3: the engine side of abilities, the branching map, the new
+  score and the seeded Daily Run.
+- All along: before/after numbers from report.sql, tests, and keeping
+  tactica-design/test-checklist.md current.
+
+### Needs the owner's input
+- The confirm tap: one tap plus undo, or confirm only for moves that cost
+  health? (Claude builds both behind a switch; owner picks.)
+- Art direction: the sharp style on everything, or bosses only?
+- Which abilities make the list, and how strong they are.
+- The new score formula and whether old leaderboard scores are reset.
+- Phase 5 cuts: what moves under "More", what gets folded or dropped
+  (Puzzle Rush, Versus, Memories, Regular).
+- Story: which cards to shorten to one line and what that line says.
+- Phase 6 lines in the owner's voice: boss taunts, floor-end comments
+  (Claude can draft; the owner rewrites or approves).
+- Sign-off on each phase before it goes live (as with UI_PLAN.md).
+
+### The owner does without Claude
+- Play a Run past floor 4 on a real phone (Phase 0) and run
+  tactica-design/test-checklist.md.
+- Watch 3-5 real people play without helping them; note where they get
+  stuck, quit, or smile.
+- Run supabase/report.sql before starting and after each phase, and paste
+  the result.
+- Write or record the personal touches: taunts, jokes, any voice lines or
+  hand-made art.
+- Find any new music or sound effects (no AI music).
+- Promote it (TikTok, Discord) once Phases 1-2 are live.
+
 ## How we'll know
 
 From `supabase/report.sql` (tactica_floors, tactica_run_endings):
