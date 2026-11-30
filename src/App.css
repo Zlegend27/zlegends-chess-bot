@@ -553,9 +553,13 @@ select:hover{ border-color:var(--cyan); }
    buttons) -- a plain `.promoBox button` rule silently restyled every
    OTHER button dropped into any modal (it flattened the heartbreak-screen
    action buttons to a 6px rectangle once, fixed in commit a44dc25). */
-.promoBox.pieceBox button{ font-size:32px; padding:4px 10px; background:transparent; border:none; cursor:pointer;
-  border-radius:var(--r-sm); transition:background .15s ease; }
-.promoBox.pieceBox button:hover{ background:#3EE7F522; }
+/* Each choice sits on a light, board-square tile, so a black piece reads
+   on the dark popup as well as a white one does. */
+.promoBox.pieceBox{ display:flex; gap:10px; }
+.promoBox.pieceBox button{ font-size:32px; padding:6px 10px; background:#DDD6EA; border:2px solid transparent; cursor:pointer;
+  border-radius:var(--r-sm); transition:border-color .15s ease, transform .15s ease; }
+.promoBox.pieceBox button:hover{ border-color:var(--cyan); transform:translateY(-1px); }
+.promoBox.pieceBox button:focus-visible{ outline:2px solid var(--cyan); outline-offset:2px; }
 
 /* Every "View Leaderboard" trigger in the app uses this -- small and
    plain rather than the loud uppercase-italic .btn treatment (or the

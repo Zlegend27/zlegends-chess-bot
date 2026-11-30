@@ -112,7 +112,7 @@ export default function BotMode({ pieceImgSrc, sweetheart, onExit, self = false 
 
   const [stage, setStage] = useState(self ? "playing" : "setup"); // setup | playing | over | review
   const [botIdx, setBotIdx] = useState(() => Math.min(BOTS.length - 1, Math.max(0, loadSetting("tacticaBotIdx", 0))));
-  const [colourPick, setColourPick] = useState(() => loadSetting("tacticaBotColour", "white"));
+  const [colourPick, setColourPick] = useState(() => loadSetting("tacticaBotColour", "random"));
   const [side, setSide] = useState(1);
   const [moveList, setMoveList] = useState([]);
   const [selectedIdx, setSelectedIdx] = useState(0);

@@ -2789,10 +2789,12 @@ export default function ZlegendsBot() {
      sheet): straight onto the board against Rank Bot, the bot that finds
      their level, instead of the Play menu. A game already going resumes. */
   const quickPlay = () => (hasLiveGame ? setSiteView("play") : startFromHub(DIFFICULTIES.findIndex((d) => d.id === "rank")));
+  /* A new game from Home or the Play page: White or Black at random (the
+     New button's picker has Random too, beside White and Black). */
   const startFromHub = (idx) => {
     leaveActivity();
-    if (moveList.length > 0) newGame(playerColor);
     onDifficultyChange(idx);
+    newGame(Math.random() < 0.5 ? 1 : -1);
     setSiteView("play");
   };
 
