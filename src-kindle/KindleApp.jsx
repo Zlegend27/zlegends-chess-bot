@@ -492,6 +492,8 @@ export default function KindleApp() {
         return "moved";
       }
     }
+    /* Tapping the selected piece again puts it down. */
+    if (selected === i64) { setSelected(-1); setTargets([]); return "deselected"; }
     const p = eng.pieceAt(i64);
     if (p !== EMPTY && p * playerColor > 0) {
       setSelected(i64);
@@ -742,6 +744,8 @@ export default function KindleApp() {
         return "moved";
       }
     }
+    /* Tapping the selected piece again puts it down. */
+    if (selected === i64) { setSelected(-1); setTargets([]); return "deselected"; }
     const p = eng.pieceAt(i64);
     if (p !== EMPTY && p * sideToMove > 0) {
       setSelected(i64);
