@@ -1503,6 +1503,8 @@ export default function ZlegendsBot() {
     const sideToMove = (analyzing || inQuiz || inPractice) ? eng.getSide() : playerColor;
     if (!analyzing && !inQuiz && !inPractice && (result || eng.getSide() !== playerColor)) return "blocked";
     if (inQuiz && result) return "blocked";
+    /* Tapping the selected piece again puts it down: its moves go away. */
+    if (selected >= 0 && i64 === selected) { setSelected(-1); setTargets([]); return "deselected"; }
     if (selected >= 0) {
       const from120 = M64TO120[selected];
       const candidates = legal.filter(m => mFrom(m) === from120 && mTo(m) === sq120);

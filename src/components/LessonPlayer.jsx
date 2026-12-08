@@ -27,6 +27,7 @@ import { charBlip } from "../utils/lessonVoice";
 import { loadSetting, saveSetting } from "../utils/storage";
 import LessonBoard from "./LessonBoard";
 import { drillMoves, squareIndex } from "../utils/starDrill";
+import { useBoardSketch } from "../hooks/useBoardSketch";
 
 /* A drill's piece letter as the engine's piece number (white). */
 const DRILL_PIECE = { P: 1, N: 2, B: 3, R: 4, Q: 5, K: 6 };
@@ -97,6 +98,9 @@ export default function LessonPlayer({ chapter, orientation = "white", pieceSetI
   const [drillCount, setDrillCount] = useState(0);
   // "Show me": the move to make, lit on the board
   const [hint, setHint] = useState(null);
+  /* Right-click arrows and circles to think (no pen here: phones just play). */
+  const boardBoxRef = useRef(null);
+  const sketch = useBoardSketch({ boardRef: boardBoxRef, flipped: orientation === "black", resetKey: `${beatIdx}:${eng.fen()}:${drillSq}` });
   // analyze mode (available on every beat)
   const [analyzing, setAnalyzing] = useState(false);
   const [engineInfo, setEngineInfo] = useState(null); // { evalCp, bestSan } | "busy" | null
@@ -281,6 +285,8 @@ export default function LessonPlayer({ chapter, orientation = "white", pieceSetI
     if (beat.type === "stars") { onDrillSquare(i64); return; }
     const legal = eng.legalMoves();
     const sq120 = M64TO120[i64];
+    /* Tapping the selected piece again puts it down. */
+    if (selected >= 0 && i64 === selected) { setSelected(-1); setTargets([]); return; }
     if (selected >= 0) {
       const from120 = M64TO120[selected];
       const candidates = legal.filter(m => mFrom(m) === from120 && mTo(m) === sq120);
@@ -423,10 +429,11 @@ export default function LessonPlayer({ chapter, orientation = "white", pieceSetI
 
   return (
     <div className="layout">
-      <div className="boardCol">
+      <div className="boardCol" ref={boardBoxRef}>
         <LessonBoard eng={beat.type === "stars" ? drillBoard : eng} orientation={orientation} selected={selected} targets={targets}
           lastMove={lastMove} onSquare={onSquare} pieceSetId={pieceSetId} hint={hint}
-          stars={beat.type === "stars" ? drillLeft : []} />
+          stars={beat.type === "stars" ? drillLeft : []}
+          arrows={sketch.arrows.map((a) => ({ ...a, color: "#F0902A" }))} circles={sketch.marks} />
       </div>
 
       <div className="panel lessonPanel">

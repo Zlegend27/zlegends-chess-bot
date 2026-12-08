@@ -29,11 +29,15 @@ export function useBoardSketch({ boardRef, flipped, resetKey }) {
   useEffect(() => {
     const el = boardRef.current;
     if (!el) return undefined;
+    /* The squares are the board's inside: skip its border. `el` may be the
+       board itself or a box around it. */
     const squareAt = (e) => {
-      const r = el.getBoundingClientRect();
-      const x = e.clientX - r.left, y = e.clientY - r.top;
-      if (x < 0 || y < 0 || x >= r.width || y >= r.height) return null;
-      const col = Math.min(7, Math.floor((x / r.width) * 8)), row = Math.min(7, Math.floor((y / r.height) * 8));
+      const box = el.classList.contains("board") ? el : el.querySelector(".board") ?? el;
+      const r = box.getBoundingClientRect();
+      const w = box.clientWidth || r.width, h = box.clientHeight || r.height;
+      const x = e.clientX - r.left - box.clientLeft, y = e.clientY - r.top - box.clientTop;
+      if (x < 0 || y < 0 || x >= w || y >= h) return null;
+      const col = Math.min(7, Math.floor((x / w) * 8)), row = Math.min(7, Math.floor((y / h) * 8));
       const f = live.current.flipped ? 7 - col : col, rk = live.current.flipped ? row : 7 - row;
       return M64TO120[rk * 8 + f];
     };

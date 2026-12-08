@@ -7,7 +7,7 @@
 
 import { M64TO120 } from "../engine/chessEngine";
 import { getPieceSet } from "../utils/pieceSets";
-import { arrowGeometry } from "../utils/arrowGeometry";
+import { arrowGeometry, arrowPoint } from "../utils/arrowGeometry";
 
 const FILES = ["a", "b", "c", "d", "e", "f", "g", "h"];
 
@@ -15,7 +15,8 @@ const FILES = ["a", "b", "c", "d", "e", "f", "g", "h"];
  *  the Play board shows Best Move. `arrows` ([{ from, to, color }]) draws
  *  arrows with the Play board's geometry. */
 /* `stars`: squares (0-63) with a star to collect (How to play's drills). */
-export default function LessonBoard({ eng, orientation, selected, targets, lastMove, onSquare, pieceSetId, hint = null, arrows = [], stars = [] }) {
+/* `circles`: 120-squares circled by the player's own drawing (useBoardSketch). */
+export default function LessonBoard({ eng, orientation, selected, targets, lastMove, onSquare, pieceSetId, hint = null, arrows = [], stars = [], circles = [] }) {
   const flipped = orientation === "black";
   const pieceImgSrc = (type, isWhite) => getPieceSet(pieceSetId).svgUrl(type, isWhite);
   const rows = [];
@@ -53,8 +54,9 @@ export default function LessonBoard({ eng, orientation, selected, targets, lastM
   return (
     <div className="board" role="grid" aria-label="Lesson board">
       {rows}
-      {drawn.length > 0 && (
+      {(drawn.length > 0 || circles.length > 0) && (
         <svg className="arrowLayer" viewBox="0 0 8 8" aria-hidden="true">
+          {circles.map((sq) => { const c = arrowPoint(sq, flipped); return <circle key={"c" + sq} cx={c.x} cy={c.y} r="0.44" fill="none" stroke="#F0902A" strokeOpacity="0.9" strokeWidth="0.08" />; })}
           {drawn.map((a, i) => (
             <g key={i}>
               <path d={a.geo.path} fill="none" stroke={a.color || "#F5D93E"} strokeOpacity={0.85} strokeWidth="0.26" strokeLinecap="round" strokeLinejoin="round" />

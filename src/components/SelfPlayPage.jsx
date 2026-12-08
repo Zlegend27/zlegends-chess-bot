@@ -9,6 +9,7 @@ import { getUiTheme } from "../utils/uiTheme";
 import { getPieceSet } from "../utils/pieceSets";
 import { useBestMove, scoreLabel } from "../utils/useBestMove";
 import { loadSetting, saveSetting } from "../utils/storage";
+import { useBoardSketch } from "../hooks/useBoardSketch";
 
 /* Play with yourself: one person moves both sides, to try out their own
    ideas. First a choice of board (the normal one here, or Chess Tactica's
@@ -78,7 +79,13 @@ function SelfBoard({ pieceSetId, boardVars, sweetheart, onBack }) {
   const fen = eng.fen();
   const result = gameResult(eng);
   const best = useBestMove(fen, analysing && !result);
-  const arrows = analysing && best && !best.none ? [{ from: best.from, to: best.to, color: "#3FAE5A" }] : [];
+  /* Your own arrows and circles: right-click on a computer, the pen on a phone. */
+  const sketch = useBoardSketch({ boardRef, flipped, resetKey: fen });
+  const sketched = sketch.arrows.length > 0 || sketch.marks.length > 0;
+  const arrows = [
+    ...(analysing && best && !best.none ? [{ from: best.from, to: best.to, color: "#3FAE5A" }] : []),
+    ...sketch.arrows.map((a) => ({ ...a, color: "#F0902A" })),
+  ];
 
   const keep = (list) => { setMoves(list); saveSetting(SAVE, list); };
   const clearPick = () => { setSelected(-1); setTargets([]); };
@@ -199,7 +206,7 @@ function SelfBoard({ pieceSetId, boardVars, sweetheart, onBack }) {
         <div ref={boardRef} style={{ position: "relative", touchAction: "none" }}
           onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={() => { setDrag(null); clearPick(); }}>
           <LessonBoard eng={eng} orientation={flipped ? "black" : "white"} selected={selected} targets={targets}
-            lastMove={lastMove} onSquare={onSquare} pieceSetId={pieceSetId} arrows={arrows} />
+            lastMove={lastMove} onSquare={onSquare} pieceSetId={pieceSetId} arrows={arrows} circles={sketch.marks} />
           {dragPiece !== 0 && (() => {
             const r = boardRef.current.getBoundingClientRect(), size = r.width / 8;
             return (
@@ -218,6 +225,15 @@ function SelfBoard({ pieceSetId, boardVars, sweetheart, onBack }) {
               </div>
             </div>
           )}
+        </div>
+        <div className="sketchBar">
+          {sketched && <button type="button" className="sketchBtn" onClick={sketch.clear}>Clear</button>}
+          <button type="button" className={"sketchBtn" + (sketch.pen ? " on" : "")} aria-pressed={sketch.pen}
+            title="Draw arrows and circles without moving pieces (on a computer: right-click and drag)"
+            onClick={() => sketch.setPen((p) => !p)}>
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04a1 1 0 0 0 0-1.41l-2.34-2.34a1 1 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z" /></svg>
+            {sketch.pen ? "Drawing: drag for arrows, tap to circle" : "Draw"}
+          </button>
         </div>
         <div className="flex flex-wrap gap-2">
           <button type="button" className={analysing ? "btn gold" : "btn"} aria-pressed={analysing} onClick={() => setAnalysing((a) => !a)} style={{ flex: 1 }}>
