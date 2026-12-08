@@ -137,8 +137,8 @@ const HOW_TO_PLAY = {
           piece: "B",
           from: "c1",
           stars: ["f4", "h6", "d2"],
-          prompt: "The bishop moves diagonally, as far as it likes. Collect the stars. Notice it always stays on squares of the same colour.",
-          done: "That's the bishop: diagonals only, and always on one colour. Each player has one bishop for the light squares and one for the dark.",
+          prompt: "The bishop moves diagonally, as far as it likes. Collect the stars. Notice it always stays on squares of the same color.",
+          done: "That's the bishop: diagonals only, and always on one color. Each player has one bishop for the light squares and one for the dark.",
         },
         {
           type: "puzzle",
@@ -196,7 +196,7 @@ const HOW_TO_PLAY = {
           from: "b1",
           stars: ["c3", "e4", "f6"],
           prompt: "The knight moves in an L: two squares one way, then one square to the side. It's the only piece that can jump over others. Collect the stars.",
-          done: "Two and one, like a capital L. It always lands on a square of the other colour.",
+          done: "Two and one, like a capital L. It always lands on a square of the other color.",
         },
         {
           type: "puzzle",
@@ -302,7 +302,7 @@ const HOW_TO_PLAY = {
         {
           type: "puzzle",
           afterPly: 0,
-          prompt: "Castling tucks your king away and brings the rook into play, in one move. Move the king two squares toward the rook. (You can only castle if neither piece has moved, nothing is in between, and the king isn't in check.)",
+          prompt: "Castling tucks your king away and brings the rook into play, in one move. Move the king two squares toward the rook. (You can only castle if neither piece has moved, nothing is in between, and the king isn't in check and doesn't cross or land on an attacked square.)",
           solution: ["O-O"],
           explanation: "The king went two squares to g1 and the rook jumped over it to f1. Now the king hides behind its pawns.",
         },
@@ -311,7 +311,7 @@ const HOW_TO_PLAY = {
           afterPly: 2,
           prompt: "Black just moved a pawn two squares, right past yours on e5. On the very next move only, your pawn may capture it as if it had moved one square: move your pawn diagonally to d6.",
           solution: ["exd6"],
-          explanation: "That's called en passant (French for \"in passing\"). It's the rarest move in chess, and it's only allowed straight after the two-square pawn move.",
+          explanation: "That's called en passant (French for \"in passing\"). It's one of the rarest moves in chess, and it's only allowed straight after the two-square pawn move.",
         },
         {
           type: "narration",
@@ -329,20 +329,20 @@ const HOW_TO_PLAY = {
         {
           type: "narration",
           afterPly: 0,
-          text: "Three simple ideas win lots of games at the start: put a pawn in the centre, bring your knights and bishops out, and castle your king to safety. Let's play them.",
+          text: "Three simple ideas win lots of games at the start: put a pawn in the center, bring your knights and bishops out, and castle your king to safety. Let's play them.",
         },
         {
           type: "playthrough",
           afterPly: 0,
           toPly: 2,
-          text: "1.e4: a pawn to the centre, which also opens paths for the queen and a bishop. Black does the same.",
+          text: "1.e4: a pawn to the center, which also opens paths for the queen and a bishop. Black does the same.",
         },
         {
           type: "think",
           afterPly: 2,
           prompt: "Bring a piece out. A good move attacks Black's pawn on e5 at the same time. Try one.",
           ideaMove: "Nf3",
-          answer: "Nf3: the knight comes out toward the centre and attacks e5 straight away. Knights usually come out before bishops.",
+          answer: "Nf3: the knight comes out toward the center and attacks e5 straight away. Knights usually come out before bishops.",
         },
         {
           type: "think",
@@ -356,7 +356,7 @@ const HOW_TO_PLAY = {
           afterPly: 6,
           prompt: "Your pieces are out, and nothing is between the king and the rook. Castle!",
           solution: ["O-O"],
-          explanation: "Centre, pieces out, king safe, all in four moves. You know how to play chess! Now try it for real: play Rank Bot, who starts gentle and finds your level.",
+          explanation: "Center, pieces out, king safe, all in four moves. You know how to play chess! Now try it for real: play Rank Bot, who starts gentle and finds your level.",
         },
       ],
     },
@@ -412,7 +412,7 @@ export const LESSONS = [
             afterPly: 13,
             prompt: "Both sides have castled, and Black's only undeveloped piece is the light-squared bishop. What's the plan? Try a move.",
             ideaMove: "e6",
-            answer: "...e6! It looks quiet, but it's the point of the whole system: it prepares ...d5 in one push. White has no piece that can fight for d5, so the break can't be prevented. (The bishop develops naturally afterward — often to b7 or g4 depending on how White reacts.)",
+            answer: "...e6! It looks quiet, but it's the point of the whole system: it prepares ...d5 in one push. White's e4 pawn, knight and bishop all eye d5, but with the e6 pawn behind it the break still comes, and White can't really stop it. (The bishop develops naturally afterward — often to b7 or g4 depending on how White reacts.)",
           },
           {
             type: "branch",
@@ -422,12 +422,12 @@ export const LESSONS = [
               {
                 label: "Bishop-trade plan: …d6 and …Bg4",
                 line: ["d6", "Rb1", "Bg4", "h3", "Bxf3", "Qxf3", "Nd4"],
-                note: "Trading the light-squared bishop is usually a concession — but here it's a trick. After ...Bg4, h3 Bxf3 Qxf3, the d4 square has lost its last defender: ...Nd4 hits the queen with tempo and the knight is a monster. Black is very comfortable.",
+                note: "Trading the light-squared bishop is usually a concession — but here it's a trick. After ...Bg4, h3 Bxf3 Qxf3, the d4 square has lost its last defender: ...Nd4 hits the queen with tempo and the knight is a monster. Black is comfortable.",
               },
               {
                 label: "My recommendation: …e6 then …d5",
                 line: ["e6"],
-                note: "Here's the simple idea I'd play: ...e6 prepares ...d5, and nothing White has can stop it. Control of the center first — then Black decides whether to attack on the queenside or kingside depending on what White does.",
+                note: "Here's the simple idea I'd play: ...e6 prepares ...d5, and White can't really stop it. Control of the center first — then Black decides whether to attack on the queenside or kingside depending on what White does.",
               },
             ],
           },
@@ -465,17 +465,17 @@ export const LESSONS = [
             afterPly: 23,
             prompt: "The bishop ran to a4. How does Black keep harassing it? (Hint: think pawns, not pieces.)",
             ideaMove: "Rb8",
-            answer: "...Rb8, preparing ...b5. And here's the trap being set: after ...b5, if the bishop drops back to b3, then ...c4! wins it — dxc4 bxc4 and the bishop has no squares. White's \"safe\" retreats are walking into a net.",
+            answer: "...Rb8, preparing ...b5. And here's the trap being set: once ...b5 is in and the bishop sits on b3, ...c4! hits it and it has no squares. a4 is covered by the b5 pawn, c2 by the knight, and a2 is blocked by White's own pawn. In the game White saw it and spent a move on a3, just to give the bishop a2.",
           },
           {
             type: "branch",
             afterPly: 28,
-            prompt: "Quick honesty check: Black's last move (…Qd7) was slightly inaccurate. White actually had one good try here:",
+            prompt: "Quick honesty check: Black's last move (…Qd7) was a mistake. Taking on f3 first (…Bxf3) kept a big edge. White had one good try here:",
             options: [
               {
                 label: "White's best try: 15.Ne5",
                 line: ["Ne5"],
-                note: "15.Ne5! hits both the queen on d7 and the g4-bishop — this is why ...Qd7 wasn't the most precise (Black is still fine, but White gets activity). In the game, White missed it and played 15.Be3 instead... which loses on the spot. Let's see why.",
+                note: "15.Ne5! hits both the queen on d7 and the g4-bishop. After the queens come off, Black is still a little better, but most of the advantage is gone. In the game, White missed it and played 15.Be3 instead... which loses on the spot. Let's see why.",
               },
             ],
           },
@@ -489,7 +489,7 @@ export const LESSONS = [
           {
             type: "narration",
             afterPly: 40,
-            text: "The cleanup, in case you're wondering how it resolves: 17.Ne5 tries to counterattack, but ...Bxd1 just takes the queen; after 18.Nxd7 Nxd7 19.Nxd1 dxe3 20.Rxe3 Rfe8, Black is up a clean piece with the better structure — against an opponent who never made an \"obvious\" mistake. That's the Accelerated Dragon promise: if White plays natural moves without a plan, the ...d5 break and the d4-knight do the rest.",
+            text: "The cleanup, in case you're wondering how it resolves: 17.Ne5 tries to counterattack, but ...Bxd1 just takes the queen; after 18.Nxd7 Nxd7 19.Nxd1 dxe3 20.Rxe3 Rfe8, Black is up a piece for a pawn, with the better structure — against an opponent who never made an \"obvious\" mistake. That's the Accelerated Dragon promise: if White plays natural moves without a plan, the ...d5 break and the d4-knight do the rest.",
           },
         ],
       },

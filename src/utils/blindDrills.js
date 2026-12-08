@@ -16,7 +16,7 @@ export const MAX_LEVEL = 10;
 
 export const DRILLS = [
   { id: "coords", group: "see", name: "Find the square", desc: "Tap the square you're told." },
-  { id: "colors", group: "see", name: "Square colours", desc: "Is a square light or dark?" },
+  { id: "colors", group: "see", name: "Square colors", desc: "Is a square light or dark?" },
   { id: "reach", group: "see", name: "Piece reach", desc: "Where can a knight or bishop go?" },
   { id: "tracking", group: "see", name: "Piece tracking", desc: "Follow the moves and find a piece." },
   { id: "squares", group: "see", name: "What's on the square?", desc: "Follow the moves and name what's there." },
@@ -101,7 +101,7 @@ function coordsQuestion(level, rand) {
 /* ---------------- 1. square colours ---------------- */
 function colorsQuestion(level, rand) {
   const s1 = sq(Math.floor(rand() * 8), Math.floor(rand() * 8));
-  const tip = "Tip: a1 is dark, and colours alternate along every row and column.";
+  const tip = "Tip: a1 is dark, and colors alternate along every row and column.";
   if (level <= 4) {
     const answer = isDark(s1) ? "dark" : "light";
     return {
@@ -119,7 +119,7 @@ function colorsQuestion(level, rand) {
   const same = isDark(s1) === isDark(s2);
   return {
     kind: "yesno", choices: ["Yes", "No"], answer: same ? "yes" : "no",
-    prompt: `Are ${s1} and ${s2} the same colour?`, spoken: `Are ${s1} and ${s2} the same colour?`,
+    prompt: `Are ${s1} and ${s2} the same color?`, spoken: `Are ${s1} and ${s2} the same color?`,
     check: (text) => {
       const a = readYesNo(text);
       if (a === null) return { understood: false };

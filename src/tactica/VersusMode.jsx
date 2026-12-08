@@ -527,7 +527,7 @@ function VersusGame({ supabase, me, match, signedIn, sweetheart, pieceImgSrc, on
           )}
           {game.rematch === "received" && <p className="m-0 text-sm text-[var(--tc-gold-hi)]" role="status">{opponent.name} wants a rematch.</p>}
           {result.reason !== "Aborted" && moves.length > 0 && (
-            <button type="button" className="tc-plank tc-center tc-small" style={{ width: 200 }} onClick={() => { setMenuOpen(false); setReviewing(true); }}>Analyse the game</button>
+            <button type="button" className="tc-plank tc-center tc-small" style={{ width: 200 }} onClick={() => { setMenuOpen(false); setReviewing(true); }}>Analyze the game</button>
           )}
           {result.reason !== "Aborted" ? (
             <BrassButton onClick={game.offerRematch} disabled={game.rematch === "sent"}>

@@ -130,7 +130,7 @@ async function volcano(f) {
   /* 1. Down through the falling ash onto the slab, the lava glowing round it. */
   f.cut(V(-3, 12, 13), V(0, 0, -2));
   f.glide(V(-1.4, 3.4, 8.6), V(0, 0.4, 0.5), 3);
-  await f.line("The snow turned grey, then warm. It wasn't snow any more. It was ash.", 3.8);
+  await f.line("The snow turned gray, then warm. It wasn't snow any more. It was ash.", 3.8);
   if (!f.alive()) return;
 
   f.shot("march");

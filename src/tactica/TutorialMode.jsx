@@ -307,7 +307,7 @@ export default function TutorialMode({ pieceImgSrc, sweetheart, onExit }) {
           <h2 className="tc-title m-0 text-[28px]">{current.title}</h2>
           <p className="m-0 max-w-[32ch] text-base text-[var(--tc-cream-dim)]">{current.text}</p>
           <BrassButton onClick={onExit}>Back to the menu</BrassButton>
-          <button type="button" className="tc-link" onClick={() => setPractising(true)}>Keep practising here</button>
+          <button type="button" className="tc-link" onClick={() => setPractising(true)}>Keep practicing here</button>
         </div>
       )}
 

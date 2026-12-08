@@ -669,7 +669,7 @@ export default function BotMode({ pieceImgSrc, sweetheart, onExit, self = false 
           </h2>
           <p className="m-0 text-base text-[var(--tc-cream-dim)]">{self ? `${result.reason}. ${result.text}` : result.resigned ? `${result.text}` : `${resultSentence(result, side)} ${result.text}`} · {Math.ceil(moveList.length / 2)} {Math.ceil(moveList.length / 2) === 1 ? "move" : "moves"}</p>
           <div className="flex flex-wrap justify-center gap-3">
-            {moveList.length > 0 && <button type="button" className="tc-plank tc-center tc-small" style={{ width: 170 }} onClick={startReview}>Analyse the game</button>}
+            {moveList.length > 0 && <button type="button" className="tc-plank tc-center tc-small" style={{ width: 170 }} onClick={startReview}>Analyze the game</button>}
             <BrassButton onClick={self ? () => { forget(); startSelf([]); } : start}>{self ? "New board" : "Play again"}</BrassButton>
           </div>
           <div className="flex gap-4">

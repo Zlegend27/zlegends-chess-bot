@@ -9,7 +9,8 @@
    Blocks in `body`: { p: text }, { h2: text }, { ul: [items] },
    { cta: label, href } (a button into the site), { video: YouTube id }.
    Keep every claim true to what the site does. Slugs are the addresses:
-   don't change one once it's live. */
+   don't change one once it's live (if one ever must change, add a
+   permanent redirect in vercel.json, as for the blindfold guide). */
 
 export const GUIDES = [
   {
@@ -28,11 +29,11 @@ export const GUIDES = [
       { cta: "Learn on the board instead", href: "/lessons" },
       { h2: "The board" },
       { p: "The board has 8 columns, called files (a to h), and 8 rows, called ranks (1 to 8). Every square has a name, like e4. Set the board up so each player has a light square in the bottom-right corner. White's pieces start on ranks 1 and 2, Black's on ranks 7 and 8." },
-      { p: "On the back row, from the corners in: rooks, then knights, then bishops. The queen goes on her own colour (the white queen on a light square, the black queen on a dark one) and the king beside her. All eight pawns stand in front. White always moves first, then the players take turns, one move each." },
+      { p: "On the back row, from the corners in: rooks, then knights, then bishops. The queen goes on her own color (the white queen on a light square, the black queen on a dark one) and the king beside her. All eight pawns stand in front. White always moves first, then the players take turns, one move each." },
       { h2: "How the pieces move" },
       { ul: [
         "Rook: in a straight line, up, down, left or right, as far as it likes.",
-        "Bishop: diagonally, as far as it likes. It stays on squares of one colour all game.",
+        "Bishop: diagonally, as far as it likes. It stays on squares of one color all game.",
         "Queen: like a rook and a bishop together, straight or diagonally, any distance. The strongest piece.",
         "Knight: in an L shape, two squares one way and then one to the side. The only piece that can jump over others.",
         "King: one square in any direction.",
@@ -56,7 +57,7 @@ export const GUIDES = [
         "Other draws: both players agree to a draw, the same position comes up three times, 50 moves pass with no capture or pawn move, or neither side has enough pieces left to checkmate.",
       ] },
       { h2: "A plan for your first games" },
-      { p: "You don't need to know openings to start well. Follow three ideas in your first few moves: put a pawn in the centre (moves like e4 or d4), bring your knights and bishops out toward the middle, and castle to tuck your king away. Then look for captures, and before every move ask: is my piece safe on that square?" },
+      { p: "You don't need to know openings to start well. Follow three ideas in your first few moves: put a pawn in the center (moves like e4 or d4), bring your knights and bishops out toward the middle, and castle to tuck your king away. Then look for captures, and before every move ask: is my piece safe on that square?" },
       { p: "The best way to get better is to play, then look at your games. Every game on this site can be reviewed for free, with each move graded, so you can see exactly where a game turned." },
       { cta: "Play your first game against Rank Bot", href: "/play" },
     ],
@@ -93,11 +94,11 @@ export const GUIDES = [
     related: ["/review", "/play"],
   },
   {
-    slug: "how-to-practise-blindfold-chess",
+    slug: "how-to-practice-blindfold-chess",
     draft: false,
-    title: "How to practise blindfold chess, step by step",
-    description: "A step-by-step plan to see the board in your head: square names, colours, how pieces move, following moves, then small puzzles with no board at all.",
-    heading: "How to practise blindfold chess",
+    title: "How to practice blindfold chess, step by step",
+    description: "A step-by-step plan to see the board in your head: square names, colors, how pieces move, following moves, then small puzzles with no board at all.",
+    heading: "How to practice blindfold chess",
     updated: "2026-11-26",
     minutes: 5,
     body: [
@@ -105,8 +106,8 @@ export const GUIDES = [
       { p: "The trick is not to start blind. Start with a board, then take it away a little at a time." },
       { h2: "1. Learn the squares" },
       { p: "Every square has a name: a file (a to h, left to right from White's side) and a rank (1 to 8, from White's side up). Start by finding squares on a board you can see, then on a board with no letters or numbers, then from Black's side." },
-      { h2: "2. Know the colours" },
-      { p: "Without a board, you can still tell whether a square is light or dark. a1 is dark, and colours alternate along every file and rank, so a square whose file and rank are both odd or both even (like a1, c3 or b2) is dark." },
+      { h2: "2. Know the colors" },
+      { p: "Without a board, you can still tell whether a square is light or dark. a1 is dark, and colors alternate along every file and rank, so counting the files a = 1, b = 2 and so on, a square whose file and rank are both odd or both even (like a1, c3 or b2) is dark." },
       { h2: "3. See where pieces can go" },
       { p: "Ask yourself where a knight on g1 can move, or which squares a bishop on c4 reaches. Do it with the board first, then on an empty board, then from memory." },
       { h2: "4. Follow moves in your head" },
@@ -115,7 +116,7 @@ export const GUIDES = [
       { p: "Finally, solve small puzzles from a list of pieces: find a check, a piece you can take for free, or mate in one. Keep them small at first, a handful of pieces, and grow from there." },
       { h2: "How fast to move on" },
       { ul: [
-        "Practise in short sessions: five questions, a few minutes.",
+        "Practice in short sessions: five questions, a few minutes.",
         "Getting nearly all of them right? Make it harder: less board, more pieces.",
         "Missing several? Step back a level for a while. That isn't failing, it's how the skill sticks.",
       ] },
@@ -135,15 +136,15 @@ export const GUIDES = [
     body: [
       { p: "The Vienna Gambit is an attacking opening for White that starts 1.e4 e5 2.Nc3, then f4. It's easy to learn, it gets you a fight from move three, and many club players don't know it well." },
       { h2: "The idea: knight first, then f4" },
-      { p: "2.Nc3 develops a piece and guards e4, but unlike the usual 2.Nf3 it leaves the f-pawn free. White's plan is f2–f4: hit Black's e5 pawn, open the f-file toward Black's king, and build a big centre." },
+      { p: "2.Nc3 develops a piece and guards e4, but unlike the usual 2.Nf3 it leaves the f-pawn free. White's plan is f2–f4: hit Black's e5 pawn, open the f-file toward Black's king, and build a big center." },
       { h2: "Against 2…Nf6: the true Vienna Gambit" },
-      { p: "After 2…Nf6, 3.f4 is the gambit. If Black takes with 3…exf4, 4.e5 kicks the knight, which usually goes back to g8, and White gets a big centre and quick development. Black's best reply is to strike back in the centre with 3…d5; after 4.fxe5 Nxe4 5.Nf3, White develops and keeps the extra space on the kingside." },
+      { p: "After 2…Nf6, 3.f4 is the gambit. If Black takes with 3…exf4, 4.e5 kicks the knight, which usually goes back to g8, and White gets a big center and quick development. Black's best reply is to strike back in the center with 3…d5; after 4.fxe5 Nxe4 5.Nf3, White develops and keeps the extra space on the kingside." },
       { h2: "Against 2…Nc6: f4 anyway" },
-      { p: "With Black's knight on c6 instead of f6, there's no …Nxe4 trick, so 3.f4 is good here too. If 3…exf4, play 4.Nf3: it stops …Qh4+ and gets ready for d4. You'll usually win the pawn back with Bxf4 and end up with a big centre and quick development, which is the whole point of the gambit." },
+      { p: "With Black's knight on c6 instead of f6, there's no …Nxe4 trick, so 3.f4 is good here too. If 3…exf4, play 4.Nf3: it stops …Qh4+ and gets ready for d4. You'll usually win the pawn back with Bxf4 and end up with a big center and quick development, which is the whole point of the gambit." },
       { h2: "Common Black replies, and your answer" },
       { ul: [
         "…g5, holding on to the pawn: g3 attacks f4 at once, and after …fxg3, hxg3 your rook uses the open h-file.",
-        "…Bb4, pinning your knight: Nd5 steps out of the pin and attacks the bishop, f4 and c7.",
+        "…Bb4, threatening to take your knight and double your pawns: Nd5 sidesteps it and attacks the bishop, f4 and c7.",
         "…Bc5, aiming at your king: develop with Nf3 first. Don't rush fxe5 while that bishop eyes g1.",
         "…Nf6, ignoring the attack on e5: take on e5, then kick the knight with d4 and e5.",
       ] },
@@ -185,10 +186,10 @@ export const GUIDES = [
       { h2: "Castling and promotion" },
       { ul: [
         "O-O is castling on the king's side (short castling); O-O-O is castling on the queen's side (long castling).",
-        "A pawn reaching the last rank is promoted: e8=Q means the pawn on e8 becomes a queen.",
+        "A pawn reaching the last rank is promoted: e8=Q means a pawn moves to e8 and becomes a queen.",
       ] },
       { h2: "When two pieces could go to the same square" },
-      { p: "If two knights could both reach d2, the move adds where the right one came from: Nbd2 (the knight on the b-file) or N1d2 (the knight on rank 1). The same goes for rooks and the other pieces." },
+      { p: "If two knights could both reach d2, the move adds where the right one came from, usually its file: Nbd2 is the knight from the b-file. If both are on the same file, use the rank instead: N1d2 is the knight from rank 1. The same goes for rooks and the other pieces." },
       { h2: "The symbols ! and ?" },
       { ul: [
         "! a good move, !! a brilliant one.",
@@ -211,10 +212,10 @@ export const GUIDES = [
     updated: "2026-11-26",
     minutes: 6,
     body: [
-      { p: "You don't need to memorise long lines to start well. A good beginner opening gets your pieces out quickly, fights for the centre and gets your king safe, and it keeps working even when your opponent goes off-script." },
+      { p: "You don't need to memorize long lines to start well. A good beginner opening gets your pieces out quickly, fights for the center and gets your king safe, and it keeps working even when your opponent goes off-script." },
       { h2: "The principles first" },
       { ul: [
-        "Fight for the centre with your pawns: e4, d4 (or …e5, …d5).",
+        "Fight for the center with your pawns: e4, d4 (or …e5, …d5).",
         "Develop your knights and bishops before you move other pieces twice.",
         "Castle early to get your king safe.",
         "Don't bring your queen out too early: it gets chased around while your opponent develops.",
@@ -229,14 +230,14 @@ export const GUIDES = [
       ] },
       { h2: "As Black against 1.e4" },
       { ul: [
-        "Caro-Kann Defence (1…c6, then …d5): solid and safe, with a sound pawn structure.",
-        "Scandinavian Defence (1…d5): challenges the centre at once and leads to simple positions you'll see again and again.",
-        "French Defence (1…e6, then …d5): solid, with clear plans against White's centre.",
+        "Caro-Kann Defense (1…c6, then …d5): solid and safe, with a sound pawn structure.",
+        "Scandinavian Defense (1…d5): challenges the center at once and leads to simple positions you'll see again and again.",
+        "French Defense (1…e6, then …d5): solid, with clear plans against White's center.",
       ] },
       { h2: "As Black against 1.d4" },
       { ul: [
-        "Queen's Gambit Declined (1…d5 2.c4 e6): the classical answer, holding the centre with pawns.",
-        "King's Indian Defence: let White build a big centre, then strike back. More complex, good once you know the basics.",
+        "Queen's Gambit Declined (1…d5 2.c4 e6): the classical answer, holding the center with pawns.",
+        "King's Indian Defense: let White build a big center, then strike back. More complex, good once you know the basics.",
       ] },
       { h2: "How to learn one" },
       { p: "Pick one for White and one or two for Black, and stick with them for a while. Learn the idea before the moves: why each move is played. Then learn what players at your level actually reply, because that's what you'll face, not the grandmaster main line." },
@@ -258,7 +259,7 @@ export const GUIDES = [
       { h2: "1. Think before the engine" },
       { p: "Before you turn on any analysis, go through the game yourself. Where did you feel unsure? Where did the game turn? Write down the one or two moments you'd want explained. Then check them. Your own guesses are what you're really training." },
       { h2: "2. Find the turning points, not every move" },
-      { p: "Don't read every engine line. Look for the few moves where the evaluation swung: the blunders and mistakes. In Game Review those are the moves that cost you the most winning chances, labelled mistake or blunder, and they're where games are decided." },
+      { p: "Don't read every engine line. Look for the few moves where the evaluation swung: the blunders and mistakes. In Game Review those are the moves that cost you the most winning chances, labeled mistake or blunder, and they're where games are decided." },
       { h2: "3. Ask why, then name the pattern" },
       { ul: [
         "Did you miss your opponent's threat? Check what their last move attacks, every move.",
@@ -267,8 +268,8 @@ export const GUIDES = [
         "Was it the clock? Then it's a time habit, not a chess one.",
       ] },
       { p: "Most players lose to the same two or three patterns again and again. Naming yours is half the fix." },
-      { h2: "4. Practise the moves you missed" },
-      { p: "Knowing the right move isn't the same as finding it at the board. Play the position again until you find the move yourself. Zlegend2700's Game Review does this for you: after the review, practise your mistakes from the real positions in your game." },
+      { h2: "4. Practice the moves you missed" },
+      { p: "Knowing the right move isn't the same as finding it at the board. Play the position again until you find the move yourself. Zlegend2700's Game Review does this for you: after the review, practice your mistakes from the real positions in your game." },
       { h2: "5. Play someone at your level" },
       { p: "Reviewing works best on games against opponents near your level, where the mistakes are the ones you'll really face. Rank Bot, the Zlegend2700 bot, plays like a person at your level and adjusts as you play, and your games against it set your rating." },
       { h2: "Make it a habit" },
@@ -351,7 +352,7 @@ export const GUIDES = [
     body: [
       { p: "Puzzles are the most efficient way to improve at chess: each one is a real position with one winning idea, and solving many of them builds the pattern memory that finds tactics in your own games. But how you solve them matters as much as how many." },
       { h2: "Solve the whole line before you move" },
-      { p: "The most common habit that stalls progress is playing the first move that looks good and hoping. Before you touch a piece, work out your move, your opponent's best reply, and your answer. If the line doesn't work against the best defence, it isn't the solution." },
+      { p: "The most common habit that stalls progress is playing the first move that looks good and hoping. Before you touch a piece, work out your move, your opponent's best reply, and your answer. If the line doesn't work against the best defense, it isn't the solution." },
       { h2: "Checks, captures, threats" },
       { p: "Start every puzzle by listing every check, then every capture, then every threat. The answer is very often a check or a capture you dismissed as impossible: a sacrifice that opens the king, or a capture that leaves a piece to be forked." },
       { h2: "Slow and fast are different training" },
@@ -361,7 +362,7 @@ export const GUIDES = [
         "A daily puzzle is a good habit: one real position every day keeps your eye sharp.",
       ] },
       { h2: "Learn from the ones you miss" },
-      { p: "A missed puzzle is worth more than a solved one, if you stop to understand it. Find the idea you missed, name the pattern (a fork, a pin, a back-rank mate), and you'll recognise it next time." },
+      { p: "A missed puzzle is worth more than a solved one, if you stop to understand it. Find the idea you missed, name the pattern (a fork, a pin, a back-rank mate), and you'll recognize it next time." },
       { h2: "Raising your Puzzle Rush score" },
       { ul: [
         "The early puzzles are easy: solve them quickly but don't rush into mistakes, since every wrong move costs you.",

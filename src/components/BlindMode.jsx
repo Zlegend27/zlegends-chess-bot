@@ -370,7 +370,7 @@ export default function BlindMode({ onClose }) {
     if (asParsed.kind === "command" && (asParsed.command === "no" || asParsed.command === "repeat")) {
       if (asParsed.command === "repeat") { announce(pending.question); return; }
       pendingRef.current = null;
-      announce("Okay, cancelled. Your move.");
+      announce("Okay, canceled. Your move.");
       return;
     }
     if (pending.type === "confirm") {

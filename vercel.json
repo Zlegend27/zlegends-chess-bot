@@ -1,5 +1,12 @@
 {
   "cleanUrls": true,
+  "redirects": [
+    {
+      "source": "/guides/how-to-practise-blindfold-chess",
+      "destination": "/guides/how-to-practice-blindfold-chess",
+      "permanent": true
+    }
+  ],
   "rewrites": [
     {
       "source": "/g/:code",

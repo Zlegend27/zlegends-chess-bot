@@ -41,23 +41,23 @@ export const COURSES = [
 
   /* ---------------- Black ---------------- */
   {
-    id: "sicilian", name: "Sicilian Defence", side: "black", root: "e4 c5",
+    id: "sicilian", name: "Sicilian Defense", side: "black", root: "e4 c5",
     lines: [
-      { id: "sicilian", name: "Sicilian Defence", forced: { "e4 c5 Nf3": "d6" } },
+      { id: "sicilian", name: "Sicilian Defense", forced: { "e4 c5 Nf3": "d6" } },
       {
         id: "accelerated-dragon", name: "Accelerated Dragon",
         forced: { "e4 c5 Nf3": "Nc6", "e4 c5 Nf3 Nc6 d4": "cxd4", "e4 c5 Nf3 Nc6 d4 cxd4 Nxd4": "g6" },
       },
     ],
   },
-  { id: "french", name: "French Defence", side: "black", root: "e4 e6", lines: [{ id: "french", name: "French Defence", forced: {} }] },
-  { id: "caro-kann", name: "Caro-Kann Defence", side: "black", root: "e4 c6", lines: [{ id: "caro-kann", name: "Caro-Kann Defence", forced: { "e4 c6 d4": "d5" } }] },
-  { id: "scandinavian", name: "Scandinavian Defence", side: "black", root: "e4 d5", lines: [{ id: "scandinavian", name: "Scandinavian Defence", forced: { "e4 d5 exd5": "Qxd5" } }] },
+  { id: "french", name: "French Defense", side: "black", root: "e4 e6", lines: [{ id: "french", name: "French Defense", forced: {} }] },
+  { id: "caro-kann", name: "Caro-Kann Defense", side: "black", root: "e4 c6", lines: [{ id: "caro-kann", name: "Caro-Kann Defense", forced: { "e4 c6 d4": "d5" } }] },
+  { id: "scandinavian", name: "Scandinavian Defense", side: "black", root: "e4 d5", lines: [{ id: "scandinavian", name: "Scandinavian Defense", forced: { "e4 d5 exd5": "Qxd5" } }] },
   { id: "qgd", name: "Queen's Gambit Declined", side: "black", root: "d4 d5 c4 e6", lines: [{ id: "qgd", name: "Queen's Gambit Declined", forced: {} }] },
   {
-    id: "kings-indian", name: "King's Indian Defence", side: "black", root: "d4 Nf6 c4 g6",
+    id: "kings-indian", name: "King's Indian Defense", side: "black", root: "d4 Nf6 c4 g6",
     prefer: ["Bg7", "d6", "O-O", "e5", "Nbd7", "Nc6"],
-    lines: [{ id: "kings-indian", name: "King's Indian Defence", forced: {} }],
+    lines: [{ id: "kings-indian", name: "King's Indian Defense", forced: {} }],
   },
 ];
 

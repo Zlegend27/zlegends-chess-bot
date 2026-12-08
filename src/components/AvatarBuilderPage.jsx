@@ -80,7 +80,7 @@ export default function AvatarBuilderPage({ avatar, signedIn, onSave, onBack, on
 
       <Swatches label="Skin" colors={SKINS} value={draft.skin} onPick={(skin) => change({ skin })} T={T} />
       <Faces label="Hair" names={HAIR_STYLES} field="hairStyle" draft={draft} onPick={(hairStyle) => change({ hairStyle })} T={T} />
-      {draft.hairStyle !== 3 && <Swatches label="Hair colour" colors={HAIR_COLORS} value={draft.hair} onPick={(hair) => change({ hair })} T={T} />}
+      {draft.hairStyle !== 3 && <Swatches label="Hair color" colors={HAIR_COLORS} value={draft.hair} onPick={(hair) => change({ hair })} T={T} />}
       <Faces label="Eyes" names={EYES} field="eyes" draft={draft} onPick={(eyes) => change({ eyes })} T={T} />
       <Faces label="Mouth" names={MOUTHS} field="mouth" draft={draft} onPick={(mouth) => change({ mouth })} T={T} />
       <Faces label="Facial hair" names={FACIAL} field="facial" draft={draft} onPick={(facial) => change({ facial })} T={T} />

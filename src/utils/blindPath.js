@@ -26,7 +26,7 @@ const NO_BARE = [
 export const STAGES = [
   { id: "coords", drill: "coords", name: "Find the square", desc: "Tap the square you're told.",
     steps: [{ view: "board", level: 1, coords: true }, { view: "board", level: 2 }, { view: "board", level: 3, flipped: true }] },
-  { id: "colors", drill: "colors", name: "Square colours", desc: "Light or dark, without looking.", steps: NO_BARE },
+  { id: "colors", drill: "colors", name: "Square colors", desc: "Light or dark, without looking.", steps: NO_BARE },
   { id: "reach", drill: "reach", name: "Piece reach", desc: "Where can a knight or bishop go?", steps: FULL },
   { id: "tracking", drill: "tracking", name: "Piece tracking", desc: "Follow the moves and find a piece.", steps: FULL },
   { id: "squares", drill: "squares", name: "What's on the square?", desc: "Follow the moves, say what's there.", steps: NO_BARE },

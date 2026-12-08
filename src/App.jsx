@@ -1530,6 +1530,8 @@ export default function ZlegendsBot() {
      change. */
   const onSquareRef = useRef(onSquare);
   onSquareRef.current = onSquare;
+  const selectedRef = useRef(selected);
+  selectedRef.current = selected;
 
   /* Drag-to-move: a thin pointer-events layer on top of the existing
      click-to-select/click-to-move state machine above, so it can't
@@ -1570,29 +1572,45 @@ export default function ZlegendsBot() {
     if (p.sq === i64 && performance.now() - p.at < 1000) { pressedSqRef.current = { sq: -1, at: 0 }; return; }
     onSquareRef.current(i64);
   };
+  /* A press only selects. The piece is lifted (drag) once the finger
+     actually moves, like Play with yourself: a plain tap never hides the
+     piece or counts as dropping it back on its own square (which used to
+     put it straight down again on real phones). */
+  const pressRef = useRef(null); // { from, sx, sy, w, lifted }
   const onSquarePointerDown = (i64, e) => {
     if (e.pointerType === "mouse" && e.button !== 0) return;
     pressedSqRef.current = { sq: i64, at: performance.now() };
-    const status = onSquareRef.current(i64);
-    if (status !== "selected") return;
-    e.currentTarget.setPointerCapture(e.pointerId);
-    setDragCellSize(e.currentTarget.getBoundingClientRect().width);
-    setDragFrom(i64);
-    setDragOverSquare(i64);
-    setDragPos({ x: e.clientX, y: e.clientY });
+    pressRef.current = null;
+    /* Pressing the piece that's already picked up: it may be a drag, so
+       only put it down if the finger lifts without moving (see up). */
+    const again = selectedRef.current === i64;
+    if (!again && onSquareRef.current(i64) !== "selected") return;
+    try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* pointer already gone */ }
+    pressRef.current = { from: i64, sx: e.clientX, sy: e.clientY, w: e.currentTarget.getBoundingClientRect().width, lifted: false, again };
   };
   const onDragPointerMoveRef = useRef(null);
   onDragPointerMoveRef.current = (e) => {
-    if (dragFrom < 0) return;
+    const pr = pressRef.current;
+    if (!pr) return;
+    if (!pr.lifted) {
+      if (Math.hypot(e.clientX - pr.sx, e.clientY - pr.sy) < 6) return;
+      pr.lifted = true;
+      setDragCellSize(pr.w);
+      setDragFrom(pr.from);
+    }
     setDragPos({ x: e.clientX, y: e.clientY });
     setDragOverSquare(squareFromPoint(e.clientX, e.clientY));
   };
   const onDragPointerUpRef = useRef(null);
   onDragPointerUpRef.current = (e) => {
-    if (dragFrom < 0) return;
+    const pr = pressRef.current;
+    pressRef.current = null;
+    if (pr && !pr.lifted && pr.again) { onSquareRef.current(pr.from); return; }
+    if (!pr?.lifted) return;
     const dropSquare = squareFromPoint(e.clientX, e.clientY);
     setDragFrom(-1); setDragOverSquare(-1); setDragPos(null);
-    if (dropSquare >= 0) {
+    /* Dropped back where it started: stays selected, moves still shown. */
+    if (dropSquare >= 0 && dropSquare !== pr.from) {
       /* The hand already carried this piece there, so it shouldn't also
          slide across the board from where it started. */
       suppressSlideRef.current = onSquareRef.current(dropSquare) === "moved";
@@ -1600,6 +1618,7 @@ export default function ZlegendsBot() {
   };
   const onDragPointerCancelRef = useRef(null);
   onDragPointerCancelRef.current = () => {
+    pressRef.current = null;
     setDragFrom(-1); setDragOverSquare(-1); setDragPos(null);
   };
 
@@ -2611,7 +2630,7 @@ export default function ZlegendsBot() {
               (kingInCheck ? " chk" : "") + (isHintFrom ? " hintFrom" : "") + (isHintTo ? " hintTo" : "") +
               (isDragOver ? " dragOver" : "")}>
             {p !== EMPTY && !isDragFrom && !(showMateFx && mateFx.sq === i64) && <img className={"pc " + (p > 0 ? "w" : "b") + (pieceSetId === "sweetheart" && Math.abs(p) === 6 ? " kingBoost" : "") + (pieceSetId === "sweetheart" && p === -2 ? " knightBoost" : "")} src={pieceImgSrc(Math.abs(p), p > 0)} alt="" draggable="false" />}
-            {gradeHere && lastMove && lastMove.to === sq120 && <span className={"boardGrade " + gradeHere} role="img" aria-label={`Graded: ${gradeHere}`} title={gradeHere}>{GRADE_TAG[gradeHere]}</span>}
+            {gradeHere && lastMove && lastMove.to === sq120 && <span className={"boardGrade " + gradeHere + (vf === 7 ? " edgeR" : "") + (vr === 0 ? " edgeT" : "")} role="img" aria-label={`Graded: ${gradeHere}`} title={gradeHere}>{GRADE_TAG[gradeHere]}</span>}
             {isTarget && <span className={"dot" + (p !== EMPTY ? " ring" : "")} />}
             {showCoords && vf === 0 && <span className="coord rk">{r + 1}</span>}
             {showCoords && vr === 7 && <span className="coord fl">{FILES[f]}</span>}

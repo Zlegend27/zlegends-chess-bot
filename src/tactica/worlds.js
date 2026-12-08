@@ -35,7 +35,7 @@ export const BOSS_STORY = {
     omen: "The storm breaks, and the red moon rises",
     peek: "The demon raises his weapons.",
     intro: ["Every weapon stuck in this ground belonged to someone who reached him.", "None of them won. He has been waiting for you since the bin."],
-    won: ["His armour breaks apart, and the demon blows away as ash.", "The storm is gone. The pieces remember every game they ever played with you, and now they understand: the soul of chess was never in the pieces. It was in playing them together.", "You made it out. Together."],
+    won: ["His armor breaks apart, and the demon blows away as ash.", "The storm is gone. The pieces remember every game they ever played with you, and now they understand: the soul of chess was never in the pieces. It was in playing them together.", "You made it out. Together."],
   },
 };
 

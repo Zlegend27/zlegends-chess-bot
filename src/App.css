@@ -402,6 +402,10 @@
   min-width:20px; height:20px; display:flex; align-items:center; justify-content:center;
   padding:0 3px; border-radius:var(--r-pill); background:#150C24EE; border:1.5px solid currentColor;
   z-index:4; line-height:1; }
+/* On the board's right column / top row it would hang off the board
+   (and off the screen when the board runs edge to edge): tuck it inside. */
+.boardGrade.edgeR{ right:1px; }
+.boardGrade.edgeT{ top:1px; }
 .boardGrade.brilliant{ color:var(--cyan); box-shadow:0 0 8px #3EE7F599; }
 .boardGrade.great{ color:#4EA8DE; box-shadow:0 0 8px #4EA8DE99; }
 .boardGrade.best{ color:#6FCF97; box-shadow:0 0 6px #6FCF9788; }

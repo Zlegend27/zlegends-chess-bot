@@ -247,7 +247,7 @@ export default function PlayView({ mateFxProps, rechecking, betterMoveLine, rank
                         <img className="pc b" style={{ width: 44, height: 44 }} src={pieceImgSrc(1, false)} alt="" draggable="false" />
                       </button>
                       {/* Random: a pawn split down the middle, white on the left, black on the right. */}
-                      <button onClick={() => { setColorPick(false); newGame(Math.random() < 0.5 ? 1 : -1); }} title="Random colour" aria-label="Play a random colour">
+                      <button onClick={() => { setColorPick(false); newGame(Math.random() < 0.5 ? 1 : -1); }} title="Random color" aria-label="Play a random color">
                         <span className="relative block" style={{ width: 44, height: 44 }}>
                           <img className="pc w absolute inset-0" style={{ width: 44, height: 44, clipPath: "inset(0 50% 0 0)" }} src={pieceImgSrc(1, true)} alt="" draggable="false" />
                           <img className="pc b absolute inset-0" style={{ width: 44, height: 44, clipPath: "inset(0 0 0 50%)" }} src={pieceImgSrc(1, false)} alt="" draggable="false" />

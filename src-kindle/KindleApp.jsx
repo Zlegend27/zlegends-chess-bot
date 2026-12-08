@@ -237,6 +237,7 @@ export default function KindleApp() {
   const moveListRef = useRef(moveList);
   /* The square the last press handled (see onClickSq). */
   const pressedSqRef = useRef({ sq: -1, at: 0 });
+  const pressRef = useRef(null); // a press that may become a drag: { from, sx, sy, w, lifted }
   const [thinking, setThinking] = useState(false);
   const [result, setResult] = useState(null);
   const [promo, setPromo] = useState(null);
@@ -791,26 +792,39 @@ export default function KindleApp() {
     const onPointerDownSq = (i64, e) => {
       if (e.pointerType === "mouse" && e.button !== 0) return;
       pressedSqRef.current = { sq: i64, at: performance.now() };
-      const status = clickHandler(i64);
-      if (status !== "selected") return;
-      e.currentTarget.setPointerCapture(e.pointerId);
-      setDragCellSize(e.currentTarget.getBoundingClientRect().width);
-      setDragFrom(i64);
-      setDragOverSquare(i64);
-      setDragPos({ x: e.clientX, y: e.clientY });
+      pressRef.current = null;
+      /* Pressing the piece that's already picked up may be a drag: only put
+         it down if the finger lifts without moving. */
+      const again = selected === i64;
+      if (!again && clickHandler(i64) !== "selected") return;
+      try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* pointer already gone */ }
+      pressRef.current = { from: i64, sx: e.clientX, sy: e.clientY, w: e.currentTarget.getBoundingClientRect().width, lifted: false, again };
     };
+    /* The piece is lifted only once the finger moves; a plain tap just
+       selects (dropping it on its own square used to put it down again). */
     const onPointerMoveSq = (e) => {
-      if (dragFrom < 0) return;
+      const pr = pressRef.current;
+      if (!pr) return;
+      if (!pr.lifted) {
+        if (Math.hypot(e.clientX - pr.sx, e.clientY - pr.sy) < 6) return;
+        pr.lifted = true;
+        setDragCellSize(pr.w);
+        setDragFrom(pr.from);
+      }
       setDragPos({ x: e.clientX, y: e.clientY });
       setDragOverSquare(squareFromPoint(e.clientX, e.clientY));
     };
     const onPointerUpSq = (e) => {
-      if (dragFrom < 0) return;
+      const pr = pressRef.current;
+      pressRef.current = null;
+      if (pr && !pr.lifted && pr.again) { clickHandler(pr.from); return; }
+      if (!pr?.lifted) return;
       const dropSquare = squareFromPoint(e.clientX, e.clientY);
       setDragFrom(-1); setDragOverSquare(-1); setDragPos(null);
-      if (dropSquare >= 0) clickHandler(dropSquare);
+      if (dropSquare >= 0 && dropSquare !== pr.from) clickHandler(dropSquare);
     };
     const onPointerCancelSq = () => {
+      pressRef.current = null;
       setDragFrom(-1); setDragOverSquare(-1); setDragPos(null);
     };
 

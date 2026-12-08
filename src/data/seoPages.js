@@ -58,7 +58,7 @@ export const SEO_PAGES = [
     description: "Review your Chess.com or Lichess games for free: type your username, pick a game, and see your accuracy, best moves and mistakes. Unlimited, no account.",
     heading: "Free chess game review",
     intro: [
-      "Type your Chess.com or Lichess username and your latest games appear. Tap one and every move is graded: your accuracy, your best moves and your mistakes. Then practise the moves you missed. You can also paste a PGN or a game link.",
+      "Type your Chess.com or Lichess username and your latest games appear. Tap one and every move is graded: your accuracy, your best moves and your mistakes. Then practice the moves you missed. You can also paste a PGN or a game link.",
       "Unlimited and free. No account and no password are needed, and the engine runs in your own browser.",
     ],
     links: ["/play", "/puzzles", "/lessons"],
@@ -130,9 +130,9 @@ export const SEO_PAGES = [
   {
     path: "/openings",
     title: "Chess openings library",
-    description: "The most popular chess openings, from the Italian Game to the Sicilian Defense, each with a short summary. Pick one and practise it on the board.",
+    description: "The most popular chess openings, from the Italian Game to the Sicilian Defense, each with a short summary. Pick one and practice it on the board.",
     heading: "Chess openings",
-    intro: ["The most popular chess openings, from the Italian Game and the Ruy Lopez to the Sicilian Defense, each with a short summary of its ideas. Pick one and practise its moves on the board."],
+    intro: ["The most popular chess openings, from the Italian Game and the Ruy Lopez to the Sicilian Defense, each with a short summary of its ideas. Pick one and practice its moves on the board."],
     links: ["/lessons", "/play"],
   },
   {
@@ -207,7 +207,7 @@ const OPENING_SEO = COURSES.map((c) => {
       `The ${c.name} starts ${movesText(c.root)} and is played by ${Side}. ${notes.summary ?? ""}`.trim(),
       ...(notes.idea ?? []).map((step) => step.text),
       ...(notes.plan ? [`After the opening: ${notes.plan}`] : []),
-      `Learn it on the board with the free Opening Trainer: the idea move by move, a quiz on the main line, and the replies players at your level really make, with how to answer each${c.lines.length > 1 ? ` (it covers ${c.lines.map((l) => `the ${l.name}`).join(" and ")})` : ""}. Then practise it against a bot at three levels. No account needed.`,
+      `Learn it on the board with the free Opening Trainer: the idea move by move, a quiz on the main line, and the replies players at your level really make, with how to answer each${c.lines.length > 1 ? ` (it covers ${c.lines.map((l) => `the ${l.name}`).join(" and ")})` : ""}. Then practice it against a bot at three levels. No account needed.`,
     ],
     links: ["/lessons", ...sameSide],
   };
@@ -223,7 +223,7 @@ if (PUBLISHED_GUIDES.length) {
     path: "/guides",
     parent: "/lessons",
     title: "Chess guides: openings, blindfold chess, accuracy",
-    description: "Short, practical chess guides: how to play the openings, how to practise blindfold chess, how accuracy is calculated, and how to use the free tools.",
+    description: "Short, practical chess guides: how to play the openings, how to practice blindfold chess, how accuracy is calculated, and how to use the free tools.",
     heading: "Chess guides",
     intro: ["Short, practical guides to getting better at chess, and how to use Zlegend2700's free tools to do it."],
     links: PUBLISHED_GUIDES.map((g) => guidePath(g.slug)),

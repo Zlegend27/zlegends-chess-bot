@@ -77,7 +77,7 @@ export default function GameReview({ sceneRef, moves, ending = null, onDone, onQ
   return (
     <>
       <div className="pointer-events-none absolute inset-x-0 top-0 flex flex-col gap-1 bg-gradient-to-b from-black/80 to-transparent p-3 pb-10">
-        <div className="tc-label">Analysing the game</div>
+        <div className="tc-label">Analyzing the game</div>
         <div className="tc-display text-[15px]" aria-live="polite">
           {idx === 0 ? "The starting position" : `After ${Math.ceil(idx / 2)}${idx % 2 ? "." : "…"} ${moves[idx - 1]}`}
         </div>
