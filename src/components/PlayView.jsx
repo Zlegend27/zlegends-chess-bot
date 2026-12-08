@@ -17,6 +17,12 @@ import { RUSH_DURATIONS } from "../utils/rushDurations";
 import { moveCounter } from "../utils/moveNumber";
 import { track } from "../utils/track";
 import { loadSetting, saveSetting } from "../utils/storage";
+import { useBoardSketch } from "../hooks/useBoardSketch";
+import { arrowGeometry, arrowPoint } from "../utils/arrowGeometry";
+
+/* Your own drawings on the board (useBoardSketch): orange, like Chess.com's. */
+const SKETCH = "#F0902A";
+const PenIcon = () => <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04a1 1 0 0 0 0-1.41l-2.34-2.34a1 1 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z" /></svg>;
 
 /* After a Rank Bot game: one tap on how it felt. He's tuned from what real
    games show, and how a game felt is the one thing the moves can't say. */
@@ -78,6 +84,9 @@ export default function PlayView({ mateFxProps, rechecking, betterMoveLine, rank
     };
   }, []);
   const liveGame = mode === "play" && !result && moveList.length > 0;
+  const boardFlipped = playerColor === -1;
+  const sketch = useBoardSketch({ boardRef, flipped: boardFlipped, resetKey: eng.fen() });
+  const sketched = sketch.arrows.length > 0 || sketch.marks.length > 0;
   return (
     <div className={"root" + (hideEvalBar ? " noEval" : "") + (boardColorId === "standard" ? " theme-standard" : "")} style={boardVars}>
       <StarField sweetheart={sweetheart} />
@@ -202,6 +211,17 @@ export default function PlayView({ mateFxProps, rechecking, betterMoveLine, rank
                     </svg>
                   );
                 })()}
+                {sketched && (
+                  <svg className="arrowLayer" viewBox="0 0 8 8" aria-hidden="true">
+                    {sketch.marks.map((sq) => { const c = arrowPoint(sq, boardFlipped); return <circle key={"m" + sq} cx={c.x} cy={c.y} r="0.44" fill="none" stroke={SKETCH} strokeOpacity="0.9" strokeWidth="0.08" />; })}
+                    {sketch.arrows.map((a) => { const g = arrowGeometry(a, boardFlipped); return g && (
+                      <g key={a.from + "-" + a.to}>
+                        <path d={g.path} fill="none" stroke={SKETCH} strokeOpacity="0.8" strokeWidth="0.22" strokeLinecap="round" strokeLinejoin="round" />
+                        <polygon points={g.head} fill={SKETCH} fillOpacity="0.8" />
+                      </g>
+                    ); })}
+                  </svg>
+                )}
                 {promo && (
                   <div className="promoOv">
                     <div className="promoBox pieceBox">
@@ -244,6 +264,17 @@ export default function PlayView({ mateFxProps, rechecking, betterMoveLine, rank
                   style={{ left: dragPos.x, top: dragPos.y, width: dragCellSize, height: dragCellSize }} />
               )}
             </div>
+          </div>
+
+          {/* Draw arrows and circles to think a move through (right-click on a
+              computer; the pen on a phone). */}
+          <div className="sketchBar">
+            {sketched && <button type="button" className="sketchBtn" onClick={sketch.clear}>Clear</button>}
+            <button type="button" className={"sketchBtn" + (sketch.pen ? " on" : "")} aria-pressed={sketch.pen}
+              title="Draw arrows and circles without moving pieces (on a computer: right-click and drag)"
+              onClick={() => sketch.setPen((p) => !p)}>
+              <PenIcon /> {sketch.pen ? "Drawing: drag for arrows, tap to circle" : "Draw"}
+            </button>
           </div>
 
           {rankTestNote && (

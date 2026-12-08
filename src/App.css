@@ -711,7 +711,7 @@ select:hover{ border-color:var(--cyan); }
   .layout{ flex-direction:column; align-items:center; }
   .boardCol, .panel{ display:contents; }
   .botCard, .rushHud, .puzzleHud{ order:1; }
-  .boardWrap{ order:2; }
+  .boardWrap, .sketchBar{ order:2; }
   .youCard{ order:3; }
   .statusRow{ order:4; }
   .replayCtrls, .reviewCtrls, .analyzeHint{ order:5; }
@@ -1041,3 +1041,10 @@ html.noZoom, html.noZoom body, html.noZoom .tactica{ touch-action:pan-x pan-y; }
   text-shadow:0 0 8px #F5D93E99, 0 2px 0 #00000066; pointer-events:none; animation:drillStarPulse 1.6s ease-in-out infinite; }
 @keyframes drillStarPulse{ 0%,100%{ transform:scale(1); } 50%{ transform:scale(1.12); } }
 @media (prefers-reduced-motion: reduce){ .drillStar{ animation:none; } }
+/* The pen under the game board (useBoardSketch). */
+.sketchBar{ display:flex; justify-content:flex-end; gap:8px; align-self:stretch; margin-top:2px; }
+.sketchBtn{ display:inline-flex; align-items:center; gap:6px; min-height:36px; padding:4px 12px; border-radius:var(--r-pill);
+  border:1px solid #8B2FC9B3; background:transparent; color:var(--liliac); font:700 12px var(--font-body); cursor:pointer; }
+.sketchBtn.on{ border-color:#F0902A; color:#F0902A; background:#F0902A1A; }
+.sketchBtn:focus-visible{ outline:2px solid var(--cyan); outline-offset:2px; }
+:root[data-theme="sweetheart"] .sketchBtn{ border-color:#F06BAEA6; color:var(--sh-link); }
