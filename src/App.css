@@ -1048,3 +1048,11 @@ html.noZoom, html.noZoom body, html.noZoom .tactica{ touch-action:pan-x pan-y; }
 .sketchBtn.on{ border-color:#F0902A; color:#F0902A; background:#F0902A1A; }
 .sketchBtn:focus-visible{ outline:2px solid var(--cyan); outline-offset:2px; }
 :root[data-theme="sweetheart"] .sketchBtn{ border-color:#F06BAEA6; color:var(--sh-link); }
+
+/* Play with yourself: the board fills its column, and on phones it runs
+   edge to edge (the page's side padding is cancelled out just for it). */
+.selfPlayBoard .board{ width:100%; }
+@media (max-width:520px){
+  .selfPlayBoard{ margin-inline:calc(50% - 50vw); }
+  .selfPlayBoard .board{ width:100vw; border-left-width:0; border-right-width:0; border-radius:0; outline:none; }
+}

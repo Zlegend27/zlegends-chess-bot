@@ -203,7 +203,7 @@ function SelfBoard({ pieceSetId, boardVars, sweetheart, onBack }) {
           <span className={"text-base font-bold " + T.ink} aria-live="polite">{status}</span>
           {analysisLine && <span className={"text-sm font-bold " + T.interactiveText} aria-live="polite">{analysisLine}</span>}
         </div>
-        <div ref={boardRef} style={{ position: "relative", touchAction: "none" }}
+        <div ref={boardRef} className="selfPlayBoard" style={{ position: "relative", touchAction: "none" }}
           onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={() => { setDrag(null); clearPick(); }}>
           <LessonBoard eng={eng} orientation={flipped ? "black" : "white"} selected={selected} targets={targets}
             lastMove={lastMove} onSquare={onSquare} pieceSetId={pieceSetId} arrows={arrows} circles={sketch.marks} />

@@ -235,6 +235,8 @@ export default function KindleApp() {
   const [targets, setTargets] = useState([]);
   const [moveList, setMoveList] = useState([]);
   const moveListRef = useRef(moveList);
+  /* The square the last press handled (see onClickSq). */
+  const pressedSqRef = useRef({ sq: -1, at: 0 });
   const [thinking, setThinking] = useState(false);
   const [result, setResult] = useState(null);
   const [promo, setPromo] = useState(null);
@@ -779,8 +781,16 @@ export default function KindleApp() {
       const r = flippedFlag ? visRow : 7 - visRow;
       return r * 8 + f;
     };
+    /* The press handles the square; the click right after it mustn't do it
+       again (it undid "tap again to put it down" and made moves flicker). */
+    const onClickSq = (i64) => {
+      const p = pressedSqRef.current;
+      if (p.sq === i64 && performance.now() - p.at < 1000) { pressedSqRef.current = { sq: -1, at: 0 }; return; }
+      clickHandler(i64);
+    };
     const onPointerDownSq = (i64, e) => {
       if (e.pointerType === "mouse" && e.button !== 0) return;
+      pressedSqRef.current = { sq: i64, at: performance.now() };
       const status = clickHandler(i64);
       if (status !== "selected") return;
       e.currentTarget.setPointerCapture(e.pointerId);
@@ -828,7 +838,7 @@ export default function KindleApp() {
         const ariaLabel = `${squareName}, ${pieceLabel}` + (stateBits.length ? `, ${stateBits.join(", ")}` : "");
         cells.push(
           <div key={i64} role="gridcell" tabIndex={0} aria-label={ariaLabel}
-            onClick={() => clickHandler(i64)}
+            onClick={() => onClickSq(i64)}
             onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); clickHandler(i64); } }}
             onPointerDown={(e) => onPointerDownSq(i64, e)}
             onPointerMove={onPointerMoveSq}

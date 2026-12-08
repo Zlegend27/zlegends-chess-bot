@@ -1560,8 +1560,19 @@ export default function ZlegendsBot() {
     return r * 8 + f;
   };
 
+  /* A press already handles the square (select, put down, move), so the
+     click the browser sends right after it must not handle it again: with
+     "tap again to put it down", that second go undid the first and the
+     moves flickered on and off. */
+  const pressedSqRef = useRef({ sq: -1, at: 0 });
+  const onSquareClick = (i64) => {
+    const p = pressedSqRef.current;
+    if (p.sq === i64 && performance.now() - p.at < 1000) { pressedSqRef.current = { sq: -1, at: 0 }; return; }
+    onSquareRef.current(i64);
+  };
   const onSquarePointerDown = (i64, e) => {
     if (e.pointerType === "mouse" && e.button !== 0) return;
+    pressedSqRef.current = { sq: i64, at: performance.now() };
     const status = onSquareRef.current(i64);
     if (status !== "selected") return;
     e.currentTarget.setPointerCapture(e.pointerId);
@@ -2589,7 +2600,7 @@ export default function ZlegendsBot() {
         const ariaLabel = `${squareName}, ${pieceLabel}` + (stateBits.length ? `, ${stateBits.join(", ")}` : "");
         cells.push(
           <div key={i64} role="gridcell" tabIndex={0} aria-label={ariaLabel}
-            onClick={() => onSquareRef.current(i64)}
+            onClick={() => onSquareClick(i64)}
             onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onSquareRef.current(i64); } }}
             onPointerDown={(e) => onSquarePointerDown(i64, e)}
             onPointerMove={(e) => onDragPointerMoveRef.current(e)}
