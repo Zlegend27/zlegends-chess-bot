@@ -35,7 +35,7 @@ const LINES = {
   ],
   learn: [
     "Wanna learn something?",
-    "New to chess? How to play is five short chapters. You've got this.",
+    "New to chess? How to play is ten short chapters, and you learn by doing. You've got this.",
     "The Opening Trainer teaches the ideas, not just the moves.",
     "Try the Blind Chess Trainer. It's harder than it looks.",
   ],

@@ -26,6 +26,10 @@ import { createSpeaker } from "../utils/speech";
 import { charBlip } from "../utils/lessonVoice";
 import { loadSetting, saveSetting } from "../utils/storage";
 import LessonBoard from "./LessonBoard";
+import { drillMoves, squareIndex } from "../utils/starDrill";
+
+/* A drill's piece letter as the engine's piece number (white). */
+const DRILL_PIECE = { P: 1, N: 2, B: 3, R: 4, Q: 5, K: 6 };
 
 const TYPE_MS = 16;               // typewriter speed per character
 const VOICE_MODES = ["blips", "speech", "off"];
@@ -46,8 +50,14 @@ const VoiceIcon = ({ mode }) => mode === "speech" ? (
 
 /** One chapter, played beat by beat. `onExit` returns to the chapter
  *  picker; `pieceSetId` is passed down so the lesson board matches
- *  whatever piece design the player already has set. */
-export default function LessonPlayer({ chapter, orientation = "white", pieceSetId, onExit }) {
+ *  whatever piece design the player already has set.
+ *
+ *  `beginner` (How to play chess): no analysis or engine buttons, a "Show
+ *  me" hint on every task, and Next only once the task is done, so someone
+ *  brand new always knows the one thing to do next. `onComplete` fires when
+ *  the last step is reached; `onNextChapter` (if there is one) turns Finish
+ *  into "Next chapter". */
+export default function LessonPlayer({ chapter, orientation = "white", pieceSetId, onExit, beginner = false, onComplete, onNextChapter }) {
   const engRef = useRef(null);
   if (!engRef.current) engRef.current = createEngine();
   const eng = engRef.current;
@@ -81,6 +91,12 @@ export default function LessonPlayer({ chapter, orientation = "white", pieceSetI
   const [puzzleProgress, setPuzzleProgress] = useState(0);
   const [puzzleFeedback, setPuzzleFeedback] = useState(null);
   const [puzzleSolved, setPuzzleSolved] = useState(false);
+  // stars-drill state: where the piece is, the stars left, moves made
+  const [drillSq, setDrillSq] = useState(null);
+  const [drillLeft, setDrillLeft] = useState([]);
+  const [drillCount, setDrillCount] = useState(0);
+  // "Show me": the move to make, lit on the board
+  const [hint, setHint] = useState(null);
   // analyze mode (available on every beat)
   const [analyzing, setAnalyzing] = useState(false);
   const [engineInfo, setEngineInfo] = useState(null); // { evalCp, bestSan } | "busy" | null
@@ -101,6 +117,7 @@ export default function LessonPlayer({ chapter, orientation = "white", pieceSetI
     : beat.type === "think" ? ((thinkTried || !beat.ideaMove) && thinkTried !== null ? beat.answer : beat.prompt)
     : beat.type === "branch" ? (branchViewing != null ? beat.options[branchViewing].note : beat.prompt)
     : beat.type === "puzzle" ? (puzzleSolved ? beat.explanation : beat.prompt)
+    : beat.type === "stars" ? (drillDone() ? `${beat.done} ${drillCount === 1 ? "1 move" : `${drillCount} moves`}.` : beat.prompt)
     : "";
 
   /* Typewriter + voice, driven off coachLine changes. Blips fire as
@@ -166,7 +183,17 @@ export default function LessonPlayer({ chapter, orientation = "white", pieceSetI
     setAutoPlaying(false);
     setRecapPly(null);
     setRecapPlaying(false);
-    if (beat) {
+    setHint(null);
+    if (beat?.type === "stars") {
+      const from = squareIndex(beat.from);
+      setDrillSq(from);
+      setDrillLeft(beat.stars.map(squareIndex));
+      setDrillCount(0);
+      setLastMove(null);
+      setSelected(from);
+      setTargets(drillMoves(beat.piece, from));
+    }
+    if (beat && beat.type !== "stars") {
       setPlayPly(beat.afterPly);
       gotoPly(beat.afterPly);
     }
@@ -213,10 +240,45 @@ export default function LessonPlayer({ chapter, orientation = "white", pieceSetI
   const next = () => setBeatIdx(i => Math.min(chapter.beats.length - 1, i + 1));
   const prev = () => setBeatIdx(i => Math.max(0, i - 1));
 
-  const boardInteractive = analyzing || beat?.type === "think" || (beat?.type === "puzzle" && !puzzleSolved);
+  const boardInteractive = analyzing || beat?.type === "think" || (beat?.type === "puzzle" && !puzzleSolved) || (beat?.type === "stars" && !drillDone());
+  function drillDone() { return beat?.type === "stars" && drillSq != null && drillLeft.length === 0; }
+  /* Whether this step's task is done (a beginner's Next waits for it). */
+  const stepDone = !beat ? false
+    : beat.type === "puzzle" ? puzzleSolved
+    : beat.type === "stars" ? drillDone()
+    : beat.type === "think" ? thinkTried !== null
+    : true;
+
+  /* The stars drill: the piece is always picked up; tap a lit square to move. */
+  const onDrillSquare = (i64) => {
+    if (!targets.includes(i64)) return;
+    const left = drillLeft.filter((s) => s !== i64);
+    setDrillSq(i64);
+    setDrillLeft(left);
+    setDrillCount((n) => n + 1);
+    setLastMove({ from: M64TO120[drillSq], to: M64TO120[i64] });
+    setSelected(left.length ? i64 : -1);
+    setTargets(left.length ? drillMoves(beat.piece, i64) : []);
+    setHint(null);
+  };
+
+  /* "Show me": light up the move to make (the next one in the answer). */
+  const showMe = () => {
+    if (beat.type === "stars") {
+      /* A square on the way to the nearest star. */
+      const near = [...drillLeft].sort((a, b) => Math.abs(a - drillSq) - Math.abs(b - drillSq))[0];
+      const step = targets.includes(near) ? near : targets.find((t) => drillMoves(beat.piece, t).includes(near)) ?? targets[0];
+      if (step != null) setHint({ from: M64TO120[drillSq], to: M64TO120[step] });
+      return;
+    }
+    const san = beat.type === "think" ? beat.ideaMove : beat.solution?.[puzzleProgress];
+    const mv = san && eng.legalMoves().find((m) => eng.sanOf(m) === san);
+    if (mv) setHint({ from: mFrom(mv), to: mTo(mv) });
+  };
 
   const onSquare = (i64) => {
     if (!boardInteractive) return;
+    if (beat.type === "stars") { onDrillSquare(i64); return; }
     const legal = eng.legalMoves();
     const sq120 = M64TO120[i64];
     if (selected >= 0) {
@@ -251,6 +313,18 @@ export default function LessonPlayer({ chapter, orientation = "white", pieceSetI
       return; // think never plays the move -- it's a guess, not a commitment
     }
     // puzzle
+    setHint(null);
+    /* "Get out of check": every legal move does it, so any move counts. */
+    if (beat.anyLegal) {
+      eng.make(move);
+      setLastMove({ from: mFrom(move), to: mTo(move) });
+      setSelected(-1); setTargets([]);
+      setPuzzleFeedback(null);
+      setPuzzleSolved(true);
+      setPuzzleProgress(beat.solution.length);
+      rerender();
+      return;
+    }
     /* "Checkmate in one" with more than one mate: any mate counts. */
     if (beat.acceptMate) {
       eng.make(move);
@@ -267,7 +341,7 @@ export default function LessonPlayer({ chapter, orientation = "white", pieceSetI
     }
     const expected = beat.solution[puzzleProgress];
     if (san !== expected) {
-      setPuzzleFeedback("Not quite — try again");
+      setPuzzleFeedback(beginner ? "Not quite. Try again, or press Show me." : "Not quite — try again");
       setSelected(-1); setTargets([]);
       setTimeout(() => setPuzzleFeedback(null), 1200);
       return;
@@ -342,12 +416,17 @@ export default function LessonPlayer({ chapter, orientation = "white", pieceSetI
     : null;
 
   const typedDone = typedLen >= coachLine.length;
+  /* The drill's board: just its one piece (an engine isn't needed). */
+  const drillBoard = { pieceAt: (i) => (beat.type === "stars" && i === drillSq ? DRILL_PIECE[beat.piece] : 0) };
+  const finish = () => { onComplete?.(); (onNextChapter ?? onExit)(); };
+  const canShowMe = beginner && !stepDone && (beat.type === "puzzle" || beat.type === "stars" || (beat.type === "think" && beat.ideaMove));
 
   return (
     <div className="layout">
       <div className="boardCol">
-        <LessonBoard eng={eng} orientation={orientation} selected={selected} targets={targets}
-          lastMove={lastMove} onSquare={onSquare} pieceSetId={pieceSetId} />
+        <LessonBoard eng={beat.type === "stars" ? drillBoard : eng} orientation={orientation} selected={selected} targets={targets}
+          lastMove={lastMove} onSquare={onSquare} pieceSetId={pieceSetId} hint={hint}
+          stars={beat.type === "stars" ? drillLeft : []} />
       </div>
 
       <div className="panel lessonPanel">
@@ -458,25 +537,35 @@ export default function LessonPlayer({ chapter, orientation = "white", pieceSetI
               {beat.type === "puzzle" && (
                 <>
                   {puzzleFeedback && <p className="lessonTriedFeedback">{puzzleFeedback}</p>}
-                  {!puzzleSolved && !puzzleFeedback && <p className="lessonHint">Play the move on the board.</p>}
+                  {!puzzleSolved && !puzzleFeedback && <p className="lessonHint">{beginner ? "Tap a piece, then tap where it should go." : "Play the move on the board."}</p>}
                 </>
+              )}
+
+              {beat.type === "stars" && (
+                <p className={drillDone() ? "lessonTriedFeedback good" : "lessonHint"}>
+                  {drillDone() ? "All stars collected!" : `${drillLeft.length} ${drillLeft.length === 1 ? "star" : "stars"} left · tap a glowing square to move`}
+                </p>
+              )}
+
+              {canShowMe && (
+                <button className="btn ghost" onClick={showMe}>Show me</button>
               )}
 
               <div className="lessonNav">
                 <button className="btn ghost" onClick={prev} disabled={beatIdx === 0}>← Back</button>
                 {atLastBeat ? (
-                  <button className="btn gold" onClick={onExit}>Finish chapter</button>
+                  <button className="btn gold" onClick={finish} disabled={beginner && !stepDone}>{onNextChapter ? "Next chapter →" : "Finish chapter"}</button>
                 ) : (
                   <button className="btn gold" onClick={next}
-                    disabled={beat.type === "branch" && branchViewing != null}>Next →</button>
+                    disabled={(beat.type === "branch" && branchViewing != null) || (beginner && !stepDone)}>Next →</button>
                 )}
               </div>
-              <button className="btn ghost lessonAnalyzeBtn" onClick={startAnalyze}>
+              {!beginner && <button className="btn ghost lessonAnalyzeBtn" onClick={startAnalyze}>
                 <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" style={{ verticalAlign: "-2px", marginRight: 5 }}>
                   <path d="M15.5 14h-.79l-.28-.27C15.41 12.59 16 11.11 16 9.5 16 5.91 13.09 3 9.5 3S3 5.91 3 9.5 5.91 16 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z" />
                 </svg>
                 Analyze this position
-              </button>
+              </button>}
             </>
           )}
         </div>

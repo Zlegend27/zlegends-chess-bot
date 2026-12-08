@@ -1036,3 +1036,8 @@ html.noZoom, html.noZoom body, html.noZoom .tactica{ touch-action:pan-x pan-y; }
 .pickRow:hover{ background:#8B2FC91A; }
 .pickRow:focus-visible{ outline:2px solid var(--cyan); outline-offset:2px; }
 :root[data-theme="sweetheart"] .pickRow{ border-color:#F06BAE66; }
+/* How to play's "collect the stars" drills (LessonBoard stars). */
+.drillStar{ position:absolute; inset:0; display:flex; align-items:center; justify-content:center; font-size:min(7vw,34px); color:var(--yellow);
+  text-shadow:0 0 8px #F5D93E99, 0 2px 0 #00000066; pointer-events:none; animation:drillStarPulse 1.6s ease-in-out infinite; }
+@keyframes drillStarPulse{ 0%,100%{ transform:scale(1); } 50%{ transform:scale(1.12); } }
+@media (prefers-reduced-motion: reduce){ .drillStar{ animation:none; } }

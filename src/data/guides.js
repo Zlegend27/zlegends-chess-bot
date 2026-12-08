@@ -13,6 +13,56 @@
 
 export const GUIDES = [
   {
+    slug: "how-to-play-chess",
+    draft: false,
+    title: "How to play chess: a complete beginner's guide",
+    description: "Learn chess from zero: the board, how every piece moves, check and checkmate, castling, en passant, stalemate, and a simple plan for your first games.",
+    heading: "How to play chess",
+    updated: "2026-12-07",
+    minutes: 8,
+    /* Add { video: "<YouTube id>" } blocks here as the how-to-play series
+       comes out, and the same id as `video` on the matching chapter in
+       src/data/lessons.js. */
+    body: [
+      { p: "Chess is a game for two players, White and Black, on a board of 64 squares. Each player has 16 pieces. The goal is to checkmate the other player's king: attack it so that it can't escape. This guide covers every rule you need to play your first game. If you'd rather learn by doing, the free How to play chess course on this site teaches the same things on the board, one piece at a time." },
+      { cta: "Learn on the board instead", href: "/lessons" },
+      { h2: "The board" },
+      { p: "The board has 8 columns, called files (a to h), and 8 rows, called ranks (1 to 8). Every square has a name, like e4. Set the board up so each player has a light square in the bottom-right corner. White's pieces start on ranks 1 and 2, Black's on ranks 7 and 8." },
+      { p: "On the back row, from the corners in: rooks, then knights, then bishops. The queen goes on her own colour (the white queen on a light square, the black queen on a dark one) and the king beside her. All eight pawns stand in front. White always moves first, then the players take turns, one move each." },
+      { h2: "How the pieces move" },
+      { ul: [
+        "Rook: in a straight line, up, down, left or right, as far as it likes.",
+        "Bishop: diagonally, as far as it likes. It stays on squares of one colour all game.",
+        "Queen: like a rook and a bishop together, straight or diagonally, any distance. The strongest piece.",
+        "Knight: in an L shape, two squares one way and then one to the side. The only piece that can jump over others.",
+        "King: one square in any direction.",
+        "Pawn: one square straight forward, or two squares on its very first move. It captures one square diagonally forward, never straight ahead, and never moves backward.",
+      ] },
+      { p: "No piece except the knight can jump over another piece. You capture by moving onto a square with an enemy piece, which is then removed. You can never capture your own pieces." },
+      { h2: "Check and checkmate" },
+      { p: "When a piece attacks the king, the king is in check. The player in check must get out of it straight away, in one of three ways: move the king to a safe square, block the attack by putting a piece in the way, or capture the attacking piece. You may never make a move that leaves your own king in check." },
+      { p: "If the king is in check and there is no way out, it's checkmate, and the game is over. The king is never actually captured. A common first checkmate is the back-rank mate: a rook or queen checks the king along its back row while the king's own pawns block its escape." },
+      { h2: "Special moves" },
+      { ul: [
+        "Castling: the king moves two squares toward a rook, and that rook jumps to the square on the king's other side. You can castle only if neither piece has moved yet, there's nothing between them, and the king isn't in check, doesn't pass through an attacked square and doesn't land on one.",
+        "Promotion: a pawn that reaches the last rank turns into a queen, rook, bishop or knight. Almost everyone picks a queen.",
+        "En passant: if a pawn moves two squares and lands right beside an enemy pawn, that enemy pawn may capture it as if it had moved only one square. This is only allowed on the very next move.",
+      ] },
+      { h2: "How a game can end" },
+      { ul: [
+        "Checkmate: the side that gives checkmate wins.",
+        "Resignation: a player can give up at any time, and the other player wins.",
+        "Stalemate: the player to move has no legal move but is not in check. The game is a draw, so be careful when you're winning.",
+        "Other draws: both players agree to a draw, the same position comes up three times, 50 moves pass with no capture or pawn move, or neither side has enough pieces left to checkmate.",
+      ] },
+      { h2: "A plan for your first games" },
+      { p: "You don't need to know openings to start well. Follow three ideas in your first few moves: put a pawn in the centre (moves like e4 or d4), bring your knights and bishops out toward the middle, and castle to tuck your king away. Then look for captures, and before every move ask: is my piece safe on that square?" },
+      { p: "The best way to get better is to play, then look at your games. Every game on this site can be reviewed for free, with each move graded, so you can see exactly where a game turned." },
+      { cta: "Play your first game against Rank Bot", href: "/play" },
+    ],
+    related: ["/lessons", "/play", "/review"],
+  },
+  {
     slug: "how-chess-accuracy-is-calculated",
     draft: false,
     title: "How chess accuracy is calculated (and how ours matches Chess.com)",

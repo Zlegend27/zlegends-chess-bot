@@ -14,7 +14,8 @@ const FILES = ["a", "b", "c", "d", "e", "f", "g", "h"];
 /** `hint` ({ from, to } as 120-squares) outlines a move in gold, the same way
  *  the Play board shows Best Move. `arrows` ([{ from, to, color }]) draws
  *  arrows with the Play board's geometry. */
-export default function LessonBoard({ eng, orientation, selected, targets, lastMove, onSquare, pieceSetId, hint = null, arrows = [] }) {
+/* `stars`: squares (0-63) with a star to collect (How to play's drills). */
+export default function LessonBoard({ eng, orientation, selected, targets, lastMove, onSquare, pieceSetId, hint = null, arrows = [], stars = [] }) {
   const flipped = orientation === "black";
   const pieceImgSrc = (type, isWhite) => getPieceSet(pieceSetId).svgUrl(type, isWhite);
   const rows = [];
@@ -32,12 +33,14 @@ export default function LessonBoard({ eng, orientation, selected, targets, lastM
       const isLast = lastMove && (lastMove.from === sq120 || lastMove.to === sq120);
       const hintClass = hint?.from === sq120 ? " hintFrom" : hint?.to === sq120 ? " hintTo" : "";
       const squareName = FILES[f] + (r + 1);
+      const star = stars.includes(i64);
       cells.push(
-        <div key={i64} role="gridcell" tabIndex={0} aria-label={squareName}
+        <div key={i64} role="gridcell" tabIndex={0} aria-label={squareName + (star ? ", star" : "") + (isTarget ? ", can move here" : "")}
           onClick={() => onSquare(i64)}
           onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onSquare(i64); } }}
           className={"sq " + (light ? "light" : "dark") + (isSel ? " sel" : "") + (isLast ? " last" : "") + hintClass}>
           {p !== 0 && <img className={"pc " + (p > 0 ? "w" : "b") + (pieceSetId === "sweetheart" && Math.abs(p) === 6 ? " kingBoost" : "") + (pieceSetId === "sweetheart" && p === -2 ? " knightBoost" : "")} src={pieceImgSrc(Math.abs(p), p > 0)} alt="" draggable="false" />}
+          {star && <span className="drillStar" aria-hidden="true">★</span>}
           {isTarget && <span className={"dot" + (p !== 0 ? " ring" : "")} />}
           {vf === 0 && <span className="coord rk">{r + 1}</span>}
           {vr === 7 && <span className="coord fl">{FILES[f]}</span>}

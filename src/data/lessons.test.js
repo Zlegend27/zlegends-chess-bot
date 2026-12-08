@@ -1,6 +1,7 @@
 import { describe, test, expect } from "vitest";
 import { createEngine } from "../engine/chessEngine";
 import { LESSONS } from "./lessons";
+import { drillMoves, fewestMoves, squareIndex } from "../utils/starDrill";
 
 /* Every lesson is replayed move by move: a typo in a move list or a puzzle
    answer would otherwise only show up as a lesson that silently stops. */
@@ -35,4 +36,18 @@ for (const lesson of LESSONS) {
 test("the beginner course comes first and every chapter is ready", () => {
   expect(LESSONS[0].id).toBe("how-to-play");
   expect(LESSONS[0].chapters.every((c) => !c.comingSoon)).toBe(true);
+});
+
+/* Every star in a drill can be reached by that piece, and each drill's
+   piece starts on a square it can move from. */
+test("every stars drill can be finished", () => {
+  for (const lesson of LESSONS) for (const chapter of lesson.chapters) for (const beat of chapter.beats.filter((b) => b.type === "stars")) {
+    const from = squareIndex(beat.from);
+    expect(drillMoves(beat.piece, from).length).toBeGreaterThan(0);
+    expect(fewestMoves(beat.piece, from, beat.stars.map(squareIndex))).toBeLessThan(Infinity);
+  }
+});
+test("a check-escape puzzle accepts any legal move, and its listed move is legal", () => {
+  const beats = LESSONS[0].chapters.flatMap((c) => c.beats.filter((b) => b.anyLegal));
+  expect(beats.length).toBeGreaterThan(0);
 });

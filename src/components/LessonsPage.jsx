@@ -24,7 +24,7 @@ function OpeningDoorIcon() {
     </svg>
   );
 }
-import { loadSetting } from "../utils/storage";
+import { loadSetting, saveSetting } from "../utils/storage";
 import { warmUpStockfish } from "../engine/stockfishEngine";
 import { getUiTheme } from "../utils/uiTheme";
 import { track } from "../utils/track";
@@ -86,6 +86,17 @@ export default function LessonsPage({ onOpenings, onBlind, onRegisterBack, sweet
   useEffect(() => { if (trainerOpen) track("trainer_open"); }, [trainerOpen]);
   useEffect(() => { if (lessonId && chapterNumber != null) track("lesson_open", { lesson: lessonId, chapter: chapterNumber }); }, [lessonId, chapterNumber]);
 
+  /* Chapters finished, per course, on this device: { "how-to-play": [1, 2] }. */
+  const [done, setDone] = useState(() => loadSetting("lessonsDone", {}));
+  const markDone = (id, n) => setDone((d) => {
+    const list = d[id] ?? [];
+    if (list.includes(n)) return d;
+    const next = { ...d, [id]: [...list, n] };
+    saveSetting("lessonsDone", next);
+    return next;
+  });
+  const [videoOpen, setVideoOpen] = useState(false);
+
   const lesson = LESSONS.find(l => l.id === lessonId) || null;
   const chapter = lesson?.chapters.find(c => c.number === chapterNumber && !c.comingSoon) || null;
 
@@ -119,11 +130,27 @@ export default function LessonsPage({ onOpenings, onBlind, onRegisterBack, sweet
           <h1 style={{ fontSize: 26 }}>Chapter {chapter.number}</h1>
           <div className="sub" style={{ fontSize: 12 }}>{chapter.title}</div>
         </div>
+        {/* The chapter's video in the YouTube series, once it's out. */}
+        {chapter.video && (
+          <div className="mb-3 flex w-full max-w-md flex-col items-center gap-2">
+            <button type="button" className="btn ghost" onClick={() => setVideoOpen((o) => !o)} aria-expanded={videoOpen}>
+              {videoOpen ? "Hide the video" : "▶ Watch the video"}
+            </button>
+            {videoOpen && (
+              <div className="aspect-video w-full overflow-hidden rounded-xl">
+                <iframe className="size-full" src={`https://www.youtube-nocookie.com/embed/${chapter.video}`} title={`${chapter.title}: video`} loading="lazy" allow="encrypted-media; picture-in-picture" allowFullScreen />
+              </div>
+            )}
+          </div>
+        )}
         <LessonPlayer
           key={`${lesson.id}-${chapter.number}`}
           chapter={chapter}
           orientation={lesson.orientation || "white"}
           pieceSetId={pieceSetId}
+          beginner={!!lesson.beginner}
+          onComplete={() => markDone(lesson.id, chapter.number)}
+          onNextChapter={lesson.chapters.some((c) => c.number === chapter.number + 1 && !c.comingSoon) ? () => { setVideoOpen(false); setChapterNumber(chapter.number + 1); } : null}
           onExit={() => setChapterNumber(null)}
         />
       </div>
@@ -209,6 +236,26 @@ export default function LessonsPage({ onOpenings, onBlind, onRegisterBack, sweet
           </>
         ) : (
           <>
+            {/* The beginner course: where you're up to, and the written guide. */}
+            {lesson.beginner && (() => {
+              const finished = done[lesson.id]?.length ?? 0;
+              const nextUp = lesson.chapters.find((c) => !done[lesson.id]?.includes(c.number));
+              return (
+                <div className="flex flex-col gap-2">
+                  <p className={"m-0 text-sm " + T.dimText}>{finished === 0 ? "Ten short chapters, about two minutes each. Each one is something to try on the board." : `${finished} of ${lesson.chapters.length} chapters done.`}</p>
+                  {nextUp && (
+                    <button type="button" className="btn gold" onClick={() => setChapterNumber(nextUp.number)}>
+                      {finished === 0 ? "Start chapter 1" : `Continue: chapter ${nextUp.number}`}
+                    </button>
+                  )}
+                  {lesson.guide && (
+                    <a href={lesson.guide} className={`inline-flex min-h-11 items-center self-start text-sm font-bold underline-offset-4 hover:underline ${T.interactiveText} focus-visible:outline-none focus-visible:ring-2 ${T.ring}`}>
+                      Prefer reading? The how to play chess guide
+                    </a>
+                  )}
+                </div>
+              );
+            })()}
             {lesson.chapters.map(c => (
               c.comingSoon ? (
                 <div key={c.number}
@@ -225,9 +272,12 @@ export default function LessonsPage({ onOpenings, onBlind, onRegisterBack, sweet
                   onClick={() => setChapterNumber(c.number)}
                   className={`rounded-2xl border ${T.cardBorder} ${T.panelBg} px-4 py-3 text-left backdrop-blur-sm transition hover:-translate-y-0.5 ${cardHoverBorder} focus-visible:outline-none focus-visible:ring-2 ${T.ring}`}
                 >
-                  <div className={"text-[11px] font-bold uppercase tracking-[0.14em] " + T.accentText}>Chapter {c.number}</div>
+                  <div className="flex items-center justify-between gap-2">
+                    <span className={"text-[11px] font-bold uppercase tracking-[0.14em] " + T.accentText}>Chapter {c.number}</span>
+                    {done[lesson.id]?.includes(c.number) && <span className={"text-xs font-bold " + T.interactiveText}>✓ Done</span>}
+                  </div>
                   <div className={"mt-1 font-bold " + T.ink}>{c.title}</div>
-                  <div className={"mt-1 text-xs " + T.dimText}>{c.beats.length} interactive steps</div>
+                  <div className={"mt-1 text-xs " + T.dimText}>{c.beats.length} steps{c.video ? " · video" : ""}</div>
                 </button>
               )
             ))}
