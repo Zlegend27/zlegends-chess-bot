@@ -96,6 +96,8 @@ const formatClock = s => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0"
 const PIECE_SLIDE_MS = 150;
 /* Watch Bots: the pause between the bots' moves, in ms. */
 const SPECTATE_SPEEDS = { fast: 150, normal: 600, slow: 1600 };
+/* Where the phone's Back goes from a page inside a section (see onPopState). */
+const BACK_PARENT = { ranked: "puzzlesHome", rush: "puzzlesHome", openings: "lessons", watch: "playHub", lobby: "playHub", avatar: "profile" };
 /* Settings > Piece movement: how long a move slides on the board. */
 const PIECE_SPEEDS = { normal: PIECE_SLIDE_MS, slow: 320, off: 0 };
 /* The board part of the engine's FEN: which position an analysis arrow
@@ -114,6 +116,8 @@ export default function ZlegendsBot() {
      never have to click through the home page first to see the position
      they were sent. */
   const [siteView, setSiteView] = useState(() => (initialShared ? "play" : viewForPath(window.location.pathname)));
+  const siteViewRef = useRef(siteView);
+  siteViewRef.current = siteView;
 
   const initRef = useRef(null);
   if (!initRef.current) {
@@ -404,6 +408,17 @@ export default function ZlegendsBot() {
         return;
       }
       const view = viewForPath(window.location.pathname);
+      /* A page inside a section steps back to that section (Ranked puzzles
+         to Puzzles, the Openings Library to Learn...), like its own Back
+         button, instead of jumping straight to Home. */
+      const parent = BACK_PARENT[siteViewRef.current];
+      if (parent && view === "home") {
+        history.pushState({ subPage: true }, "", pathForView(parent));
+        setMusicOpen(false);
+        setSettingsOpen(false);
+        setSiteView(parent);
+        return;
+      }
       setMusicOpen(false);
       setSettingsOpen(false);
       /* Same exception as enterMode: Leaderboard and the board keep a Rush
@@ -2764,9 +2779,22 @@ export default function ZlegendsBot() {
     if (!daily) return;
     leaveActivity();
     ensurePuzzlesLoaded(); // for "next puzzle" afterwards
+    dailyOnBoardRef.current = daily.id;
     startPuzzle(daily);
     setSiteView("play");
   };
+  /* Today's puzzle keeps its own address (/daily) while it's on the board,
+     so a refresh or a shared link opens it again; any other puzzle or a
+     game is /game. (It used to switch to /game at once, and a refresh then
+     opened the last game instead of the puzzle.) */
+  const dailyOnBoardRef = useRef(null);
+  useEffect(() => {
+    if (siteView !== "play") return;
+    const want = activePuzzle && activePuzzle.id === dailyOnBoardRef.current ? "/daily" : "/game";
+    if (want === "/game") dailyOnBoardRef.current = null;
+    const here = window.location.pathname;
+    if (here !== want && (here === "/daily" || here === "/game")) history.replaceState(history.state, "", want + window.location.search);
+  }, [siteView, activePuzzle]);
   /* /daily is today's puzzle at its own address (shareable, and a page
      search can find): arriving there opens it on the board at once. */
   useEffect(() => {
@@ -2777,6 +2805,7 @@ export default function ZlegendsBot() {
       if (!p) { setSiteView("puzzlesHome"); return; }
       leaveActivity();
       ensurePuzzlesLoaded();
+      dailyOnBoardRef.current = p.id;
       startPuzzle(p);
       setSiteView("play");
     }, () => { if (live) setSiteView("puzzlesHome"); });
@@ -3031,6 +3060,7 @@ export default function ZlegendsBot() {
   if (siteView === "lessons") {
     return (
       <LessonsPage
+        onRegisterBack={(fn) => { backInterceptRef.current = fn; innerViewRef.current = "lessons"; }}
         onBlind={() => { setBlindStart("home"); setSiteView("blind"); }}
         onOpenings={() => enterMode("openings")}
         sweetheart={sweetheart}

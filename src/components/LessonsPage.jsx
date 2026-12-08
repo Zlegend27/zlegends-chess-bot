@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { courseForPath, coursePath } from "../data/openingPages";
 import { courseById } from "../data/openingCourses";
 import { titleFor } from "../utils/routes";
@@ -33,7 +33,7 @@ import { track } from "../utils/track";
  *  the player/trainer takes over the board. Same page-not-modal,
  *  own-page pattern as LeaderboardPage.jsx -- local state
  *  only, since nothing here touches the main Play board/engine. */
-export default function LessonsPage({ onOpenings, onBlind, sweetheart }) {
+export default function LessonsPage({ onOpenings, onBlind, onRegisterBack, sweetheart }) {
   const [lessonId, setLessonId] = useState(null);
   const [chapterNumber, setChapterNumber] = useState(null);
   /* Arriving at an opening's own address (/openings/vienna-game) opens the
@@ -50,6 +50,25 @@ export default function LessonsPage({ onOpenings, onBlind, sweetheart }) {
     document.title = course ? `${course.name} · Zlegend2700` : titleFor("lessons");
   }, []);
   const closeTrainer = () => { setTrainerOpen(false); onCourseChange(null); };
+
+  /* The phone's Back steps out one level at a time (a chapter, then its
+     course; the Opening Trainer) back to Learn, then on to Home. */
+  const levelRef = useRef(null);
+  levelRef.current = { chapter: chapterNumber != null, lesson: lessonId != null, trainer: trainerOpen };
+  useEffect(() => {
+    onRegisterBack?.(() => {
+      const l = levelRef.current;
+      if (l.chapter) { setChapterNumber(null); return "stay"; }
+      if (l.lesson) { setLessonId(null); return "stay"; }
+      /* Not closeTrainer(): during Back the current history entry is the
+         one being returned to (Home), and its address must not be rewritten;
+         App puts /lessons back on top itself. */
+      if (l.trainer) { setTrainerOpen(false); document.title = titleFor("lessons"); return "stay"; }
+      return null;
+    });
+    return () => onRegisterBack?.(null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const pieceSetId = loadSetting("pieceSet", "standard");
   const T = getUiTheme(sweetheart);
   const cardHoverBorder = sweetheart ? "hover:border-sh-lteal/50" : "hover:border-cyan/40";

@@ -96,7 +96,7 @@ export default function OpeningTrainer({ sweetheart, pieceSetId, back = null, on
     const stepInfo = (id) => (id === "quiz" && p?.quiz != null ? `Best ${p.quiz}%` : id === "scenarios" && scenCount ? `${p?.scenarios?.length ?? 0} of ${scenCount} done` : STEPS.find((s) => s.id === id).text);
     return (
       <div className="flex w-full max-w-md flex-col gap-3">
-        <button onClick={() => setCourseId(null)} className={`self-start border-0 bg-transparent p-0 text-sm font-bold ${T.dimText} ${focus}`}>← Opening Trainer</button>
+        <button onClick={() => setCourseId(null)} className={`-my-2 min-h-11 self-start border-0 bg-transparent p-0 text-sm font-bold ${T.dimText} ${focus}`}>← Opening Trainer</button>
         <section className={`grid grid-cols-[120px_1fr] items-center gap-4 rounded-2xl border p-4 ${T.cardBorder} ${T.panelBg} backdrop-blur-sm`}>
           {eng && <MiniBoard fen={eng.fen()} colors={colors} pieceImgSrc={pieceImgSrc} size={120} flipped={course.side === "black"} label={`${course.name} position`} />}
           <div className="min-w-0">

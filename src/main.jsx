@@ -24,6 +24,8 @@ rememberInviteFromUrl();
 
 /* Development only: __a11y() in the console checks the page (utils/devA11y.js). */
 if (import.meta.env.DEV) window.__a11y = () => import("./utils/devA11y").then((m) => m.a11y());
+/* Development only: __smoke() opens every page at phone and laptop sizes and reports problems (utils/devSmoke.js). */
+if (import.meta.env.DEV) window.__smoke = (opts) => import("./utils/devSmoke").then((m) => m.smoke(opts));
 
 /* A page whose code loads on demand failed to load: almost always a tab left
    open across a deploy (the old files are gone). Reload once for the new

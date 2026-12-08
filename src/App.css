@@ -1026,3 +1026,7 @@ html.noZoom, html.noZoom body, html.noZoom .tactica{ touch-action:pan-x pan-y; }
 .zapHop{ animation:zapHop .32s ease-in-out infinite; }
 @keyframes zapHop{ 0%,100%{ transform:translateY(0); } 50%{ transform:translateY(-14%); } }
 @media (prefers-reduced-motion: reduce){ .zapHop{ animation:none; } }
+
+/* The on/off switches keep their look but get a finger-sized tap area
+   (about 44 px; the ✎ by your name already has one, see .nameEditBtn). */
+.toggleSwitch::after{ content:""; position:absolute; inset:-12px -10px; }

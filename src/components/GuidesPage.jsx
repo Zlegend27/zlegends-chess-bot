@@ -21,7 +21,7 @@ export default function GuidesPage({ onBack, sweetheart }) {
   if (shown) {
     return (
       <SubPage onBack={onBack} sweetheart={sweetheart}>
-        <a href="/guides" className={`self-start text-sm ${link}`}>All guides</a>
+        <a href="/guides" className={`-my-2 inline-flex min-h-11 items-center self-start text-sm ${link}`}>All guides</a>
         <article className="flex flex-col gap-3">
           <h1 className="boxHead m-0">{shown.heading}{shown.draft && <Draft />}</h1>
           <p className={"m-0 text-xs " + T.dimText}>{shown.minutes} min read · updated {shown.updated}</p>
