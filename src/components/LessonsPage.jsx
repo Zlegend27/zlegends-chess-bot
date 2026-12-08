@@ -126,10 +126,16 @@ export default function LessonsPage({ onOpenings, onBlind, onRegisterBack, sweet
       <div className="root">
         <StarField sweetheart={sweetheart} />
         {backLink(lesson.title, () => setChapterNumber(null))}
-        <div className="hdr" style={{ marginBottom: 12 }}>
-          <h1 style={{ fontSize: 26 }}>Chapter {chapter.number}</h1>
-          <div className="sub" style={{ fontSize: 12 }}>{chapter.title}</div>
-        </div>
+        {/* The beginner course keeps the board up top: its chapter name sits
+            small in the coach panel instead of a big title. */}
+        {lesson.beginner ? (
+          <h1 className="sr-only">Chapter {chapter.number}: {chapter.title}</h1>
+        ) : (
+          <div className="hdr" style={{ marginBottom: 12 }}>
+            <h1 style={{ fontSize: 26 }}>Chapter {chapter.number}</h1>
+            <div className="sub" style={{ fontSize: 12 }}>{chapter.title}</div>
+          </div>
+        )}
         {/* The chapter's video in the YouTube series, once it's out. */}
         {chapter.video && (
           <div className="mb-3 flex w-full max-w-md flex-col items-center gap-2">
@@ -149,6 +155,7 @@ export default function LessonsPage({ onOpenings, onBlind, onRegisterBack, sweet
           orientation={lesson.orientation || "white"}
           pieceSetId={pieceSetId}
           beginner={!!lesson.beginner}
+          chapterLabel={lesson.beginner ? `${chapter.number}. ${chapter.title}` : null}
           onComplete={() => markDone(lesson.id, chapter.number)}
           onNextChapter={lesson.chapters.some((c) => c.number === chapter.number + 1 && !c.comingSoon) ? () => { setVideoOpen(false); setChapterNumber(chapter.number + 1); } : null}
           onExit={() => setChapterNumber(null)}

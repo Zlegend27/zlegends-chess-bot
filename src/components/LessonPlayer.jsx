@@ -57,7 +57,7 @@ const VoiceIcon = ({ mode }) => mode === "speech" ? (
  *  brand new always knows the one thing to do next. `onComplete` fires when
  *  the last step is reached; `onNextChapter` (if there is one) turns Finish
  *  into "Next chapter". */
-export default function LessonPlayer({ chapter, orientation = "white", pieceSetId, onExit, beginner = false, onComplete, onNextChapter }) {
+export default function LessonPlayer({ chapter, orientation = "white", pieceSetId, onExit, beginner = false, onComplete, onNextChapter, chapterLabel = null }) {
   const engRef = useRef(null);
   if (!engRef.current) engRef.current = createEngine();
   const eng = engRef.current;
@@ -434,7 +434,7 @@ export default function LessonPlayer({ chapter, orientation = "white", pieceSetI
           <div className="lessonCoachHead">
             <img src="/lesson-coach.webp" alt="" className="lessonCoachImg" />
             <div className="lessonCoachMeta">
-              <div className="lessonCoachName">Coach Bot</div>
+              <div className="lessonCoachName">{chapterLabel ?? "Coach Bot"}</div>
               <div className="lessonBeatCount">{analyzing ? "Analysis" : `Step ${beatIdx + 1} of ${chapter.beats.length}`}</div>
             </div>
             <button className="lessonVoiceBtn" onClick={cycleVoice}
