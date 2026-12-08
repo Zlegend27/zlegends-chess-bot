@@ -6,7 +6,8 @@ import { createEngine, M120TO64, mFrom, mTo } from "../src/engine/chessEngine";
 import { AnimalIcon } from "./AnimalIcon";
 import KidBoard from "./KidBoard";
 import { replayMoments } from "./replayMoments";
-import { PAL_KINDS, PAL_XP, palLevel } from "./kidProgress";
+import { PAL_KINDS, PAL_XP, palLevel, mistakeId } from "./kidProgress";
+import KidFix from "./KidFix";
 
 const PAL_GLYPH = { pawn: "♟", knight: "♞", bishop: "♝", rook: "♜", queen: "♛", king: "♚" };
 const engAt = (fen) => { const e = createEngine(); e.loadFen(fen); return e; };
@@ -43,10 +44,13 @@ export function PiecePals({ pals = {} }) {
   );
 }
 
-export default function KidReplay({ moves, playerColor, won, pals, renderPiece, boardVars, runSearch, onClose }) {
+export default function KidReplay({ moves, playerColor, won, pals, renderPiece, boardVars, runSearch, audio, onFixed, onClose }) {
   const { best, oops } = useMemo(() => replayMoments(moves, playerColor), [moves, playerColor]);
   const [idea, setIdea] = useState(null); // { san, from, to } | "thinking"
-  useEffect(() => setIdea(null), [moves]);
+  /* "Try it again": her oops, back on the board for her to fix (KidFix). */
+  const [retry, setRetry] = useState(false);
+  useEffect(() => { setIdea(null); setRetry(false); }, [moves]);
+  const oopsItem = useMemo(() => oops && ({ id: mistakeId(moves.slice(0, oops.ply), oops.san), moves: moves.slice(0, oops.ply), san: oops.san, reply: oops.reply?.san ?? null, colour: playerColor }), [oops, moves, playerColor]);
   const askIdea = async () => {
     setIdea("thinking");
     const res = await runSearch(moves.slice(0, oops.ply), 700, 0, false);
@@ -75,11 +79,14 @@ export default function KidReplay({ moves, playerColor, won, pals, renderPiece, 
 
         <section className="khCard krMoment">
           <h3 className="krHead">🙈 One oops{oops && <span className="krBadge krOops">{oops.san}</span>}</h3>
-          {oops ? (
+          {oops && retry ? (
+            <KidFix mistakes={[oopsItem]} runSearch={runSearch} renderPiece={renderPiece} boardVars={boardVars} audio={audio} onFixed={onFixed} embedded />
+          ) : oops ? (
             <>
               <Moment moment={oops} kind="oops" flipped={flipped} renderPiece={renderPiece} boardVars={boardVars}
                 extraArrow={idea && idea !== "thinking" ? [idea.from, idea.to, "#4A9EE0"] : null} />
               <div className="kcOwl"><AnimalIcon kind="Owl" size={46} /><div className="khBubble">{oops.text}{idea && idea !== "thinking" ? ` A safer idea was ${idea.san} (the blue arrow).` : ""}</div></div>
+              <button className="khBig" onClick={() => setRetry(true)}>🔁 Try it again</button>
               {!idea && <button className="khBig khWhite" onClick={askIdea}>💡 What should I have played?</button>}
               {idea === "thinking" && <p className="khSub" style={{ margin: 0 }}>Owl is thinking…</p>}
             </>

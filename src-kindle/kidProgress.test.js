@@ -1,5 +1,5 @@
 import { describe, test, expect } from "vitest";
-import { emptyProgress, record, questsFor, liveStreak, chestReady, openChest, prevDayKey, dayKey, reportCode, QUESTS, setStars, addPalXp, palLevel } from "./kidProgress";
+import { emptyProgress, record, questsFor, liveStreak, chestReady, openChest, prevDayKey, dayKey, reportCode, QUESTS, setStars, addPalXp, palLevel, addMistake, waitingMistakes, fixMistake, skillsSummary } from "./kidProgress";
 
 const MON = "2026-11-09", TUE = "2026-11-10", THU = "2026-11-12";
 
@@ -26,7 +26,32 @@ describe("Kinnda progress and quests", () => {
     s = record(s, { type: "game", opponent: "cat", result: "win", moves: 30 }, TUE);
     const game = questsFor(s, TUE).find((q) => q.id === "game");
     expect(game.complete).toBe(true);
-    expect(s.days[TUE].puzzles).toEqual({ solved: 1, missed: 1, themesMissed: { fork: 1 } });
+    expect(s.days[TUE].puzzles).toEqual({ solved: 1, missed: 1, themesMissed: { fork: 1 }, themesSolved: {} });
+  });
+
+  test("the Oops Notebook keeps an oops until she fixes it, and offers a fix quest the next day", () => {
+    let s = emptyProgress();
+    s = addMistake(s, { moves: ["e4", "d5"], san: "Qg4", reply: "Bxg4", colour: 1 }, TUE);
+    s = addMistake(s, { moves: ["e4", "d5"], san: "Qg4", reply: "Bxg4", colour: 1 }, TUE);
+    expect(waitingMistakes(s)).toHaveLength(1);
+    expect(questsFor(s, TUE).some((q) => q.id === "fix" || q.id === "lesson")).toBe(true);
+    const WED = "2026-11-11";
+    expect(questsFor(s, WED)[0].id === "fix" || questsFor(s, WED)[0].id === "lesson").toBe(true);
+    s = fixMistake(s, waitingMistakes(s)[0].id, WED);
+    s = record(s, { type: "fix" }, WED);
+    expect(waitingMistakes(s)).toHaveLength(0);
+    expect(s.days[WED].fixes).toBe(1);
+  });
+
+  test("the skills summary counts games and puzzle themes", () => {
+    let s = emptyProgress();
+    s = record(s, { type: "game", opponent: "cat", result: "loss", moves: 30, colour: 1, hung: 2, won: 1, mate: false }, TUE);
+    s = record(s, { type: "game", opponent: "cat", result: "win", moves: 30, colour: 1, hung: 0, won: 3, mate: true }, TUE);
+    s = record(s, { type: "puzzle", solved: true, themes: ["fork"] }, TUE);
+    s = record(s, { type: "puzzle", solved: false, themes: ["fork"] }, TUE);
+    const k = skillsSummary(s, TUE);
+    expect(k).toMatchObject({ gamesCounted: 2, hungPerGame: 1, goodCapturesPerGame: 2, matesGiven: 1 });
+    expect(k.puzzleThemes.fork).toEqual({ solved: 1, tried: 2, pct: 50 });
   });
 
   test("any one quest keeps the streak; a missed day restarts it", () => {

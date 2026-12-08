@@ -28,10 +28,17 @@ export const QUESTS = {
   daily: { icon: "📅", text: "Solve the Daily Puzzle", need: 1, go: "daily" },
   rush: { icon: "⚡", text: "Do a Puzzle Rush", need: 1, go: "rush" },
   game: { icon: "♞", text: "Play a game against an animal", need: 1, go: "play" },
+  fix: { icon: "🔁", text: "Fix one of your oopsies", need: 1, go: "fix" },
 };
 
-/* One learning task, one thinking task and one game: about ten minutes. */
+/* One learning task, one thinking task and one game: about ten minutes.
+   When she has oopsies from earlier days waiting (see the Oops Notebook
+   below), fixing one can be the day's learning task instead. */
 const SLOTS = [["lesson"], ["puzzles", "daily", "rush"], ["game"]];
+const slotsFor = (state, key) => {
+  const waiting = (state.mistakes ?? []).some((m) => m.made < key && (!m.fixedOn || m.fixedOn === key));
+  return waiting ? [["lesson", "fix"], SLOTS[1], SLOTS[2]] : SLOTS;
+};
 
 const pad = (n) => String(n).padStart(2, "0");
 export const dayKey = (d = new Date()) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
@@ -41,10 +48,10 @@ export function prevDayKey(key) {
 }
 
 function emptyDay() {
-  return { seconds: 0, games: [], puzzles: { solved: 0, missed: 0, themesMissed: {} }, daily: false, rushes: [], lessons: [], levels: [], lessonMisses: {}, chest: false };
+  return { seconds: 0, games: [], puzzles: { solved: 0, missed: 0, themesMissed: {}, themesSolved: {} }, daily: false, rushes: [], lessons: [], levels: [], lessonMisses: {}, fixes: 0, chest: false };
 }
 export function emptyProgress() {
-  return { days: {}, streak: { count: 0, best: 0, last: null }, stars: {}, pals: {} };
+  return { days: {}, streak: { count: 0, best: 0, last: null }, stars: {}, pals: {}, mistakes: [] };
 }
 
 export function loadProgress() {
@@ -75,7 +82,7 @@ function seedOf(key) {
 export function questsFor(state, key) {
   const day = dayOf(state, key);
   const seed = seedOf(key);
-  return SLOTS.map((options, i) => {
+  return slotsFor(state, key).map((options, i) => {
     const id = options[(seed >>> (i * 3)) % options.length];
     const done = Math.min(QUESTS[id].need, countFor(day, id));
     return { id, ...QUESTS[id], done, complete: done >= QUESTS[id].need };
@@ -88,6 +95,7 @@ function countFor(day, id) {
     case "daily": return day.daily ? 1 : 0;
     case "rush": return day.rushes.length;
     case "game": return day.games.length;
+    case "fix": return day.fixes ?? 0;
     default: return 0;
   }
 }
@@ -108,11 +116,13 @@ export function record(state, event, key = dayKey()) {
   const day = dayOf(state, key);
   switch (event.type) {
     case "time": day.seconds += event.seconds; break;
-    case "game": day.games = [...day.games, { opponent: event.opponent, result: event.result, moves: event.moves ?? 0 }]; break;
+    case "game": day.games = [...day.games, { opponent: event.opponent, result: event.result, moves: event.moves ?? 0, colour: event.colour, hung: event.hung, won: event.won, mate: event.mate }]; break;
     case "puzzle": {
-      const p = { ...day.puzzles, themesMissed: { ...day.puzzles.themesMissed } };
-      if (event.solved) p.solved += 1;
-      else {
+      const p = { ...day.puzzles, themesMissed: { ...day.puzzles.themesMissed }, themesSolved: { ...(day.puzzles.themesSolved ?? {}) } };
+      if (event.solved) {
+        p.solved += 1;
+        for (const t of event.themes ?? []) p.themesSolved[t] = (p.themesSolved[t] ?? 0) + 1;
+      } else {
         p.missed += 1;
         for (const t of event.themes ?? []) p.themesMissed[t] = (p.themesMissed[t] ?? 0) + 1;
       }
@@ -124,6 +134,7 @@ export function record(state, event, key = dayKey()) {
     case "lesson": day.lessons = [...day.lessons, event.id]; break;
     case "level": day.levels = [...day.levels, { id: event.id, stars: event.stars ?? 0 }]; break;
     case "lessonMiss": day.lessonMisses = { ...day.lessonMisses, [event.id]: (day.lessonMisses[event.id] ?? 0) + 1 }; break;
+    case "fix": day.fixes = (day.fixes ?? 0) + 1; break;
     default: return state;
   }
   let next = { ...state, days: prune({ ...state.days, [key]: day }, key) };
@@ -158,11 +169,13 @@ export function reportCode(state, shop, key = dayKey()) {
     k = prevDayKey(k);
   }
   const report = {
-    app: "Kinnda Chess", v: 1, made: new Date().toISOString(), today: key,
+    app: "Kinnda Chess", v: 2, made: new Date().toISOString(), today: key,
     questStreak: liveStreak(state, key), bestQuestStreak: state.streak.best,
     winsByAnimal: shop?.winsByAnimal ?? {}, lessonsDone: shop?.completedLessons ?? [],
     dailyPuzzleStreak: shop?.dailyStreak ?? 0, bestRush: shop?.bestRushStreak ?? {}, coins: shop?.coins ?? 0,
     adventureStars: state.stars ?? {}, piecePals: state.pals ?? {},
+    skills: skillsSummary(state, key),
+    oopsNotebook: { waiting: (state.mistakes ?? []).filter((m) => !m.fixedOn).length, fixed: (state.mistakes ?? []).filter((m) => m.fixedOn).length },
     days,
   };
   return "KINNDA-PROGRESS " + JSON.stringify(report);
@@ -195,4 +208,63 @@ export function addPalXp(state, type, xp) {
   const next = { ...state, pals: { ...(state.pals ?? {}), [kind]: after } };
   const up = palLevel(after) > palLevel(before) ? palLevel(after) : 0;
   return { state: next, levelUp: up };
+}
+
+/* ---------------- Strengths and weaknesses ----------------
+   From the last 14 days: how her games go (pieces left to be taken per
+   game, captures that won something, checkmates given), and her puzzles
+   by theme (solved out of tried). This goes in the progress code, so the
+   report can say what she's good at and what to practise. */
+export function skillsSummary(state, key = dayKey()) {
+  const games = [], solved = {}, missed = {};
+  let k = key;
+  for (let i = 0; i < 14; i++) {
+    const d = state.days?.[k];
+    if (d) {
+      games.push(...(d.games ?? []).filter((g) => g.hung != null));
+      for (const [t, n] of Object.entries(d.puzzles?.themesSolved ?? {})) solved[t] = (solved[t] ?? 0) + n;
+      for (const [t, n] of Object.entries(d.puzzles?.themesMissed ?? {})) missed[t] = (missed[t] ?? 0) + n;
+    }
+    k = prevDayKey(k);
+  }
+  const per = (f) => (games.length ? Math.round((games.reduce((a, g) => a + (f(g) || 0), 0) / games.length) * 10) / 10 : null);
+  const themes = {};
+  for (const t of new Set([...Object.keys(solved), ...Object.keys(missed)])) {
+    const ok = solved[t] ?? 0, tried = ok + (missed[t] ?? 0);
+    themes[t] = { solved: ok, tried, pct: Math.round((ok / tried) * 100) };
+  }
+  return {
+    gamesCounted: games.length,
+    hungPerGame: per((g) => g.hung),
+    goodCapturesPerGame: per((g) => g.won),
+    matesGiven: games.filter((g) => g.mate).length,
+    puzzleThemes: themes,
+  };
+}
+
+/* ---------------- The Oops Notebook ----------------
+   Each game's biggest oops (replayMoments) is kept, so she can come back
+   and find a safer move herself (KidFix.jsx). An oops is the moves of the
+   game up to it, from the start, so the engine can look at it. Fixed ones
+   stay a while for the report; at most 20 are waiting at once. */
+const MAX_WAITING = 20;
+/** A stable id for an oops: the game so far and the move. */
+export const mistakeId = (moves, san) => moves.join(" ") + "|" + san;
+export function addMistake(state, { moves, san, reply, colour }, key = dayKey()) {
+  const list = state.mistakes ?? [];
+  const id = mistakeId(moves, san);
+  if (list.some((m) => m.id === id)) return state;
+  let next = [...list, { id, moves, san, reply, colour, made: key, fixedOn: null }];
+  const waiting = next.filter((m) => !m.fixedOn);
+  if (waiting.length > MAX_WAITING) next = next.filter((m) => m !== waiting[0]);
+  /* Fixed ones older than the report window (14 days) go. */
+  let cutoff = key;
+  for (let i = 0; i < 14; i++) cutoff = prevDayKey(cutoff);
+  next = next.filter((m) => !m.fixedOn || m.fixedOn >= cutoff);
+  return { ...state, mistakes: next };
+}
+export const waitingMistakes = (state) => (state.mistakes ?? []).filter((m) => !m.fixedOn);
+export function fixMistake(state, id, key = dayKey()) {
+  const list = (state.mistakes ?? []).map((m) => (m.id === id && !m.fixedOn ? { ...m, fixedOn: key } : m));
+  return { ...state, mistakes: list };
 }

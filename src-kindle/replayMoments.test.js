@@ -1,5 +1,5 @@
 import { describe, test, expect } from "vitest";
-import { replayMoments } from "./replayMoments";
+import { replayMoments, gameSkills } from "./replayMoments";
 
 describe("Owl's Replay", () => {
   test("finds the checkmate as the best moment", () => {
@@ -25,4 +25,11 @@ describe("Owl's Replay", () => {
   test("a quiet game has no moments", () => {
     expect(replayMoments(["e4", "e5", "Nf3", "Nc6"], 1)).toEqual({ best: null, oops: null });
   });
+});
+
+test("gameSkills counts a hung piece and a mate", () => {
+  /* Scholar's mate for White. */
+  expect(gameSkills(["e4", "e5", "Bc4", "Nc6", "Qh5", "Nf6", "Qxf7#"], 1)).toMatchObject({ mate: true });
+  /* 1.e4 d5 2.Qg4?? Bxg4: White hung the queen. */
+  expect(gameSkills(["e4", "d5", "Qg4", "Bxg4", "a3"], 1).hung).toBe(1);
 });

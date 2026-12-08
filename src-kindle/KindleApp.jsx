@@ -27,7 +27,10 @@ import KidReplay, { PiecePals } from "./KidReplay";
 import {
   loadProgress, saveProgress, record as recordProgress, questsFor, liveStreak, chestReady, openChest,
   dayKey, prevDayKey, dayOf, reportCode, CHEST_COINS, setStars, addPalXp, palLevel, PAL_KINDS,
+  addMistake, waitingMistakes, fixMistake,
 } from "./kidProgress";
+import { replayMoments, gameSkills } from "./replayMoments";
+import KidFix from "./KidFix";
 import { ISLANDS, currentIsland, totalStars } from "./kidAdventure";
 import { KID_COURSES } from "./kidOpeningCourses";
 import { CAMP_TREES, kidScenarios, loadCamp, saveCamp, dueMoves } from "./kidCamp";
@@ -205,6 +208,9 @@ export default function KindleApp() {
   const [camp, setCampState] = useState(() => loadCamp());
   const setCamp = (fn) => setCampState((c) => saveCamp(fn(c)));
   const [replayOpen, setReplayOpen] = useState(false);
+  /* The oopsies being worked through, fixed at the start so fixing one
+     doesn't pull it out from under her. */
+  const [fixList, setFixList] = useState([]);
   /* "Your knight is now level 3!", shown for a moment. */
   const [palNote, setPalNote] = useState(null);
   useEffect(() => {
@@ -379,10 +385,17 @@ export default function KindleApp() {
 
   const announceResult = (over) => {
     if (!over) return;
+    /* How the game went for her (for the progress report), and her biggest
+       oops saved to the Oops Notebook to fix later. */
+    const colour = playerColorRef.current, played = moveListRef.current;
+    const skills = gameSkills(played, colour);
     log({
       type: "game", opponent: DIFFICULTIES[gameOppRef.current].id, moves: eng.plyCount(),
-      result: over.winner === 0 ? "draw" : over.winner === playerColorRef.current ? "win" : "loss",
+      result: over.winner === 0 ? "draw" : over.winner === colour ? "win" : "loss",
+      colour, ...skills,
     });
+    const { oops } = replayMoments(played, colour);
+    if (oops) setProgress((p) => saveProgress(addMistake(p, { moves: played.slice(0, oops.ply), san: oops.san, reply: oops.reply?.san ?? null, colour })));
     if (over.winner === playerColorRef.current) {
       audio.sfxWin();
       /* Coins AND a trophy-shelf tally in one update -- two separate
@@ -988,11 +1001,29 @@ export default function KindleApp() {
     else { setActiveLevel(l); setView("level"); }
   };
 
-  /* ---------------- Learn: the Adventure, its levels, lessons and camp ---------------- */
-  if (view === "adventure") {
+  /* ---------------- Fix My Oopsies (the Oops Notebook) ---------------- */
+  const onFixed = (id) => { setProgress((p) => saveProgress(fixMistake(p, id))); log({ type: "fix" }); };
+  if (view === "fix") {
     return (
       <div className="kRoot">
         <Critters />
+        <KidFix mistakes={fixList} runSearch={runSearch} renderPiece={renderPiece} boardVars={boardVars} audio={audio}
+          onFixed={onFixed} onExit={() => setView("adventure")} />
+      </div>
+    );
+  }
+
+  /* ---------------- Learn: the Adventure, its levels, lessons and camp ---------------- */
+  if (view === "adventure") {
+    const waiting = waitingMistakes(progress).length;
+    return (
+      <div className="kRoot">
+        <Critters />
+        {waiting > 0 && (
+          <button className="khBig kfOpen" onClick={() => { setFixList(waitingMistakes(progress)); setView("fix"); }}>
+            🔁 Fix my oopsies ({waiting})
+          </button>
+        )}
         <AdventureMap ctx={adventureCtx} openId={mapIsland} onOpen={setMapIsland} onLevel={openLevel} onBack={() => setView("home")} />
       </div>
     );
@@ -1069,6 +1100,7 @@ export default function KindleApp() {
       else if (where === "puzzles") setView("puzzle");
       else if (where === "daily") { setView("puzzle"); startDailyPuzzle(); }
       else if (where === "rush") { setView("puzzle"); setRushOpen(true); }
+      else if (where === "fix") { setFixList(waitingMistakes(progress)); setView("fix"); }
     };
     const openTodaysChest = () => {
       if (!chestReady(progress, today)) return;
@@ -1364,7 +1396,7 @@ export default function KindleApp() {
       <div className="kVsLine">Playing against <b>{opponentName}</b> {starLabel(DIFFICULTIES[gameOpp].stars)}</div>
       {replayOpen && result && (
         <KidReplay moves={moveList} playerColor={playerColor} won={result.winner === playerColor} pals={progress.pals}
-          renderPiece={renderPiece} boardVars={boardVars} runSearch={runSearch} onClose={() => setReplayOpen(false)} />
+          renderPiece={renderPiece} boardVars={boardVars} runSearch={runSearch} audio={audio} onFixed={onFixed} onClose={() => setReplayOpen(false)} />
       )}
 
       {newGameConfirm && (

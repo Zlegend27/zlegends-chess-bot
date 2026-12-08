@@ -673,3 +673,9 @@ body {
   .khPlayRow { flex-wrap: wrap; }
 }
 .khPlayRow .khBig { min-width: 0; }
+
+/* Fix My Oopsies (KidFix.jsx) and its button on the Learn map. */
+.kfRow{ display:flex; flex-wrap:wrap; gap:10px; justify-content:center; margin-top:10px; }
+.kfOpen{ position:relative; z-index:2; display:block; margin:12px auto 0; }
+/* The practice board is for playing on, not a small picture: as big as fits. */
+.kfBig { --kBoardSize: min(92vw, 560px, 58vh); }

@@ -73,3 +73,23 @@ export function replayMoments(moves, colour) {
   }
   return { best, oops };
 }
+
+/** What one game says about her play, for her progress report (kidProgress
+ *  record "game"): how many times she left something to be taken (a move
+ *  of hers after which they captured and she ended up 2+ pawns worse),
+ *  how many captures of hers won material for good, and whether she gave
+ *  checkmate. Same counting as replayMoments, over every move. */
+export function gameSkills(moves, colour) {
+  const steps = replay(moves);
+  const bal = (i) => (i < 0 ? 0 : steps[Math.min(i, steps.length - 1)].balanceWhite * colour);
+  let hung = 0, won = 0, mate = false;
+  for (let i = 0; i < steps.length; i++) {
+    if ((i % 2 === 0) !== (colour === 1)) continue;
+    const s = steps[i];
+    if (s.mate) mate = true;
+    if (s.captured && bal(i + 1) - bal(i - 1) >= MIN_SWING) won++;
+    const reply = steps[i + 1];
+    if (reply && reply.captured && bal(i + 2) - bal(i - 1) <= -MIN_SWING) hung++;
+  }
+  return { hung, won, mate };
+}

@@ -46,7 +46,7 @@ export const KID_LESSON_CHAPTERS = [
         prompt: "Both sides grabbed a center pawn. What should White play next?",
         options: [
           { label: "Nf3 -- bring a knight out", correct: true, move: "Nf3",
-            note: "Yes! The knight jumps into the game and eyes the center at the same time -- a piece developed AND the center defended." },
+            note: "Yes! The knight jumps into the game and attacks Black's e5 pawn at the same time -- a piece developed AND pressure on the center." },
           { label: "h3 -- push a side pawn", correct: false,
             note: "Not yet -- h3 doesn't develop a piece or fight for the center. Save little pawn pushes like this for when you actually need them." },
           { label: "Qh5 -- bring the queen out", correct: false,
@@ -77,7 +77,7 @@ export const KID_LESSON_CHAPTERS = [
         prompt: "Time to get your king to safety. Castle kingside!",
         acceptable: ["O-O"],
         hint: "Look for the special two-square king move, toward your rook.",
-        answer: "O-O! Your king is tucked safely behind its pawns, and your rook hops right to the center file.",
+        answer: "O-O! Your king is tucked safely behind its pawns, and your rook hops over to f1, closer to the middle where it can help.",
       },
       {
         type: "narration",
@@ -130,12 +130,12 @@ export const KID_LESSON_CHAPTERS = [
       },
       {
         type: "narration",
-        demoMoves: ["e4", "Nf6", "e5", "d5"],
+        demoMoves: ["e4", "h6", "e5", "d5"],
         text: "New move #1: en passant (\"in passing\")! Black's pawn just jumped two squares to d5, landing right beside White's pawn on e5. Normally that's safe -- but not this time.",
       },
       {
         type: "think",
-        demoMoves: ["e4", "Nf6", "e5", "d5"],
+        demoMoves: ["e4", "h6", "e5", "d5"],
         prompt: "Capture that pawn en passant -- right now, or the chance is gone forever!",
         acceptable: ["exd6"],
         hint: "Your e5 pawn can capture d5's pawn as if it had only moved one square.",
@@ -143,7 +143,7 @@ export const KID_LESSON_CHAPTERS = [
       },
       {
         type: "quiz",
-        demoMoves: ["e4", "Nf6", "e5", "d5", "exd6"],
+        demoMoves: ["e4", "h6", "e5", "d5", "exd6"],
         prompt: "Quick check: how long do you have to capture en passant?",
         options: [
           { label: "Only right away, the very next move", correct: true,
@@ -187,12 +187,12 @@ export const KID_LESSON_CHAPTERS = [
       },
       {
         type: "narration",
-        demoFen: "r3k3/8/8/1N6/8/8/8/6K1 w - - 0 1",
+        demoFen: "r3k3/8/8/1N6/8/8/5PP1/6K1 w - - 0 1",
         text: "A fork is one piece attacking TWO enemy targets at the same time -- they can't both escape! Knights are famous for this because they attack in such a weird pattern.",
       },
       {
         type: "think",
-        demoFen: "r3k3/8/8/1N6/8/8/8/6K1 w - - 0 1",
+        demoFen: "r3k3/8/8/1N6/8/8/5PP1/6K1 w - - 0 1",
         prompt: "Find the fork! One knight move attacks the king AND the rook at once.",
         acceptable: ["Nc7+"],
         hint: "Look for a knight jump that lands a check.",
@@ -316,12 +316,12 @@ export const KID_LESSON_CHAPTERS = [
       },
       {
         type: "narration",
-        demoFen: "8/8/8/4k3/8/8/2K5/Q7 w - - 0 1",
+        demoFen: "8/8/8/4k3/8/8/2K5/1Q6 w - - 0 1",
         text: "Idea #1: finishing with king + queen vs. king. The technique is simple -- use your queen to push the enemy king toward the edge, then bring your own king up to help finish the job.",
       },
       {
         type: "think",
-        demoFen: "8/8/8/4k3/8/8/2K5/Q7 w - - 0 1",
+        demoFen: "8/8/8/4k3/8/8/2K5/1Q6 w - - 0 1",
         prompt: "Push the enemy king toward the edge! Give a check with your queen.",
         acceptable: ["Qe1+"],
         hint: "Move your queen onto the same file as the enemy king.",
@@ -443,32 +443,17 @@ export const KID_LESSON_CHAPTERS = [
       {
         type: "narration",
         demoMoves: ["e4", "e5", "Nc3", "Nf6", "f4", "Nxe4"],
-        text: "Now my favourite part. Sometimes they get greedy and snatch your e4 pawn with the knight instead. That looks clever... but it's a mistake, and there's a punishment.",
+        text: "Now my favourite part. Sometimes they get greedy and snatch your e4 pawn with their knight. It looks clever... but look who is guarding e4: your knight on c3!",
       },
       {
         type: "think",
         demoMoves: ["e4", "e5", "Nc3", "Nf6", "f4", "Nxe4"],
-        prompt: "Owl's Trap! Bring your queen out to the edge -- there's a square where she attacks two things at once.",
-        acceptable: ["Qh5"],
-        hint: "Follow the long diagonal from your queen towards their king -- which square causes the most trouble?",
-        nudge: "It's your queen glowing. Slide her out along the diagonal -- which square lets her hit two things at once?",
-        nudgeArrow: "Follow the arrow -- all the way out to h5. Watch what she's attacking the moment she lands.",
-        answer: "Qh5! Yes -- normally I'd tell you off for an early queen move, but this one WORKS. She's hitting the pawn on e5 and staring at f7, their weakest square. They're in real trouble.",
-      },
-      {
-        type: "narration",
-        demoMoves: ["e4", "e5", "Nc3", "Nf6", "f4", "Nxe4", "Qh5", "g6"],
-        text: "Usually they block with g6 to shoo your queen away. But now their king and that greedy knight are lined up... and your queen can take a pawn WITH CHECK.",
-      },
-      {
-        type: "think",
-        demoMoves: ["e4", "e5", "Nc3", "Nf6", "f4", "Nxe4", "Qh5", "g6"],
-        prompt: "Snap up the e5 pawn with your queen -- it's check, and it's a fork!",
-        acceptable: ["Qxe5+"],
-        hint: "Your queen can capture a pawn and give check at the same time.",
-        nudge: "Your queen's glowing again. There's a pawn she can grab that gives check at the same time -- can you spot it?",
-        nudgeArrow: "Follow the arrow -- take the pawn on e5. It's check, and look what else she's attacking.",
-        answer: "Qxe5+! It's check, so they MUST deal with their king -- and the moment they do, you take that greedy knight for free. That's a fork, and that's Owl's Trap. Remember it!",
+        prompt: "Owl's Trap! Their knight just landed on a square your knight guards. Take it!",
+        acceptable: ["Nxe4"],
+        hint: "Which of your pieces is touching the square e4?",
+        nudge: "It's your knight on c3 glowing. Can it jump to e4?",
+        nudgeArrow: "Follow the arrow -- your knight takes theirs on e4.",
+        answer: "Nxe4! You won a whole knight for one little pawn. That's why Nc3 comes first in the Vienna: it guards e4. Before you grab anything yourself, always ask Owl's question: is it guarded?",
       },
       {
         type: "quiz",
@@ -480,7 +465,7 @@ export const KID_LESSON_CHAPTERS = [
           { label: "Give up and start a different opening", correct: false,
             note: "Never! The Vienna's first move is always Nc3. Whatever they do, you just keep developing -- bishop out, castle, and push f4 when it's ready." },
           { label: "Rush Qh5 again", correct: false,
-            note: "Careful -- Qh5 only worked because they'd blundered. Without that mistake your queen just gets chased around, exactly like Opening Habits warned." },
+            note: "Careful -- an early queen just gets chased around, exactly like Opening Habits warned. Keep developing instead." },
         ],
       },
       {
