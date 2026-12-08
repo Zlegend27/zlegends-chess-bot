@@ -1030,3 +1030,9 @@ html.noZoom, html.noZoom body, html.noZoom .tactica{ touch-action:pan-x pan-y; }
 /* The on/off switches keep their look but get a finger-sized tap area
    (about 44 px; the ✎ by your name already has one, see .nameEditBtn). */
 .toggleSwitch::after{ content:""; position:absolute; inset:-12px -10px; }
+/* A choice in the Piece Designs and Board Color lists: a real button (keyboard and screen readers). */
+.pickRow{ display:flex; align-items:center; gap:12px; width:100%; padding:10px 8px; border-radius:8px; border:1px solid #8B2FC966;
+  background:transparent; color:inherit; font:inherit; text-align:left; cursor:pointer; }
+.pickRow:hover{ background:#8B2FC91A; }
+.pickRow:focus-visible{ outline:2px solid var(--cyan); outline-offset:2px; }
+:root[data-theme="sweetheart"] .pickRow{ border-color:#F06BAE66; }

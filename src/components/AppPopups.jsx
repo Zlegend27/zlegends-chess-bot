@@ -183,19 +183,15 @@ export default function AppPopups({ sweetheart, chooseTheme, sfxOn, toggleSfx, b
             </div>
             <div className="rows" style={{ maxHeight: "none", display: "flex", flexDirection: "column", gap: 10 }}>
               {PIECE_SETS.map(set => (
-                <div key={set.id}
-                  style={{
-                    cursor: "pointer", padding: "10px 8px", borderRadius: 8,
-                    border: set.id === pieceSetId ? "1px solid #F5D93E" : "1px solid #8B2FC92E",
-                    display: "flex", alignItems: "center", gap: 12,
-                  }}
+                <button key={set.id} type="button" className="pickRow" aria-pressed={set.id === pieceSetId}
+                  style={{ border: set.id === pieceSetId ? "1px solid #F5D93E" : undefined }}
                   onClick={() => choosePieceSet(set.id)}>
                   <div style={{ display: "flex", gap: 4, background: "#DDD6EA", borderRadius: 6, padding: 4 }}>
                     <img src={set.svgUrl(6, true)} alt="" style={{ width: 36, height: 36, objectFit: "contain" }} />
                     <img src={set.svgUrl(5, false)} alt="" style={{ width: 36, height: 36, objectFit: "contain" }} />
                   </div>
                   <div style={{ fontWeight: 700 }}>{set.label}{set.id === pieceSetId ? " (selected)" : ""}</div>
-                </div>
+                </button>
               ))}
             </div>
       </Modal>
@@ -206,19 +202,15 @@ export default function AppPopups({ sweetheart, chooseTheme, sfxOn, toggleSfx, b
             </div>
             <div className="rows" style={{ maxHeight: "none", display: "flex", flexDirection: "column", gap: 10 }}>
               {BOARD_COLORS.map(bc => (
-                <div key={bc.id}
-                  style={{
-                    cursor: "pointer", padding: "10px 8px", borderRadius: 8,
-                    border: bc.id === boardColorId ? "1px solid #F5D93E" : "1px solid #8B2FC92E",
-                    display: "flex", alignItems: "center", gap: 12,
-                  }}
+                <button key={bc.id} type="button" className="pickRow" aria-pressed={bc.id === boardColorId}
+                  style={{ border: bc.id === boardColorId ? "1px solid #F5D93E" : undefined }}
                   onClick={() => chooseBoardColor(bc.id)}>
                   <div style={{ display: "grid", gridTemplateColumns: "16px 16px", gridTemplateRows: "16px 16px", borderRadius: 6, overflow: "hidden" }}>
                     <div style={{ background: bc.light }} /><div style={{ background: bc.dark }} />
                     <div style={{ background: bc.dark }} /><div style={{ background: bc.light }} />
                   </div>
                   <div style={{ fontWeight: 700 }}>{bc.label}{bc.id === boardColorId ? " (selected)" : ""}</div>
-                </div>
+                </button>
               ))}
             </div>
       </Modal>
