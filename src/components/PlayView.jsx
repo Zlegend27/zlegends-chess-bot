@@ -152,17 +152,18 @@ export default function PlayView({ mateFxProps, rechecking, betterMoveLine, rank
                       : `One step ahead of ~${rankBotAssessedElo} Elo`}
                   </div>
                 )}
-                {liveOpening && (
-                  <div className="trayEmpty openingTag">{liveOpening.name} · {liveOpening.eco}</div>
+                {/* The opening's line is held from the first move of a game, even
+                    before there's a name to show, so the card above the board
+                    never grows (that pushed the board down mid-game). */}
+                {(liveOpening || (mode === "play" && !activePuzzle && !quizOpening && !pastedGame)) && (
+                  <div className="trayEmpty openingTag" title={liveOpening ? `${liveOpening.name} · ${liveOpening.eco}` : undefined}>
+                    {liveOpening ? `${liveOpening.name} · ${liveOpening.eco}` : " "}
+                  </div>
                 )}
                 <Tray pieces={botTaken} colorClass={playerColor === 1 ? "wpc" : "bpc"} />
               </div>
               {youDiff < 0 && <div className="lead">+{-youDiff}</div>}
             </div>
-          )}
-
-          {botLine && mode === "play" && !spectateMode && !activePuzzle && !rushMode && (
-            <BotBubble line={botLine} avatarSize={32} className="mt-1" onDismiss={() => setBotLine(null)} />
           )}
 
           <div className="boardWrap">
@@ -185,7 +186,7 @@ export default function PlayView({ mateFxProps, rechecking, betterMoveLine, rank
               </div>
             )}
             <div style={{ position: "relative", flex: 1 }}>
-              <div className={"board" + (mateFxProps && !mateFxProps.done ? " mateJolt" : "")} role="grid" aria-label="Chess board" ref={boardRef}>
+              <div className={"board" + (mateFxProps && !mateFxProps.done ? " mateJolt" : "") + (result && !analyzing && !practice && !sketch.pen ? " boardIdle" : "")} role="grid" aria-label="Chess board" ref={boardRef}>
                 {rows}
                 {mateFxProps && <KingShatter {...mateFxProps} />}
                 {betterMoveLine && (
@@ -319,6 +320,13 @@ export default function PlayView({ mateFxProps, rechecking, betterMoveLine, rank
             </div>
             {youDiff > 0 && <div className="lead">+{youDiff}</div>}
           </div>
+
+          {/* Rank Bot's lines sit below the board, never above it: a bubble
+             appearing there at checkmate (or leaving after the opening)
+             pushed the whole board up or down mid-game. */}
+          {botLine && mode === "play" && !spectateMode && !activePuzzle && !rushMode && (
+            <BotBubble line={botLine} avatarSize={32} className="playBubble" onDismiss={() => setBotLine(null)} />
+          )}
 
           <div className="statusRow">
             <span className={"status" + (result ? " over" : "")} aria-live="polite">{status}</span>
