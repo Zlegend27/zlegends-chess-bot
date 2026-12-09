@@ -17,6 +17,8 @@ import { syncTacticaAccount } from "./tactica/accountSync";
 import { openSignIn, nudgeAccount } from "./utils/signInPrompt";
 import { UNRATED_ELO } from "./utils/lobby";
 import { track } from "./utils/track";
+import { registerSfx } from "./utils/sfxBridge";
+import { MATE_FX_MS } from "./hooks/useMateShatter";
 import { claimAnonymousData } from "./utils/accountMigration";
 import { loadSetting, saveSetting } from "./utils/storage";
 
@@ -85,7 +87,6 @@ const PIECE_NAME = { 1: "pawn", 2: "knight", 3: "bishop", 4: "rook", 5: "queen",
    punishment slip -- chess.com's vocabulary, and the distinction players
    actually learn from: a miss is a found-nothing, not a played-badly. */
 const SHADOW_MIN_THINK_MS = 700;
-const MATE_FX_MS = 4600;
 /* Rank Bot first: he's the one to suggest. */
 const PLAY_LEVELS = LEVELS_BY_STRENGTH
   .map((idx) => { const d = DIFFICULTIES[idx]; return d.id === "rank" ? { label: "Zlegend2700 (Rank Bot)", suggested: true, idx } : { label: d.label, idx }; })
@@ -156,6 +157,7 @@ export default function ZlegendsBot() {
      voice game (from Play's Blind Chess card). */
   const [blindStart, setBlindStart] = useState("home");
   const { volume, audio, musicSource, mp3Tracks, mp3Idx, mp3Duration, mp3CurrentTime, mp3Buffering, mp3Shuffle, trackName, setMusicSource, toggleShuffle, sfxOn, toggleSfx, pickMp3Track, toggleMusic, nextTrack, prevTrack, onVolume, seekMp3, fmtTime, isMp3Source, jbTrackLabel, jbPlaying, jbDisabled } = useMusic({ musicOpen, blindOpen });
+  registerSfx(audio); // lets the lesson-style boards (1v1, Play with yourself) play the checkmate sound
   /* The eval bar is off unless the player turns it on in Settings. (A new
      key, evalBarOn, so everyone started with it hidden when this changed.) */
   const [hideEvalBar, setHideEvalBar] = useState(() => !loadSetting("evalBarOn", false));
@@ -2590,7 +2592,8 @@ export default function ZlegendsBot() {
      name, quiz feedback text, ...) no longer forces React to re-diff all
      64 squares on every render. */
   /* Stepping back through the moves puts the king back. */
-  const showMateFx = !!mateFx && reviewIndex === moveList.length;
+  /* Watch Bots never sets reviewIndex (null = looking at the live position). */
+  const showMateFx = !!mateFx && (reviewIndex == null || reviewIndex === moveList.length);
   const rows = useMemo(() => {
     const gradeHere = (reviewing && moveGrades && reviewIndex >= 1) ? moveGrades[reviewIndex - 1] : null;
     const built = [];

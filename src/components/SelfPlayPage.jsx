@@ -206,7 +206,7 @@ function SelfBoard({ pieceSetId, boardVars, sweetheart, onBack }) {
         <div ref={boardRef} className="selfPlayBoard" style={{ position: "relative", touchAction: "none" }}
           onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={() => { setDrag(null); clearPick(); }}>
           <LessonBoard eng={eng} orientation={flipped ? "black" : "white"} selected={selected} targets={targets}
-            lastMove={lastMove} onSquare={onSquare} pieceSetId={pieceSetId} arrows={arrows} circles={sketch.marks} />
+            lastMove={lastMove} onSquare={onSquare} pieceSetId={pieceSetId} arrows={arrows} circles={sketch.marks} mateEffect />
           {dragPiece !== 0 && (() => {
             const r = boardRef.current.getBoundingClientRect(), size = r.width / 8;
             return (

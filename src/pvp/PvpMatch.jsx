@@ -92,6 +92,8 @@ export default function PvpMatch({ supabase, me, match, pieceSetId, signedIn, on
         lastMove={lastMoveOf(moves)}
         onSquare={onSquare}
         pieceSetId={pieceSetId}
+        mateEffect
+        mateSubtitle={(winner) => (winner === myColor ? "You win!" : `${opponent.name || "Your opponent"} wins`)}
       />
       {playerRow(me, myColor)}
 
