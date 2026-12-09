@@ -25,3 +25,6 @@ src/data/dailyCalendar.json
 backups/
 # Scratch art files kept on this computer.
 branding/
+
+# Rendered videos and stills (scripts/guide-intro/render.mjs).
+media/
