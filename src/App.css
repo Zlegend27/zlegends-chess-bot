@@ -1129,3 +1129,25 @@ html.noZoom, html.noZoom body, html.noZoom .tactica{ touch-action:pan-x pan-y; }
 .libraryMeta{ font-size:11px; font-weight:700; color:var(--dim); }
 :root[data-theme="sweetheart"] .libraryRow{ border-color:#F06BAE59; background:#F06BAE0D; color:var(--sh-text); }
 :root[data-theme="sweetheart"] .librarySummary{ color:var(--sh-link); }
+
+/* Game Review's stats card (GameReviewPage.jsx StatsCard). */
+.statsCard{ display:flex; flex-direction:column; gap:12px; padding:12px; border-radius:var(--r-md); background:#00000026; border:1px solid #8B2FC94D; }
+.statChips{ display:flex; flex-wrap:wrap; gap:6px; }
+.statChip{ padding:3px 10px; border-radius:var(--r-pill); background:#8B2FC933; font-size:12px; color:var(--liliac); }
+.statChip b{ color:var(--white); font-size:14px; }
+.statHead{ display:flex; justify-content:space-between; align-items:baseline; font-size:12px; font-weight:700; color:var(--dim); }
+.statBig{ font-family:var(--font-display); font-size:16px; color:var(--yellow); }
+.statBar{ display:flex; height:10px; border-radius:var(--r-pill); overflow:hidden; background:#00000040; }
+.statBar span{ display:block; min-width:2px; }
+.statBar .win{ background:#4ADE80; } .statBar .draw{ background:#9C93B8; } .statBar .loss{ background:#FF6B78; }
+.statWin{ color:#7EE2A0; } .statLoss{ color:#FF9AA3; }
+:root[data-theme="sweetheart"] .statsCard{ background:#F06BAE0D; border-color:#F06BAE59; }
+:root[data-theme="sweetheart"] .statChip{ background:#F06BAE1F; color:var(--sh-link); }
+:root[data-theme="sweetheart"] .statChip b{ color:var(--sh-text); }
+:root[data-theme="sweetheart"] .statWin{ color:#2E8B57; } :root[data-theme="sweetheart"] .statLoss{ color:#C0303D; }
+
+/* The lesson coach card never wider than its column: a long chapter name
+   ("1. The board and the goal") on one line made it 402 px on a 375 px
+   phone, pushing Next, Exit and the voice button off the right edge. */
+.lessonBox{ min-width:0; max-width:100%; box-sizing:border-box; }
+@media (max-width:700px){ .lessonCoachName{ white-space:normal; } }

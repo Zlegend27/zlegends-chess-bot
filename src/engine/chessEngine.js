@@ -162,7 +162,9 @@ export function createEngine() {
     for (const o of R_OFF) { let t = sq + o; while (board[t] === EMPTY) t += o; const p = board[t]; if (p === by * WR || p === by * WQ) return true; }
     return false;
   }
-  const inCheck = s => attacked(s === 1 ? wk : bk, -s);
+  /* A side with no king (a Play with yourself set-up can have none) is never
+     in check. 0 means no king; loadFen sets it. */
+  const inCheck = s => { const k = s === 1 ? wk : bk; return k ? attacked(k, -s) : false; };
 
   function genPseudo(capsOnly) {
     const out = [];
@@ -280,6 +282,7 @@ export function createEngine() {
   /* Cheap O(1) pawn-shield/open-file check around a king — no move
      generation needed. Fades out via the mg/eg taper below, same as PST_K. */
   function kingSafety(kSq, kSide) {
+    if (!kSq) return 0; // no king on the board (a set-up position)
     const kf = fileOf(kSq), kr = rankOf(kSq);
     let shield = 0, openFiles = 0;
     for (let df = -1; df <= 1; df++) {
@@ -511,6 +514,7 @@ export function createEngine() {
     const [placement, sideChar, castleStr, epStr, halfStr] = fen.trim().split(/\s+/);
     board.fill(OFF);
     for (let i = 0; i < 64; i++) board[M64TO120[i]] = EMPTY;
+    wk = 0; bk = 0;
     const CHAR_TO_PIECE = { p: WP, n: WN, b: WB, r: WR, q: WQ, k: WK };
     const rows = placement.split("/");
     for (let rIdx = 0; rIdx < 8; rIdx++) {

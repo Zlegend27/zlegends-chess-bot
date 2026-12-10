@@ -10,7 +10,6 @@ import { getPieceSet } from "../utils/pieceSets";
 import { useBestMove, scoreLabel } from "../utils/useBestMove";
 import { loadSetting, saveSetting } from "../utils/storage";
 import { useBoardSketch } from "../hooks/useBoardSketch";
-import { checkFen } from "../utils/fenCheck";
 
 /* Play with yourself: one person moves both sides, to try out their own
    ideas. First a choice of board (the normal one here, or Chess Tactica's
@@ -50,6 +49,27 @@ function fenOf(board, side) {
     + (at(60, -KING) && at(63, -4) ? "k" : "") + (at(60, -KING) && at(56, -4) ? "q" : "");
   return `${rows.join("/")} ${side === 1 ? "w" : "b"} ${castle || "-"} - 0 1`;
 }
+/** A FEN with the other side to move (and no en passant, which belonged to
+ *  the side that would have moved). */
+const otherSide = (fen) => { const p = fen.split(" "); p[1] = p[1] === "w" ? "b" : "w"; p[3] = "-"; return p.join(" "); };
+
+/** A pasted position, read as leniently as the board allows: any pieces in
+ *  any number, since set-ups can be anything. Only the board part has to be
+ *  well formed. Returns { fen } or { error }. */
+function readPasted(text) {
+  const raw = String(text || "").trim().replace(/\s+/g, " ");
+  if (!raw) return { error: "Paste a position first." };
+  const [placement, side = "w"] = raw.split(" ");
+  const rows = placement.split("/");
+  if (rows.length !== 8 || rows.some((r) => !/^[pnbrqkPNBRQK1-8]+$/.test(r) || [...r].reduce((n, c) => n + (/\d/.test(c) ? Number(c) : 1), 0) !== 8)) {
+    return { error: "That doesn't look like a FEN position. It should start like rnbqkbnr/pppppppp/8/…" };
+  }
+  try {
+    const { board, side: s } = boardOf(`${placement} ${side === "b" ? "b" : "w"} - - 0 1`);
+    return { board, side: s };
+  } catch { return { error: "That position couldn't be read." }; }
+}
+
 /** The saved game: where it started (null = the normal start) and the moves. */
 function loadSaved() {
   const saved = loadSetting(SAVE, []);
@@ -147,9 +167,19 @@ function SelfBoard({ pieceSetId, boardVars, sweetheart, onBack }) {
     keep([...moves, san]);
   };
 
+  /* In a set-up position nobody has moved yet, so either side may start:
+     touching the other side's piece first makes it their turn. */
+  const takeFirstMove = (piece) => {
+    if (!start || moves.length || !piece || Math.sign(piece) === eng.getSide()) return;
+    const turned = otherSide(start);
+    eng.loadFen(turned);
+    setStart(turned);
+    keep([], turned);
+  };
   const onSquare = (i64) => {
     if (setup) { placeOn(i64); return; }
-    if (promo || result) return;
+    if (selected < 0) takeFirstMove(eng.pieceAt(i64));
+    if (promo || gameResult(eng)) return;
     const legal = eng.legalMoves();
     const sq120 = M64TO120[i64];
     if (selected >= 0) {
@@ -174,9 +204,11 @@ function SelfBoard({ pieceSetId, boardVars, sweetheart, onBack }) {
     return (flipped ? row : 7 - row) * 8 + (flipped ? 7 - col : col);
   };
   const onPointerDown = (e) => {
-    if (setup || promo || result || e.button > 0) return;
+    if (setup || promo || e.button > 0) return;
     const sq = squareAt(e.clientX, e.clientY);
     const p = sq >= 0 ? eng.pieceAt(sq) : 0;
+    takeFirstMove(p);
+    if (gameResult(eng)) return;
     if (p === 0 || Math.sign(p) !== eng.getSide()) return;
     setDrag({ from: sq, x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, moved: false });
   };
@@ -231,24 +263,20 @@ function SelfBoard({ pieceSetId, boardVars, sweetheart, onBack }) {
   const placeOn = (i64) => setSetup((st) => {
     const board = [...st.board];
     const { tool } = st;
-    if (tool && Math.abs(tool) === 1 && (i64 < 8 || i64 >= 56)) return { ...st, error: "Pawns can't stand on the first or last row." };
-    if (!tool || board[i64] === tool) board[i64] = 0;
-    else {
-      /* One king a side: placing a king moves it. */
-      if (Math.abs(tool) === KING) board.forEach((p, i) => { if (p === tool) board[i] = 0; });
-      board[i64] = tool;
-    }
+    /* Anything goes: any pieces, any number, kings or none. */
+    board[i64] = !tool || board[i64] === tool ? 0 : tool;
     return { ...st, board, error: "" };
   });
   const applyPaste = () => setSetup((st) => {
-    const checked = checkFen(st.paste);
-    if (checked.error) return { ...st, error: checked.error };
-    return { ...st, ...boardOf(checked.fen), paste: null, error: "" };
+    const read = readPasted(st.paste);
+    if (read.error) return { ...st, error: read.error };
+    return { ...st, board: read.board, side: read.side, paste: null, error: "" };
   });
+  /* White is to move at first, but in a set-up either side may go first:
+     the first piece touched decides (see takeFirstMove). */
   const playFromSetup = () => {
-    const checked = checkFen(fenOf(setup.board, setup.side));
-    if (checked.error) { setSetup((st) => ({ ...st, error: checked.error })); return; }
-    const from = checked.fen === STANDARD ? null : checked.fen;
+    const fenNow = fenOf(setup.board, setup.side);
+    const from = fenNow === STANDARD ? null : fenNow;
     if (from) eng.loadFen(from); else eng.reset();
     setStart(from);
     setLastMove(null);
@@ -260,7 +288,16 @@ function SelfBoard({ pieceSetId, boardVars, sweetheart, onBack }) {
   const shown = setup ? { pieceAt: (i) => setup.board[i], fen: () => "setup", inCheckNow: () => false, legalMoves: () => [], getSide: () => setup.side } : eng;
 
   const toMove = eng.getSide() === 1 ? "White" : "Black";
+  /* Whether anyone can move at all in a fresh set-up (either side). */
+  const createEngineFor = (fenStr, eitherSide) => {
+    const a = createEngine(); a.loadFen(fenStr);
+    if (!eitherSide || a.legalMoves().length) return a;
+    const b = createEngine(); b.loadFen(otherSide(fenStr));
+    return b;
+  };
+  const freshSetup = !!start && moves.length === 0;
   const status = setup ? "Set up a position"
+    : freshSetup && !gameResult(createEngineFor(start, true)) ? "Your set-up: either side can move first"
     : result
     ? `${result.reason}${result.winner ? `, ${result.winner === 1 ? "White" : "Black"} wins` : ""} ${result.text}`
     : `${toMove} to move${eng.inCheckNow() ? ", in check" : ""}`;
@@ -366,16 +403,10 @@ function SetupPanel({ setup, setSetup, pieceSetId, T, onClear, onStandard, onPas
   );
   return (
     <div className={`flex flex-col gap-3 rounded-2xl border ${T.cardBorder} ${T.panelBg} p-3`}>
-      <p className={"m-0 text-sm " + T.dimText}>Pick a piece, then tap squares to place it. Tap a piece again to take it off.</p>
+      <p className={"m-0 text-sm " + T.dimText}>Pick a piece, then tap squares to place it. Tap a piece again to take it off. Anything goes: any pieces, kings or not. When you play, either side can move first.</p>
       <div className="grid grid-cols-7 gap-1.5" role="group" aria-label="Piece to place">
         {[1, 2, 3, 4, 5, 6].map(tool)}{tool(0)}
         {[-1, -2, -3, -4, -5, -6].map(tool)}
-      </div>
-      <div className="flex flex-wrap gap-2" role="group" aria-label="Side to move">
-        {[1, -1].map((side) => (
-          <button key={side} type="button" className={setup.side === side ? "btn gold" : "btn ghost"} aria-pressed={setup.side === side}
-            onClick={() => setSetup((st) => ({ ...st, side }))}>{side === 1 ? "White to move" : "Black to move"}</button>
-        ))}
       </div>
       <div className="flex flex-wrap gap-2">
         <button type="button" className="btn ghost" onClick={onClear}>Clear board</button>

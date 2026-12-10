@@ -3165,6 +3165,7 @@ export default function ZlegendsBot() {
         onOpenSaved={reviewSavedGame}
         onHistory={() => enterMode("history")}
         hasLiveGame={hasLiveGame}
+        rating={playerRating}
         sweetheart={sweetheart}
       />
     );

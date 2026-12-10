@@ -25,6 +25,8 @@ export default function HomePage({ onNavigate, onEnter, onPlay, onQuickPlay, has
   /* "New here?": what the site is, for anyone arriving for the first time
      (and for search engines, which get the same words in the page's HTML).
      Stays until hidden. */
+  /* The Chess.com name last looked up, ready to go again. */
+  const [reviewName, setReviewName] = useState(() => loadSetting("reviewUser_chesscom", "") || "");
   const [newcomerHidden, setNewcomerHidden] = useState(() => !!loadSetting("newcomerHidden", false));
   const hideNewcomer = () => { setNewcomerHidden(true); saveSetting("newcomerHidden", true); };
 
@@ -47,15 +49,31 @@ export default function HomePage({ onNavigate, onEnter, onPlay, onQuickPlay, has
           Play Sumthin Else
         </button>
 
-        <button type="button" className={card} onClick={() => onEnter("review")}>
-          <span className={`flex size-11 shrink-0 items-center justify-center rounded-xl ${T.accentText}`} aria-hidden="true">
-            <svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor"><path d={REVIEW_ICON} /></svg>
+        {/* Game Review starts right here: type a Chess.com username and the
+            review page opens with that player's games (it remembers the
+            name, and the Chess.com tab, for the search). */}
+        <form className={`${card} flex-col items-stretch gap-2 hover:translate-y-0`} onSubmit={(e) => {
+          e.preventDefault();
+          const name = reviewName.trim();
+          if (name) { saveSetting("reviewUser_chesscom", name); saveSetting("reviewSource", "chesscom"); }
+          onEnter("review");
+        }}>
+          <span className="flex items-center gap-3">
+            <span className={`flex size-11 shrink-0 items-center justify-center rounded-xl ${T.accentText}`} aria-hidden="true">
+              <svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor"><path d={REVIEW_ICON} /></svg>
+            </span>
+            <span className="min-w-0">
+              <label htmlFor="homeReviewName" className={"block text-sm font-bold " + T.ink}>Game Review</label>
+              <span className={"mt-0.5 block text-xs leading-relaxed " + T.dimText}>Every move of your Chess.com games graded, free.</span>
+            </span>
           </span>
-          <span className="min-w-0">
-            <span className={"block text-sm font-bold " + T.ink}>Game Review</span>
-            <span className={"mt-1 block text-xs leading-relaxed " + T.dimText}>Review your Chess.com games FOR FREE, just type your username!</span>
+          <span className="flex gap-2">
+            <input id="homeReviewName" value={reviewName} onChange={(e) => setReviewName(e.target.value)} placeholder="Chess.com username"
+              autoComplete="off" autoCapitalize="none" autoCorrect="off" spellCheck={false} enterKeyHint="search"
+              className="modalInput" style={{ flex: 1, minWidth: 0 }} />
+            <button type="submit" className="btn gold">{reviewName.trim() ? "Review" : "Open"}</button>
           </span>
-        </button>
+        </form>
 
         {!newcomerHidden && (
           <section aria-labelledby="newcomerTitle" className={`rounded-2xl border ${T.cardBorder} ${T.panelBg} p-4 backdrop-blur-sm`}>

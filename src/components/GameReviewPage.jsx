@@ -6,12 +6,13 @@ import { getUiTheme } from "../utils/uiTheme";
 import { overlayOpen } from "../utils/routes";
 import { loadSetting, saveSetting } from "../utils/storage";
 import { parsePgnHeaders } from "../utils/pgn";
-import { SITES, cleanUsername, parseGameLink, fetchChessComGames, fetchLichessGames, fetchLichessGame, findChessComGame } from "../utils/gameImport";
+import { SITES, cleanUsername, parseGameLink, fetchChessComGames, fetchLichessGames, fetchLichessGame, findChessComGame, fetchAccountStats } from "../utils/gameImport";
 import { GameRow } from "./GameHistoryPage";
 
-/* The last few games sit here for a quick review; all of them are on the
-   Game History page. */
+/* The last few games sit in the Zlegend2700 tab for a quick review (all of
+   them are on the Game History page); the stats count a few more. */
 const RECENT = 5;
+const STATS_GAMES = 50;
 /* Games shown at first, and per "Show older games": a short list is easier
    to scan, and a busy player's month can hold hundreds. */
 const PAGE = 5;
@@ -19,7 +20,8 @@ const PAGE = 5;
 const TABS = [
   { id: "chesscom", label: "Chess.com" },
   { id: "lichess", label: "Lichess" },
-  { id: "paste", label: "Paste a game" },
+  { id: "zlegend", label: "Zlegend2700" },
+  { id: "paste", label: "Paste" },
 ];
 const FETCH = { chesscom: fetchChessComGames, lichess: fetchLichessGames };
 
@@ -57,19 +59,83 @@ function ImportedRow({ game, onOpen }) {
   );
 }
 
+const pct = (n, of) => (of ? Math.round((100 * n) / of) : 0);
+
+/* Wins, losses and draws, as numbers and a bar. */
+function RecordBar({ win, loss, draw, T }) {
+  const all = win + loss + draw;
+  if (!all) return null;
+  return (
+    <div className="flex flex-col gap-1">
+      <div className="statBar" role="img" aria-label={`${win} wins, ${loss} losses, ${draw} draws`}>
+        <span className="win" style={{ flexGrow: win }} /><span className="draw" style={{ flexGrow: draw }} /><span className="loss" style={{ flexGrow: loss }} />
+      </div>
+      <div className={"flex justify-between text-xs font-bold " + T.dimText}>
+        <span className="statWin">{win} W</span><span>{draw} D</span><span className="statLoss">{loss} L</span>
+      </div>
+    </div>
+  );
+}
+
+/* A player's account at a glance: ratings by speed and the all-time record
+   (from the site's own public profile, when there is one), then how the
+   games listed here went, overall and by colour. */
+function StatsCard({ account, games, rating, T }) {
+  const done = (games || []).filter((g) => g.outcome === "win" || g.outcome === "loss" || g.outcome === "draw");
+  const colorOf = (g) => g.color ?? g.playerColor;
+  const by = (list) => ({ win: list.filter((g) => g.outcome === "win").length, loss: list.filter((g) => g.outcome === "loss").length, draw: list.filter((g) => g.outcome === "draw").length });
+  const all = by(done), white = by(done.filter((g) => colorOf(g) === 1)), black = by(done.filter((g) => colorOf(g) === -1));
+  const n = (r) => r.win + r.loss + r.draw;
+  const record = account?.record;
+  if (!account?.ratings?.length && !record && !done.length && rating == null) return null;
+  return (
+    <section className="statsCard" aria-label="Stats">
+      {(account?.ratings?.length > 0 || rating != null || account?.puzzle) && (
+        <div className="statChips">
+          {rating != null && <span className="statChip"><b>~{rating}</b> Elo</span>}
+          {account?.ratings?.map((r) => (
+            <span key={r.label} className="statChip" title={r.best ? `Best ${r.best}` : undefined}><b>{r.rating}</b> {r.label}</span>
+          ))}
+          {account?.puzzle && <span className="statChip"><b>{account.puzzle}</b> Puzzles</span>}
+        </div>
+      )}
+      {record && (
+        <div className="flex flex-col gap-1">
+          <div className="statHead"><span>All-time record</span><span className="statBig">{pct(record.win, n(record))}% wins</span></div>
+          <RecordBar {...record} T={T} />
+        </div>
+      )}
+      {done.length > 0 && (
+        <div className="flex flex-col gap-1">
+          <div className="statHead"><span>Last {done.length} game{done.length === 1 ? "" : "s"}</span><span className="statBig">{pct(all.win, n(all))}% wins</span></div>
+          <RecordBar {...all} T={T} />
+          {(n(white) > 0 || n(black) > 0) && (
+            <div className={"mt-1 flex justify-between text-xs " + T.dimText}>
+              <span>As White: <b className={T.ink}>{n(white) ? `${pct(white.win, n(white))}%` : "–"}</b> of {n(white)}</span>
+              <span>As Black: <b className={T.ink}>{n(black) ? `${pct(black.win, n(black))}%` : "–"}</b> of {n(black)}</span>
+            </div>
+          )}
+        </div>
+      )}
+    </section>
+  );
+}
+
 /** Game Review's front door. A game comes in one of three ways: picked from
  *  a Chess.com or Lichess player's latest games (by username, remembered on
  *  this device), or pasted as a PGN, a game link or a .pgn file. `onReview`
  *  (PGN text), `onImport` (a game from a site) and `onOpenSaved` all return
  *  the loader's result, so a problem can be shown here where the player is
  *  looking. On success App.jsx moves to the board. */
-export default function GameReviewPage({ onBack, sweetheart, onReview, onImport, onOpenSaved, onHistory, hasLiveGame }) {
+export default function GameReviewPage({ onBack, sweetheart, onReview, onImport, onOpenSaved, onHistory, hasLiveGame, rating }) {
   const T = getUiTheme(sweetheart);
   const [tab, setTab] = useState(() => { const t = loadSetting("reviewSource", "chesscom"); return TABS.some((x) => x.id === t) ? t : "chesscom"; });
   const [names, setNames] = useState(() => ({ chesscom: loadSetting("reviewUser_chesscom", ""), lichess: loadSetting("reviewUser_lichess", "") }));
   /* Per site, once found: { name, games (all fetched so far), shown (how many
      are on screen), more (what to ask the site for next, if anything) }. */
   const [found, setFound] = useState({ chesscom: null, lichess: null });
+  /* The account's ratings and record, per site, once a name is found. */
+  const [accounts, setAccounts] = useState({ chesscom: null, lichess: null });
   const [loading, setLoading] = useState(null); // the site being fetched
   /* Once a player's games are showing, the username box tucks away behind a
      search button (true while it's open again to look someone else up). */
@@ -86,7 +152,7 @@ export default function GameReviewPage({ onBack, sweetheart, onReview, onImport,
   const loadRecent = () => {
     setRecent(null);
     setRecentError(null);
-    fetchRecentGames(RECENT + 1).then((r) => {
+    fetchRecentGames(STATS_GAMES).then((r) => {
       if (r.error) setRecentError(r.error);
       else setRecent(r.games.map(summarizeGame));
     });
@@ -111,6 +177,8 @@ export default function GameReviewPage({ onBack, sweetheart, onReview, onImport,
       if (r.error) { setSiteError(r.error); return; }
       saveSetting("reviewUser_" + site, name);
       setNames((n) => ({ ...n, [site]: name }));
+      /* A new name: its account stats too (not needed for "show older"). */
+      if (!more) fetchAccountStats(site, name).then((a) => { if (id === searchRef.current && !a.error) setAccounts((x) => ({ ...x, [site]: a })); });
       setEditing(false);
       setFound((f) => {
         const old = more ? f[site] : null;
@@ -124,7 +192,7 @@ export default function GameReviewPage({ onBack, sweetheart, onReview, onImport,
     saveSetting("reviewSource", tab);
     setSiteError(null);
     setEditing(false);
-    if (tab !== "paste" && !found[tab] && cleanUsername(names[tab])) search(tab, names[tab]);
+    if ((tab === "chesscom" || tab === "lichess") && !found[tab] && cleanUsername(names[tab])) search(tab, names[tab]);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tab]);
 
@@ -177,7 +245,7 @@ export default function GameReviewPage({ onBack, sweetheart, onReview, onImport,
 
   const eyebrow = "text-[11px] font-bold uppercase tracking-[0.14em] " + T.dimText;
   const card = `w-full max-w-md rounded-2xl border ${T.cardBorder} ${T.panelBg} p-4 backdrop-blur-sm`;
-  const site = tab === "paste" ? null : tab;
+  const site = tab === "chesscom" || tab === "lichess" ? tab : null;
   const list = site ? found[site] : null;
 
   return (
@@ -235,6 +303,7 @@ export default function GameReviewPage({ onBack, sweetheart, onReview, onImport,
               </div>
             </form>}
             {siteError && <p role="alert" className="pasteError m-0 text-[13px] font-bold leading-relaxed">{siteError}</p>}
+            {list && !editing && <StatsCard account={accounts[site]} games={list.games} T={T} />}
             {list && (
               <div>
                 {list.games.length === 0
@@ -246,6 +315,30 @@ export default function GameReviewPage({ onBack, sweetheart, onReview, onImport,
                   </button>
                 )}
               </div>
+            )}
+          </>
+        ) : tab === "zlegend" ? (
+          <>
+            <h2 className={"m-0 text-base font-bold " + T.ink}>Your games here</h2>
+            {recentError ? (
+              <div className="flex flex-col items-start gap-2">
+                <p className={"m-0 text-sm " + T.dimText}>{recentError}</p>
+                <button type="button" className="btn ghost" onClick={loadRecent}>Try again</button>
+              </div>
+            ) : recent === null ? (
+              <p className={"m-0 text-sm " + T.dimText}>Loading…</p>
+            ) : recent.length === 0 ? (
+              <p className={"m-0 text-sm " + T.dimText}>Games you play against the bots and in 1v1 will show up here.</p>
+            ) : (
+              <>
+                <StatsCard games={recent} rating={rating} T={T} />
+                <div>
+                  {recent.slice(0, RECENT).map((g) => (
+                    <GameRow key={g.id} game={g} onOpen={(game) => { const r = onOpenSaved(game); if (!r.ok) setRecentError(r.error); }} />
+                  ))}
+                </div>
+                {recent.length > RECENT && <button type="button" className="btn ghost" style={{ width: "100%" }} onClick={onHistory}>See all your games</button>}
+              </>
             )}
           </>
         ) : (
@@ -306,26 +399,6 @@ export default function GameReviewPage({ onBack, sweetheart, onReview, onImport,
         </details>
       </div>
 
-      <div className={"mt-4 " + card}>
-        <h2 className={"m-0 mb-2 " + eyebrow}>Your games here</h2>
-        {recentError ? (
-          <div className="flex flex-col items-start gap-2">
-            <p className={"m-0 text-sm " + T.dimText}>{recentError}</p>
-            <button type="button" className="btn ghost" onClick={loadRecent}>Try again</button>
-          </div>
-        ) : recent === null ? (
-          <p className={"m-0 text-sm " + T.dimText}>Loading…</p>
-        ) : recent.length === 0 ? (
-          <p className={"m-0 text-sm " + T.dimText}>Games you play against the bots will show up here.</p>
-        ) : (
-          <>
-            {recent.slice(0, RECENT).map((g) => (
-              <GameRow key={g.id} game={g} onOpen={(game) => { const r = onOpenSaved(game); if (!r.ok) setRecentError(r.error); }} />
-            ))}
-            {recent.length > RECENT && <button type="button" className="btn ghost" style={{ width: "100%", marginTop: 10 }} onClick={onHistory}>See all your games</button>}
-          </>
-        )}
-      </div>
 
     </div>
   );

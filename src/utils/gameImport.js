@@ -181,3 +181,39 @@ export async function findChessComGame(id, username) {
   }
   return { error: `Couldn't find that game in ${username}'s recent Chess.com games. Pick it from the list instead.` };
 }
+
+/* A player's account at a glance, for Game Review's stats card: ratings by
+   speed (now and best), the all-time win/loss/draw record, and the puzzle
+   rating. Returns { ratings: [{ label, rating, best, games }], record:
+   { win, loss, draw } | null, puzzle: number | null } or { error }. */
+const CHESSCOM_SPEEDS = [["chess_bullet", "Bullet"], ["chess_blitz", "Blitz"], ["chess_rapid", "Rapid"], ["chess_daily", "Daily"]];
+const LICHESS_SPEEDS = [["bullet", "Bullet"], ["blitz", "Blitz"], ["rapid", "Rapid"], ["classical", "Classical"], ["correspondence", "Daily"]];
+export async function fetchAccountStats(site, username) {
+  try {
+    if (site === "chesscom") {
+      const r = await getJson(`https://api.chess.com/pub/player/${encodeURIComponent(username.toLowerCase())}/stats`);
+      if (r.missing) return { error: noPlayer("chesscom", username) };
+      if (r.busy || !r.data) return { error: "Chess.com is busy right now." };
+      const d = r.data;
+      const record = { win: 0, loss: 0, draw: 0 };
+      const ratings = [];
+      for (const [key, label] of CHESSCOM_SPEEDS) {
+        const s = d[key];
+        if (!s) continue;
+        const games = (s.record?.win || 0) + (s.record?.loss || 0) + (s.record?.draw || 0);
+        record.win += s.record?.win || 0; record.loss += s.record?.loss || 0; record.draw += s.record?.draw || 0;
+        if (s.last?.rating) ratings.push({ label, rating: s.last.rating, best: s.best?.rating ?? null, games });
+      }
+      return { ratings, record: record.win + record.loss + record.draw ? record : null, puzzle: d.tactics?.highest?.rating ?? null };
+    }
+    const r = await getJson(`https://lichess.org/api/user/${encodeURIComponent(username)}`);
+    if (r.missing) return { error: noPlayer("lichess", username) };
+    if (r.busy || !r.data) return { error: "Lichess is busy right now." };
+    const p = r.data.perfs || {};
+    const ratings = LICHESS_SPEEDS.filter(([k]) => p[k]?.games > 0).map(([k, label]) => ({ label, rating: p[k].rating, best: null, games: p[k].games }));
+    const c = r.data.count;
+    return { ratings, record: c && c.all ? { win: c.win || 0, loss: c.loss || 0, draw: c.draw || 0 } : null, puzzle: p.puzzle?.games ? p.puzzle.rating : null };
+  } catch {
+    return { error: unreachable(site) };
+  }
+}
