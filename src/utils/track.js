@@ -94,9 +94,12 @@ export async function sendFeedback(text, kind) {
 
 /** A crash or failed promise, trimmed and capped per visit. */
 export function trackError(error, where) {
+  const message = String(error?.message ?? error ?? "unknown").slice(0, 300);
+  /* The browser's own harmless notice that a resize took two frames to settle;
+     not a crash, and it was filling the crash list. */
+  if (/^ResizeObserver loop/.test(message)) return;
   if (errors >= MAX_ERRORS_PER_VISIT) return;
   errors++;
-  const message = String(error?.message ?? error ?? "unknown").slice(0, 300);
   const stack = String(error?.stack ?? "").split("\n").slice(1, 4).map((l) => l.trim().replace(/https?:\/\/[^/]+/g, "")).join(" | ").slice(0, 500);
   track("error", { message, stack, where, view: window.location.pathname });
 }

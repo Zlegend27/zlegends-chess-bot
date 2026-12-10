@@ -24,7 +24,9 @@ const FILES = ["a", "b", "c", "d", "e", "f", "g", "h"];
 export default function LessonBoard({ eng, orientation, selected, targets, lastMove, onSquare, pieceSetId, hint = null, arrows = [], stars = [], circles = [], mateEffect = false, mateSubtitle }) {
   const flipped = orientation === "black";
   const pieceImgSrc = (type, isWhite) => getPieceSet(pieceSetId).svgUrl(type, isWhite);
-  const mateFx = useMateShatter({ eng, fen: eng.fen(), flipped, pieceSrc: pieceImgSrc, enabled: mateEffect, subtitle: mateSubtitle });
+  /* Only real games have the effect; a lesson drill passes a bare board
+     with no fen() at all (asking it crashed How to play's piece drills). */
+  const mateFx = useMateShatter({ eng, fen: mateEffect ? eng.fen() : "", flipped, pieceSrc: pieceImgSrc, enabled: mateEffect, subtitle: mateSubtitle });
   const rows = [];
   for (let vr = 0; vr < 8; vr++) {
     const r = flipped ? vr : 7 - vr;
