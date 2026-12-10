@@ -1151,3 +1151,16 @@ html.noZoom, html.noZoom body, html.noZoom .tactica{ touch-action:pan-x pan-y; }
    phone, pushing Next, Exit and the voice button off the right edge. */
 .lessonBox{ min-width:0; max-width:100%; box-sizing:border-box; }
 @media (max-width:700px){ .lessonCoachName{ white-space:normal; } }
+
+/* Home's footer (HomePage.jsx): one quiet line, then "More pages" folded.
+   No underlines until hover, the site's dim text colour. */
+.homeFooter a{ color:inherit; text-decoration:none; display:inline-block; padding:8px 2px; }
+.homeFooter a:hover{ color:var(--cyan); text-decoration:underline; }
+.homeMore summary{ display:inline-flex; align-items:center; gap:4px; min-height:36px; cursor:pointer; list-style:none; font-weight:700; }
+.homeMore summary::-webkit-details-marker{ display:none; }
+.homeMore summary::after{ content:""; width:6px; height:6px; border-right:2px solid currentColor; border-bottom:2px solid currentColor;
+  transform:rotate(45deg) translateY(-2px); transition:transform .15s ease; }
+.homeMore[open] summary::after{ transform:rotate(-135deg) translateY(-1px); }
+.homeMore summary:hover{ color:var(--cyan); }
+.homeMore nav{ display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:0 12px; max-width:280px; margin:0 auto; }
+:root[data-theme="sweetheart"] .homeFooter a:hover, :root[data-theme="sweetheart"] .homeMore summary:hover{ color:var(--sh-lteal); }

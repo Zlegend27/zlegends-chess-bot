@@ -98,30 +98,35 @@ export default function HomePage({ onNavigate, onEnter, onPlay, onQuickPlay, has
 
       <SocialBanner />
 
-      {/* One line: who made it, how to support it, and everything legal
-          (terms, privacy, accessibility, licenses and source code) behind
-          one link to the legal pages. */}
-      {/* Every main page as a plain link: search engines follow these (the
-          app's own buttons can't be followed), and so can anyone scrolling. */}
-      <nav aria-label="All pages" className={"mt-4 flex flex-wrap justify-center gap-x-4 gap-y-1 text-xs " + T.dimText}>
-        {[["Play chess", "/play"], ["Puzzle Rank", "/ranked"], ["Puzzle Rush", "/rush"], ["Daily puzzle", "/daily"], ["Game review", "/review"],
-          ["Learn chess", "/lessons"], ["Openings", "/openings"], ["Blind chess", "/blind"], ["Watch bots", "/watch"], ["Chess Tactica", "/tactica"], ["1v1", "/lobby"]].map(([label, href]) => (
-          <a key={href} href={href} onClick={(e) => { if (e.button === 0 && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey && onNavigate) { e.preventDefault(); onNavigate(href); } }}
-            className={"inline-block py-1.5 hover:underline " + (sweetheart ? "text-sh-link" : "text-liliac")}>{label}</a>
-        ))}
-      </nav>
-      <footer className={"mt-3 text-center text-xs " + T.dimText}>
-        {[
-          ["Built by Zlegend27", "https://www.youtube.com/@Zlegend27", true],
-          ...(PUBLISHED_GUIDES.length > 0 || import.meta.env.DEV ? [["Guides", "/guides", false]] : []),
-          ["Support the site", SUPPORT_URL, true],
-          ["Legal & source", "/terms", false],
-        ].map(([label, href, external], i) => (
-          <span key={label}>
-            {i > 0 && " · "}
-            <a href={href} {...(external ? { target: "_blank", rel: "noopener noreferrer" } : {})} className={(sweetheart ? "text-sh-lteal" : "text-cyan") + " inline-block py-2 hover:underline"}>{label}</a>
-          </span>
-        ))}
+      {/* One quiet line: who made it, guides, support, and everything legal
+          (terms, privacy, accessibility, licenses, source) behind one link.
+          Then "More pages", folded: every deeper page as a plain link. The
+          header and bottom bar already link the main sections; these are
+          for search engines (links in a folded section still count, and
+          the app's own buttons can't be followed) and for anyone looking. */}
+      <footer className={"homeFooter mt-4 text-center text-xs " + T.dimText}>
+        <div>
+          {[
+            ["Built by Zlegend27", "https://www.youtube.com/@Zlegend27", true],
+            ...(PUBLISHED_GUIDES.length > 0 || import.meta.env.DEV ? [["Guides", "/guides", false]] : []),
+            ["Support", SUPPORT_URL, true],
+            ["Legal", "/terms", false],
+          ].map(([label, href, external], i) => (
+            <span key={label}>
+              {i > 0 && <span aria-hidden="true"> · </span>}
+              <a href={href} {...(external ? { target: "_blank", rel: "noopener noreferrer" } : {})}>{label}</a>
+            </span>
+          ))}
+        </div>
+        <details className="homeMore">
+          <summary>More pages</summary>
+          <nav aria-label="All pages">
+            {[["Puzzle Rank", "/ranked"], ["Puzzle Rush", "/rush"], ["Daily puzzle", "/daily"], ["Openings", "/openings"],
+              ["Blind chess", "/blind"], ["Watch bots", "/watch"], ["Chess Tactica", "/tactica"], ["Play 1v1", "/lobby"]].map(([label, href]) => (
+              <a key={href} href={href} onClick={(e) => { if (e.button === 0 && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey && onNavigate) { e.preventDefault(); onNavigate(href); } }}>{label}</a>
+            ))}
+          </nav>
+        </details>
       </footer>
     </div>
   );
