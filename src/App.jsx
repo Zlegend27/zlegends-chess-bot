@@ -3083,6 +3083,8 @@ export default function ZlegendsBot() {
     return (
       <Suspense fallback={null}>
         <ProfilePage
+          puzzleRank={rank}
+          onPuzzleRank={() => setSiteView("ranked")}
           profile={profile}
           account={account}
           rating={playerRating}

@@ -8,7 +8,7 @@ import AccountSection from "./AccountSection";
    the avatar you built; the builder is its own page), your games, and your
    account (which logins open it; see AccountSection). The rating isn't
    shown here; it stays hidden until it's calibrated. */
-export default function ProfilePage({ profile, account, rating, displayName, onSaveName, onBack, onSignIn, onSignOut, onYourGames, avatar, onSaveAvatar, onEditAvatar, sweetheart }) {
+export default function ProfilePage({ puzzleRank, onPuzzleRank, profile, account, rating, displayName, onSaveName, onBack, onSignIn, onSignOut, onYourGames, avatar, onSaveAvatar, onEditAvatar, sweetheart }) {
   const T = getUiTheme(sweetheart);
   const [draft, setDraft] = useState(displayName);
   const [saved, setSaved] = useState(false);
@@ -100,6 +100,15 @@ export default function ProfilePage({ profile, account, rating, displayName, onS
             It's only on this device for now. <button type="button" className={"cursor-pointer border-0 bg-transparent p-0 text-sm font-bold underline " + T.interactiveText} onClick={onSignIn}>Log in</button> to keep it everywhere.
           </p>
         )}
+      </div>
+
+      {/* Puzzle Rank keeps its own rating, apart from the game one. */}
+      <div className="flex flex-col gap-1">
+        <div className={label}>Puzzle rating</div>
+        <p className={"m-0 text-sm " + T.ink}>
+          {puzzleRank?.played ? <><b style={{ color: "var(--cyan)" }}>{puzzleRank.rating}</b> <span className={T.dimText}>· best {puzzleRank.best} · {puzzleRank.solved} of {puzzleRank.played} solved</span></> : <span className={T.dimText}>No rated puzzles yet.</span>}{" "}
+          {onPuzzleRank && <button type="button" className={"cursor-pointer border-0 bg-transparent p-0 text-sm font-bold underline " + T.interactiveText} onClick={onPuzzleRank}>{puzzleRank?.played ? "Keep climbing" : "Try Puzzle Rank"}</button>}
+        </p>
       </div>
 
       <button type="button" className="btn ghost" style={{ width: "100%" }} onClick={onYourGames}>Game history</button>
