@@ -43,7 +43,7 @@ const HIDDEN_HEADINGS = {
   openings: "Openings",
   daily: "Daily puzzle",
   watch: "Watch bots play",
-  ranked: "Ranked puzzles",
+  ranked: "Puzzle Rank",
   rush: "Puzzle Rush",
   profile: "Your profile",
   lobby: "1v1 lobby",
@@ -55,7 +55,7 @@ export const hiddenHeadingFor = (view) => HIDDEN_HEADINGS[view] ?? null;
 const SITE = "Zlegend2700";
 const TITLES = {
   playHub: "Play", play: "Game", puzzlesHome: "Puzzles", leaderboard: "Leaderboards", daily: "Daily chess puzzle", review: "Game Review",
-  lessons: "Learn", blind: "Blind Chess Trainer", openings: "Openings", watch: "Watch bots play", ranked: "Ranked puzzles", rush: "Puzzle Rush",
+  lessons: "Learn", blind: "Blind Chess Trainer", openings: "Openings", watch: "Watch bots play", ranked: "Puzzle Rank", rush: "Puzzle Rush",
   profile: "Profile", avatar: "Your avatar", history: "Game History", lobby: "1v1 lobby", practice: "Play with yourself", tactica: "Chess Tactica",
   privacy: "Privacy Policy", terms: "Terms of Service", accessibility: "Accessibility", guides: "Guides",
 };

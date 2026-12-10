@@ -21,7 +21,7 @@ const REVIEW_ICON = "M15.5 14h-.79l-.28-.27A6.47 6.47 0 0 0 16 9.5 6.5 6.5 0 1 0
  *  leave Home without doing anything, so the first screen is one action,
  *  not a menu: the menu (AppNav.jsx) covers the full tour. Everything above
  *  the socials should fit on a phone screen. */
-export default function HomePage({ onEnter, onPlay, onQuickPlay, hasLiveGame, sweetheart, boardColors, pieceImgSrc }) {
+export default function HomePage({ onNavigate, onEnter, onPlay, onQuickPlay, hasLiveGame, sweetheart, boardColors, pieceImgSrc }) {
   /* "New here?": what the site is, for anyone arriving for the first time
      (and for search engines, which get the same words in the page's HTML).
      Stays until hidden. */
@@ -83,6 +83,15 @@ export default function HomePage({ onEnter, onPlay, onQuickPlay, hasLiveGame, sw
       {/* One line: who made it, how to support it, and everything legal
           (terms, privacy, accessibility, licenses and source code) behind
           one link to the legal pages. */}
+      {/* Every main page as a plain link: search engines follow these (the
+          app's own buttons can't be followed), and so can anyone scrolling. */}
+      <nav aria-label="All pages" className={"mt-4 flex flex-wrap justify-center gap-x-4 gap-y-1 text-xs " + T.dimText}>
+        {[["Play chess", "/play"], ["Puzzle Rank", "/ranked"], ["Puzzle Rush", "/rush"], ["Daily puzzle", "/daily"], ["Game review", "/review"],
+          ["Learn chess", "/lessons"], ["Openings", "/openings"], ["Blind chess", "/blind"], ["Watch bots", "/watch"], ["Chess Tactica", "/tactica"], ["1v1", "/lobby"]].map(([label, href]) => (
+          <a key={href} href={href} onClick={(e) => { if (e.button === 0 && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey && onNavigate) { e.preventDefault(); onNavigate(href); } }}
+            className={"inline-block py-1.5 hover:underline " + (sweetheart ? "text-sh-link" : "text-liliac")}>{label}</a>
+        ))}
+      </nav>
       <footer className={"mt-3 text-center text-xs " + T.dimText}>
         {[
           ["Built by Zlegend27", "https://www.youtube.com/@Zlegend27", true],

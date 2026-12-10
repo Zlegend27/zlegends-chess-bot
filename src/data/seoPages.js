@@ -66,10 +66,10 @@ export const SEO_PAGES = [
   {
     path: "/puzzles",
     title: "Chess puzzles: daily, ranked and Puzzle Rush",
-    description: "Free chess puzzles: a new daily puzzle, ranked puzzles from beginner up, Puzzle Rush against the clock with leaderboards, and Chess Tactica.",
+    description: "Free chess puzzles: Puzzle Rank (rated puzzles at your level), Puzzle Rush against the clock with leaderboards, a new daily puzzle, and Chess Tactica.",
     heading: "Chess puzzles",
     intro: [
-      "Solve a new puzzle every day, train at your level with ranked puzzles from beginner up, race the clock in Puzzle Rush and climb the leaderboard, or take on the puzzle rush inside Chess Tactica's 3D bin.",
+      "Climb Puzzle Rank, rated puzzles picked at your level, race the clock in Puzzle Rush and climb the leaderboard, solve a new puzzle every day, or take on the puzzle rush inside Chess Tactica's 3D bin.",
     ],
     links: ["/daily", "/rush", "/ranked", "/leaderboard", "/tactica"],
   },
@@ -78,7 +78,7 @@ export const SEO_PAGES = [
     title: "Daily chess puzzle",
     description: "A new chess puzzle every day, free. Find the best move, keep your streak going, and send a friend the link.",
     heading: "Daily chess puzzle",
-    intro: ["A new puzzle every day, the same one for everyone. Find the winning move, keep your daily streak going, then try ranked puzzles or Puzzle Rush."],
+    intro: ["A new puzzle every day, the same one for everyone. Find the winning move, keep your daily streak going, then try Puzzle Rank or Puzzle Rush."],
     links: ["/puzzles", "/rush", "/ranked"],
   },
   {
@@ -91,10 +91,13 @@ export const SEO_PAGES = [
   },
   {
     path: "/ranked",
-    title: "Chess puzzles by rating, from beginner up",
-    description: "Pick your level and solve chess puzzles rated for it, from beginner to expert. Free, in your browser.",
-    heading: "Ranked puzzles",
-    intro: ["Pick a rating band, from beginner to expert, and solve puzzles chosen for that level."],
+    title: "Puzzle Rank: rated chess puzzles that find your level",
+    description: "Free rated chess puzzles. Start easy, get a puzzle rating, and climb: every puzzle is picked at your level, and fast solves earn the most.",
+    heading: "Puzzle Rank",
+    intro: [
+      "Rated chess puzzles, free and in your browser. You start with easy puzzles and a puzzle rating; solve one to gain rating, miss it and you lose some, and the next puzzle is picked at your new level.",
+      "Time counts too: a quick solve earns the most, a slow one less. Your first puzzles move your rating a lot, so you reach your real level fast. Over 15,000 real puzzles from beginner to master.",
+    ],
     links: ["/puzzles", "/rush"],
   },
   {
@@ -244,7 +247,7 @@ export const LINK_TEXT = {
   "/puzzles": "Chess puzzles",
   "/daily": "Daily puzzle",
   "/rush": "Puzzle Rush",
-  "/ranked": "Ranked puzzles",
+  "/ranked": "Puzzle Rank",
   "/leaderboard": "Leaderboards",
   "/lessons": "Learn chess",
   "/blind": "Blind Chess Trainer",

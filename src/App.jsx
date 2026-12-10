@@ -18,6 +18,9 @@ import { openSignIn, nudgeAccount } from "./utils/signInPrompt";
 import { UNRATED_ELO } from "./utils/lobby";
 import { track } from "./utils/track";
 import { registerSfx } from "./utils/sfxBridge";
+import { SAVE_KEY as RANK_KEY, loadState as loadRankState, applyResult as applyRankResult, pickNext as pickRankPuzzle } from "./utils/puzzleRank";
+import { poolNear, expandPuzzle } from "./tactica/puzzlePool";
+import { syncRank, pushRank } from "./utils/puzzleRankSync";
 import { MATE_FX_MS } from "./hooks/useMateShatter";
 import { claimAnonymousData } from "./utils/accountMigration";
 import { loadSetting, saveSetting } from "./utils/storage";
@@ -628,6 +631,21 @@ export default function ZlegendsBot() {
   const [activePuzzle, setActivePuzzle] = useState(null);
   const [puzzleFeedback, setPuzzleFeedback] = useState(null);
   const [puzzleSolved, setPuzzleSolved] = useState(false);
+  /* Puzzle Rank (utils/puzzleRank.js): rated puzzles. rank is the saved
+     rating and record; rankDone is the result once this puzzle's one rated
+     try is over (later tries are unrated); rankLoading while the next
+     puzzle is fetched. */
+  const [rankMode, setRankMode] = useState(false);
+  const [rank, setRank] = useState(() => loadRankState(loadSetting(RANK_KEY, null)));
+  const [rankDone, setRankDone] = useState(null);
+  const [rankLoading, setRankLoading] = useState(false);
+  const rankRef = useRef(rank); rankRef.current = rank;
+  const rankModeRef = useRef(false); rankModeRef.current = rankMode;
+  const rankDoneRef = useRef(null); rankDoneRef.current = rankDone;
+  const rankStartRef = useRef(0);
+  const rankSyncedRef = useRef(false);
+  /* Development only: the puzzle on the board, for scripted checks. */
+  if (import.meta.env.DEV) window.__puzzle = activePuzzle;
   const [dailyStreak, setDailyStreak] = useState(() => loadSetting("dailyStreak", null));
   const [dailySolvedDate, setDailySolvedDate] = useState(() => loadSetting("dailyPuzzleSolvedDate", null));
   const [rushMode, setRushMode] = useState(false);
@@ -1338,7 +1356,7 @@ export default function ZlegendsBot() {
     const startMoves = opening ? opening.moves.slice(0, applied.length) : [];
     moveListRef.current = startMoves;
     setGameStyle(randomStyle());
-    setActiveOpening(null); setQuizOpening(null); setActivePuzzle(null);
+    setActiveOpening(null); setQuizOpening(null); setActivePuzzle(null); setRankMode(false); setRankDone(null);
     setSelected(-1); setTargets([]); setHintMove(null);
     setLastMove(applied.length ? { from: mFrom(applied[applied.length - 1]), to: mTo(applied[applied.length - 1]) } : null);
     setMoveList(startMoves); setInfo(null); setResult(null); setPromo(null); setEvalCp(eng.evalWhite()); setReviewIndex(null);
@@ -1747,6 +1765,8 @@ export default function ZlegendsBot() {
     setPuzzleFeedback(null);
     setPuzzleSolved(false);
     setMissedAttempt(null);
+    setRankMode(false);
+    setRankDone(null);
 
     setRushMode(false);
     setRushResult(null);
@@ -1885,6 +1905,14 @@ export default function ZlegendsBot() {
        lands as a TypeError on .fen below rather than a no-op. */
     if (!puzzle) return;
     maybeSaveAbandonedGame();
+    clearTimeout(puzzleTimeoutRef.current);
+    /* Puzzles from the larger pool (Puzzle Rank) carry the opponent's move
+       that set them up: it's shown as the last move, as on Chess.com. */
+    let leadMove = null;
+    if (puzzle.before && puzzle.lead) {
+      const scratch = createEngine();
+      try { scratch.loadFen(puzzle.before); const m = scratch.moveFromUci(puzzle.lead); if (m) leadMove = { from: mFrom(m), to: mTo(m) }; } catch { /* no lead shown */ }
+    }
     eng.loadFen(puzzle.fen);
     moveListRef.current = [];
     setActivePuzzle(puzzle);
@@ -1894,23 +1922,76 @@ export default function ZlegendsBot() {
     setQuizOpening(null);
     setPlayerColor(eng.getSide());
     setMode("play");
-    setSelected(-1); setTargets([]); setLastMove(null); setHintMove(null);
+    setSelected(-1); setTargets([]); setLastMove(leadMove); setHintMove(null);
     setMoveList([]); setInfo(null); setResult(null); setPromo(null);
     setEvalCp(eng.evalWhite()); setReviewIndex(null);
     rerender();
   };
 
-  const nextPuzzle = () => {
-    /* After the daily (which has no band), carry on at the daily's own
-       level, so the next one isn't still titled "Daily Puzzle". */
-    let band = puzzleBand;
-    if (!band && activePuzzle) {
-      band = pz.RATING_BANDS.find((b) => activePuzzle.rating >= b.min && activePuzzle.rating < b.max) ?? null;
-      setPuzzleBand(band);
+  /* Puzzle Rank: the next rated puzzle near your rating, from the large
+     Lichess pool (fetched by rating, about 200 KB a file), or the bundled
+     set if that can't be reached. */
+  const startRankPuzzle = async () => {
+    if (rankLoading) return;
+    setRankLoading(true);
+    /* Signed in: the account's rating first (once a visit), if it's further along. */
+    if (!rankSyncedRef.current) {
+      rankSyncedRef.current = true;
+      const merged = await syncRank({ ...rankRef.current, updatedAt: Date.now() - 1 });
+      if (merged && merged.played !== rankRef.current.played) { const m = loadRankState(merged); rankRef.current = m; setRank(m); saveSetting(RANK_KEY, m); }
     }
-    const pool = puzzlesInBand(band);
-    startPuzzle(pool[(Math.random() * pool.length) | 0]);
+    const state = rankRef.current;
+    let puzzle = null;
+    try {
+      const pool = await poolNear(state.rating, 250);
+      if (pool.length) puzzle = expandPuzzle(pickRankPuzzle(pool, state));
+    } catch { /* fall back below */ }
+    if (!puzzle) puzzle = pickRankPuzzle(pz.PUZZLES, state);
+    setRankLoading(false);
+    if (!puzzle) return;
+    if (rushMode) setRushMode(false);
+    setPuzzleBand(null);
+    setRankMode(true);
+    setRankDone(null);
+    setSiteView("play");
+    startPuzzle(puzzle);
+    rankStartRef.current = performance.now();
   };
+  const finishRank = (solved) => {
+    const seconds = (performance.now() - rankStartRef.current) / 1000;
+    const r = applyRankResult(rankRef.current, activePuzzle, solved, seconds);
+    rankRef.current = r.state;
+    setRank(r.state);
+    saveSetting(RANK_KEY, r.state);
+    pushRank({ ...r.state, updatedAt: Date.now() });
+    rankDoneRef.current = r;
+    setRankDone(r);
+    track("puzzle", { kind: "rank", solved, rating: activePuzzle.rating, seconds: r.seconds, delta: r.delta, rank: r.rating });
+    return r;
+  };
+  /* After a miss: the puzzle again, with its solution played out. */
+  const showRankSolution = () => {
+    const puzzle = activePuzzle;
+    if (!puzzle) return;
+    startPuzzle(puzzle);
+    setPuzzleFeedback("Here's the solution");
+    let i = 0;
+    const step = () => {
+      const san = puzzle.moves[i];
+      const m = san && eng.legalMoves().find((x) => eng.sanOf(x) === san);
+      if (!m) { setPuzzleSolved(true); rerender(); return; }
+      eng.make(m);
+      try { audio.sfxMove(); } catch { /* audio unavailable */ }
+      setLastMove({ from: mFrom(m), to: mTo(m) });
+      moveListRef.current = [...moveListRef.current, san];
+      setMoveList(moveListRef.current);
+      i += 1;
+      rerender();
+      puzzleTimeoutRef.current = setTimeout(step, 750);
+    };
+    puzzleTimeoutRef.current = setTimeout(step, 600);
+  };
+
 
   const exitPuzzle = () => newGame(1);
 
@@ -2194,6 +2275,13 @@ export default function ZlegendsBot() {
     if (!verdict.ok) {
       try { audio.sfxWrong(); } catch { /* audio unavailable */ }
       setSelected(-1); setTargets([]);
+      /* Puzzle Rank: one rated try. The first wrong move ends it. */
+      if (rankModeRef.current && !rankDoneRef.current) {
+        const r = finishRank(false);
+        setPuzzleFeedback(`Missed · ${r.delta >= 0 ? "+" : "−"}${Math.abs(r.delta)}`);
+        rerender();
+        return;
+      }
       /* Practising a missed puzzle isn't the run: no mistake counted, no
          new Rush puzzle, just try again. */
       if (rushMode && !missedAttemptRef.current) {
@@ -2218,7 +2306,7 @@ export default function ZlegendsBot() {
       /* Counted once per puzzle (its first wrong move), and not while
          practising a missed Rush puzzle: every retry used to count as
          another failure, so ranked looked solved 1 time in 5. */
-      if (!rushMode && puzzleFailTrackedRef.current !== activePuzzle.id) {
+      if (!rushMode && !rankModeRef.current && puzzleFailTrackedRef.current !== activePuzzle.id) {
         puzzleFailTrackedRef.current = activePuzzle.id;
         track("puzzle", { kind: puzzleBand ? "ranked" : "daily", solved: false, rating: activePuzzle.rating });
       }
@@ -2240,7 +2328,9 @@ export default function ZlegendsBot() {
     if (verdict.solved) {
       /* firstTry: solved with no wrong move (a ranked or daily puzzle solved
          after a miss was already counted as failed once). */
-      if (!(rushMode && missedAttemptRef.current)) track("puzzle", { kind: rushMode ? "rush" : puzzleBand ? "ranked" : "daily", solved: true, firstTry: puzzleFailTrackedRef.current !== activePuzzle.id, rating: activePuzzle.rating });
+      if (rankModeRef.current) {
+        if (!rankDoneRef.current) finishRank(true);
+      } else if (!(rushMode && missedAttemptRef.current)) track("puzzle", { kind: rushMode ? "rush" : puzzleBand ? "ranked" : "daily", solved: true, firstTry: puzzleFailTrackedRef.current !== activePuzzle.id, rating: activePuzzle.rating });
       setPuzzleSolved(true);
       if (!rushMode && !storedSession()) nudgeAccount();
       try { audio.sfxCapture(); } catch { /* audio unavailable */ }
@@ -2406,7 +2496,7 @@ export default function ZlegendsBot() {
     const you = side ?? exporterSide(headers);
     setPlayerColor(you ?? 1);
     setReviewInfo({ ...(info || reviewInfoFromHeaders(headers)), you, ...extra });
-    setActiveOpening(null); setQuizOpening(null); setActivePuzzle(null);
+    setActiveOpening(null); setQuizOpening(null); setActivePuzzle(null); setRankMode(false); setRankDone(null);
     setSpectateMode(false); spectateModeRef.current = false;
     setSelected(-1); setTargets([]); setPromo(null); setHintMove(null); setInfo(null);
     setAnalysisExtra([]); setBestArrow(null);
@@ -2686,6 +2776,9 @@ export default function ZlegendsBot() {
     ? (replayIndex === 0 ? `${replayLabel} — starting position` : replayIndex === replayFull.length ? `${replayLabel} — final position` : `${replayLabel} — move ${fullMoves(replayIndex)}`)
     : quizOpening
     ? `Quiz: ${quizOpening.name} — move ${fullMoves(Math.min(moveList.length + 1, quizOpening.moves.length))} of ${fullMoves(quizOpening.moves.length)}`
+    /* Puzzles have no bot: say what the puzzle needs, and that it is done. */
+    : activePuzzle
+    ? (puzzleSolved ? (eng.inCheckNow() && eng.legalMoves().length === 0 ? "Checkmate. Puzzle done" : "Puzzle done") : eng.getSide() === playerColor ? "Your move" : "Their move")
     : pastedGame && reviewInfo?.outcome
     ? reviewInfo.outcome
     : result
@@ -2882,6 +2975,7 @@ export default function ZlegendsBot() {
   if (siteView === "home") {
     return (
       <HomePage
+        onNavigate={(path) => { leaveActivity(); setSiteView(viewForPath(path)); }}
         onEnter={enterMode}
         onPlay={() => onSection("play")}
         onQuickPlay={quickPlay}
@@ -2950,7 +3044,7 @@ export default function ZlegendsBot() {
   if (["openings", "watch", "ranked", "rush"].includes(siteView)) {
     return (
       <Suspense fallback={null}>
-        <ModePages siteView={siteView} openLeaderboard={openLeaderboard} puzzlesInBand={puzzlesInBand} pz={pz} rushDuration={rushDuration} rushBestMap={rushBestMap} setPuzzleBand={setPuzzleBand} setSiteView={setSiteView} setSpectateBlackIdx={setSpectateBlackIdx} setSpectateOpeningId={setSpectateOpeningId} spectateFen={spectateFen} setSpectateFen={setSpectateFen} spectateSpeed={spectateSpeed} setSpectateSpeed={setSpectateSpeed} setSpectateWhiteIdx={setSpectateWhiteIdx} spectateBlackIdx={spectateBlackIdx} spectateOpeningId={spectateOpeningId} spectateWhiteIdx={spectateWhiteIdx} startOpening={startOpening} startPuzzle={startPuzzle} startRush={startRush} startSpectate={startSpectate} sweetheart={sweetheart} />
+        <ModePages rank={rank} rankLoading={rankLoading} startRankPuzzle={startRankPuzzle} siteView={siteView} openLeaderboard={openLeaderboard} rushDuration={rushDuration} rushBestMap={rushBestMap} setSiteView={setSiteView} setSpectateBlackIdx={setSpectateBlackIdx} setSpectateOpeningId={setSpectateOpeningId} spectateFen={spectateFen} setSpectateFen={setSpectateFen} spectateSpeed={spectateSpeed} setSpectateSpeed={setSpectateSpeed} setSpectateWhiteIdx={setSpectateWhiteIdx} spectateBlackIdx={spectateBlackIdx} spectateOpeningId={spectateOpeningId} spectateWhiteIdx={spectateWhiteIdx} startOpening={startOpening} startRush={startRush} startSpectate={startSpectate} sweetheart={sweetheart} />
       </Suspense>
     );
   }
@@ -3036,7 +3130,10 @@ export default function ZlegendsBot() {
         onBack={() => setSiteView("home")}
         onDaily={openDaily}
         onLeaderboard={() => openLeaderboard(leaderboardDuration)}
-        onRanked={() => { leaveActivity(); setSiteView("ranked"); }}
+        onRanked={() => { leaveActivity(); startRankPuzzle(); }}
+        rankRating={rank.played ? rank.rating : null}
+        rankLoading={rankLoading}
+        dailyStreak={dailyStreak}
         onRush={() => { leaveActivity(); setSiteView("rush"); }}
         onTactica={() => { leaveActivity(); setTacticaStart("blitz"); setSiteView("tactica"); }}
         sweetheart={sweetheart}
@@ -3106,7 +3203,7 @@ export default function ZlegendsBot() {
 
   return (
     <Suspense fallback={null}>
-      <PlayView mateFxProps={mateFxProps} rechecking={rechecking} betterMoveLine={betterMoveLine} rankTestNote={rankBotTest && difficultyRef.current.id === "rank" ? (rankTestNote || {}) : null} Tray={Tray} activeOpening={activeOpening} activePuzzle={activePuzzle} analysisBusy={analysisBusy} analysisContent={analysisContent} analysisLabel={analysisLabel} analysisMove={analysisMove} analyzing={analyzing} arrowLine={arrowLine} bestArrow={bestArrow} boardColorId={boardColorId} boardRef={boardRef} boardVars={boardVars} botColor={botColor} botLine={botLine} botMood={botMood} botTaken={botTaken} colorPick={colorPick} curMoveIdx={curMoveIdx} difficultyIdx={difficultyIdx} difficultyRef={difficultyRef} displayName={displayName} dragCellSize={dragCellSize} dragFrom={dragFrom} dragPos={dragPos} eng={eng} evalLabel={evalLabel} evalPawns={evalPawns} exitMissedAttempt={exitMissedAttempt} exitPractice={exitPractice} exitPuzzle={exitPuzzle} exitReplay={exitReplay} exitRush={exitRush} endRush={endRush} formatClock={formatClock} gameStyle={gameStyle} gradeDetail={gradeDetail} gradeProgress={gradeProgress} grading={grading} hideEvalBar={hideEvalBar} hideRushSummary={hideRushSummary} hinting={hinting} inChk={inChk} liveOpening={liveOpening} missedAttempt={missedAttempt} mode={mode} moveGrades={moveGrades} moveList={moveList} nameDraft={nameDraft} nameEditOpen={nameEditOpen} newGame={newGame} newGameConfirm={newGameConfirm} nextPuzzle={nextPuzzle} onCopyPgn={onCopyPgn} onDifficultyChange={onDifficultyChange} onHint={onHint} openLeaderboard={openLeaderboard} openReviewPage={openReviewPage} pairs={pairs} pastedGame={pastedGame} pauseSpectate={pauseSpectate} pgnToast={pgnToast} pieceImgSrc={pieceImgSrc} pieceSetId={pieceSetId} playMove={playMove} playerAdvantageCp={playerAdvantageCp} playerColor={playerColor} playerShare={playerShare} practice={practice} practiceMove={practiceMove} practiceNext={practiceNext} practiceReveal={practiceReveal} promo={promo} puzzleBand={puzzleBand} puzzleFeedback={puzzleFeedback} puzzleMove={puzzleMove} puzzleSolved={puzzleSolved} pz={pz} quizDoneToast={quizDoneToast} quizMove={quizMove} quizOpening={quizOpening} rankBotAssessedElo={rankBotAssessedElo} rankBotGames={rankBotGames} playerRating={playerRating} replayFull={replayFull} replayIndex={replayIndex} replayPlaying={replayPlaying} replayStep={replayStep} result={result} resumeSpectate={resumeSpectate} reviewSpectateGame={reviewSpectateGame} spectateFromFen={!!spectateStartFenRef.current} spectateFen={spectateFen} reviewIndex={reviewIndex} reviewInfo={reviewInfo} reviewMissedPuzzle={reviewMissedPuzzle} reviewing={reviewing} rows={rows} rushBandIdx={rushBandIdx} rushDuration={rushDuration} rushMilestone={rushMilestone} rushMissed={rushMissed} rushMissedSolved={rushMissedSolved} playAgain={retryRush} rushMistakes={rushMistakes} rushMode={rushMode} rushResult={rushResult} rushSolved={rushSolved} rushSummaryOpen={rushSummaryOpen} rushTimeLeft={rushTimeLeft} saveDisplayName={saveDisplayName} setBotLine={setBotLine} setColorPick={setColorPick} setNameDraft={setNameDraft} setNameEditOpen={setNameEditOpen} setNewGameConfirm={setNewGameConfirm} setPlayerColor={setPlayerColor} setPromo={setPromo} setReplayIndex={setReplayIndex} setReviewIndex={setReviewIndex} setRushSummaryOpen={setRushSummaryOpen} setShareLinkFallback={setShareLinkFallback} setShareToast={setShareToast} setSiteView={setSiteView} shareLinkFallback={shareLinkFallback} shareToast={shareToast} spectateBlackIdx={spectateBlackIdx} spectateMode={spectateMode} spectateOpeningId={spectateOpeningId} spectatePaused={spectatePaused} spectateWhiteIdx={spectateWhiteIdx} startPuzzle={startPuzzle} startQuiz={startQuiz} startSpectate={startSpectate} status={status} stopSpectate={stopSpectate} sweetheart={sweetheart} thinking={thinking} toggleAnalyze={toggleAnalyze} toggleReplayPlay={toggleReplayPlay} uiT={uiT} undo={undo} youDiff={youDiff} youTaken={youTaken} onQuit={quitGame} profile={session?.user?.id ? profile : null} accountAvatar={session?.user?.id ? avatarFromSession(session) : null} signedIn={!!session?.user?.id} onSignIn={openSignIn} />
+      <PlayView rankMode={rankMode} rank={rank} rankDone={rankDone} rankLoading={rankLoading} rankStartRef={rankStartRef} startRankPuzzle={startRankPuzzle} showRankSolution={showRankSolution} mateFxProps={mateFxProps} rechecking={rechecking} betterMoveLine={betterMoveLine} rankTestNote={rankBotTest && difficultyRef.current.id === "rank" ? (rankTestNote || {}) : null} Tray={Tray} activeOpening={activeOpening} activePuzzle={activePuzzle} analysisBusy={analysisBusy} analysisContent={analysisContent} analysisLabel={analysisLabel} analysisMove={analysisMove} analyzing={analyzing} arrowLine={arrowLine} bestArrow={bestArrow} boardColorId={boardColorId} boardRef={boardRef} boardVars={boardVars} botColor={botColor} botLine={botLine} botMood={botMood} botTaken={botTaken} colorPick={colorPick} curMoveIdx={curMoveIdx} difficultyIdx={difficultyIdx} difficultyRef={difficultyRef} displayName={displayName} dragCellSize={dragCellSize} dragFrom={dragFrom} dragPos={dragPos} eng={eng} evalLabel={evalLabel} evalPawns={evalPawns} exitMissedAttempt={exitMissedAttempt} exitPractice={exitPractice} exitPuzzle={exitPuzzle} exitReplay={exitReplay} exitRush={exitRush} endRush={endRush} formatClock={formatClock} gameStyle={gameStyle} gradeDetail={gradeDetail} gradeProgress={gradeProgress} grading={grading} hideEvalBar={hideEvalBar} hideRushSummary={hideRushSummary} hinting={hinting} inChk={inChk} liveOpening={liveOpening} missedAttempt={missedAttempt} mode={mode} moveGrades={moveGrades} moveList={moveList} nameDraft={nameDraft} nameEditOpen={nameEditOpen} newGame={newGame} newGameConfirm={newGameConfirm} onCopyPgn={onCopyPgn} onDifficultyChange={onDifficultyChange} onHint={onHint} openLeaderboard={openLeaderboard} openReviewPage={openReviewPage} pairs={pairs} pastedGame={pastedGame} pauseSpectate={pauseSpectate} pgnToast={pgnToast} pieceImgSrc={pieceImgSrc} pieceSetId={pieceSetId} playMove={playMove} playerAdvantageCp={playerAdvantageCp} playerColor={playerColor} playerShare={playerShare} practice={practice} practiceMove={practiceMove} practiceNext={practiceNext} practiceReveal={practiceReveal} promo={promo} puzzleBand={puzzleBand} puzzleFeedback={puzzleFeedback} puzzleMove={puzzleMove} puzzleSolved={puzzleSolved} pz={pz} quizDoneToast={quizDoneToast} quizMove={quizMove} quizOpening={quizOpening} rankBotAssessedElo={rankBotAssessedElo} rankBotGames={rankBotGames} playerRating={playerRating} replayFull={replayFull} replayIndex={replayIndex} replayPlaying={replayPlaying} replayStep={replayStep} result={result} resumeSpectate={resumeSpectate} reviewSpectateGame={reviewSpectateGame} spectateFromFen={!!spectateStartFenRef.current} spectateFen={spectateFen} reviewIndex={reviewIndex} reviewInfo={reviewInfo} reviewMissedPuzzle={reviewMissedPuzzle} reviewing={reviewing} rows={rows} rushBandIdx={rushBandIdx} rushDuration={rushDuration} rushMilestone={rushMilestone} rushMissed={rushMissed} rushMissedSolved={rushMissedSolved} playAgain={retryRush} rushMistakes={rushMistakes} rushMode={rushMode} rushResult={rushResult} rushSolved={rushSolved} rushSummaryOpen={rushSummaryOpen} rushTimeLeft={rushTimeLeft} saveDisplayName={saveDisplayName} setBotLine={setBotLine} setColorPick={setColorPick} setNameDraft={setNameDraft} setNameEditOpen={setNameEditOpen} setNewGameConfirm={setNewGameConfirm} setPlayerColor={setPlayerColor} setPromo={setPromo} setReplayIndex={setReplayIndex} setReviewIndex={setReviewIndex} setRushSummaryOpen={setRushSummaryOpen} setShareLinkFallback={setShareLinkFallback} setShareToast={setShareToast} setSiteView={setSiteView} shareLinkFallback={shareLinkFallback} shareToast={shareToast} spectateBlackIdx={spectateBlackIdx} spectateMode={spectateMode} spectateOpeningId={spectateOpeningId} spectatePaused={spectatePaused} spectateWhiteIdx={spectateWhiteIdx} startPuzzle={startPuzzle} startQuiz={startQuiz} startSpectate={startSpectate} status={status} stopSpectate={stopSpectate} sweetheart={sweetheart} thinking={thinking} toggleAnalyze={toggleAnalyze} toggleReplayPlay={toggleReplayPlay} uiT={uiT} undo={undo} youDiff={youDiff} youTaken={youTaken} onQuit={quitGame} profile={session?.user?.id ? profile : null} accountAvatar={session?.user?.id ? avatarFromSession(session) : null} signedIn={!!session?.user?.id} onSignIn={openSignIn} />
     </Suspense>
   );
   };

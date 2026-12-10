@@ -17,6 +17,16 @@ export const SECTIONS = [
   { id: "learn", label: "Learn", icon: "M12 3 1 9l11 6 9-4.91V17h2V9L12 3zM5 13.18v3.82c0 1.1 3.13 3 7 3s7-1.9 7-3v-3.82l-7 3.82-7-3.82z" },
   { id: "review", label: "Game Review", short: "Review", icon: "M15.5 14h-.79l-.28-.27A6.47 6.47 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z" },
 ];
+/* Where each section lives. The menus are real links to these, so search
+   engines can follow them from any page (buttons can't be followed), and a
+   middle-click or Ctrl/Cmd-click opens a new tab. A plain click still
+   switches inside the app. */
+export const SECTION_PATH = { home: "/", play: "/play", puzzles: "/puzzles", learn: "/lessons", review: "/review" };
+const sectionClick = (onSection, id) => (e) => {
+  if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+  e.preventDefault();
+  onSection(id);
+};
 const COG_ICON = "M19.14 12.94c.04-.3.06-.61.06-.94s-.02-.64-.07-.94l2.03-1.58a.49.49 0 0 0 .12-.61l-1.92-3.32a.49.49 0 0 0-.59-.22l-2.39.96a7 7 0 0 0-1.62-.94l-.36-2.54a.48.48 0 0 0-.48-.41h-3.84a.48.48 0 0 0-.47.41l-.36 2.54a7.3 7.3 0 0 0-1.62.94l-2.39-.96a.48.48 0 0 0-.59.22L2.74 8.87a.48.48 0 0 0 .12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58a.49.49 0 0 0-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54a7 7 0 0 0 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32a.48.48 0 0 0-.12-.61l-2.01-1.58zM12 15.6a3.6 3.6 0 1 1 0-7.2 3.6 3.6 0 0 1 0 7.2z";
 const BOOK_ICON = "M18 2H6c-1.1 0-2 .9-2 2v16c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zM6 4h5v8l-2.5-1.5L6 12V4z";
 const MUSIC_ICON = "M12 3v10.55A4 4 0 1 0 14 17V7h4V3h-6z";
@@ -143,26 +153,26 @@ export function AppHeader({ section, onSection, profile, avatar, email, sweethea
   return (
     <header className={`appHeader sticky top-0 z-40 border-b ${T.navBorder} ${surface}`}>
       <div className="mx-auto flex h-14 max-w-4xl items-center gap-2 px-3">
-        <button
-          type="button"
-          onClick={() => onSection("home")}
+        <a
+          href={SECTION_PATH.home}
+          onClick={sectionClick(onSection, "home")}
           aria-label="Home"
-          className={`flex h-11 items-center gap-2 rounded-lg border-0 bg-transparent pr-2 ${focus}`}
+          className={`flex h-11 items-center gap-2 rounded-lg border-0 bg-transparent pr-2 no-underline ${focus}`}
         >
           <PixelAvatar rows={SPIX} pal={SPAL} size={30} />
           <span className={`hidden text-sm font-bold sm:inline ${T.ink}`}>Zlegend2700</span>
-        </button>
+        </a>
         <nav aria-label="Main" className="ml-4 hidden items-center gap-1 md:flex">
           {SECTIONS.filter((s) => s.id !== "home").map((s) => (
-            <button
+            <a
               key={s.id}
-              type="button"
-              onClick={() => onSection(s.id)}
+              href={SECTION_PATH[s.id]}
+              onClick={sectionClick(onSection, s.id)}
               aria-current={section === s.id ? "page" : undefined}
-              className={`h-11 rounded-lg border-0 bg-transparent px-3 text-sm font-bold transition-colors ${focus} ${section === s.id ? T.interactiveText : `${T.dimText} ${T.hoverInk}`}`}
+              className={`flex h-11 items-center rounded-lg border-0 bg-transparent px-3 text-sm font-bold no-underline transition-colors ${focus} ${section === s.id ? T.interactiveText : `${T.dimText} ${T.hoverInk}`}`}
             >
               {s.label}
-            </button>
+            </a>
           ))}
         </nav>
         <div className="relative ml-auto flex items-center gap-2">
@@ -212,12 +222,12 @@ export function BottomBar({ section, onSection, sweetheart, dark }) {
       className={`fixed inset-x-0 bottom-0 z-30 flex border-t pb-[env(safe-area-inset-bottom)] md:hidden ${T.navBorder} ${surfaceFor(sweetheart, dark)}`}
     >
       {SECTIONS.map((s) => (
-        <button
+        <a
           key={s.id}
-          type="button"
-          onClick={() => onSection(s.id)}
+          href={SECTION_PATH[s.id]}
+          onClick={sectionClick(onSection, s.id)}
           aria-current={section === s.id ? "page" : undefined}
-          className={`flex h-[66px] flex-1 flex-col items-center justify-center gap-1 border-0 bg-transparent transition-colors focus-visible:outline-none focus-visible:ring-2 ${T.ring} ${section === s.id ? T.interactiveText : T.dimText}`}
+          className={`flex h-[66px] flex-1 flex-col items-center justify-center gap-1 border-0 bg-transparent no-underline transition-colors focus-visible:outline-none focus-visible:ring-2 ${T.ring} ${section === s.id ? T.interactiveText : T.dimText}`}
         >
           {/* Bigger than the header's icons: the bottom bar is the thumb's
               main way around on a phone (owner asked for it larger). */}
@@ -226,7 +236,7 @@ export function BottomBar({ section, onSection, sweetheart, dark }) {
               ("Review"), the full name for screen readers. */}
           <span className="text-[11px] font-semibold tracking-wide" aria-hidden={s.short ? "true" : undefined}>{s.short ?? s.label}</span>
           {s.short && <span className="sr-only">{s.label}</span>}
-        </button>
+        </a>
       ))}
     </nav>
   );

@@ -1075,3 +1075,57 @@ html.noZoom, html.noZoom body, html.noZoom .tactica{ touch-action:pan-x pan-y; }
   .sketchPen{ display:none; }
   .sketchBar:not(:has(.sketchBtn:not(.sketchPen))){ display:none; }
 }
+
+/* Puzzles home: the Daily Puzzle as a calendar page (PuzzlesHomePage.jsx).
+   A coloured top with two binder rings, the words on the page. */
+.dailyCal{ cursor:pointer; }
+.dailyCalPage{ position:relative; display:flex; flex-direction:column; align-items:center; justify-content:center;
+  width:112px; height:104px; padding-top:22px; box-sizing:border-box; border-radius:14px; overflow:visible;
+  background:#F4EFFF; box-shadow:0 6px 18px #00000055; }
+.dailyCalTop{ position:absolute; left:0; right:0; top:0; height:24px; border-radius:14px 14px 0 0; background:var(--violet, #8B2FC9); }
+.dailyCalRings{ position:absolute; top:-7px; left:0; right:0; display:flex; justify-content:space-around; padding:0 24px; z-index:1; }
+.dailyCalRings i{ display:block; width:8px; height:18px; border-radius:4px; background:#2A1A40; box-shadow:0 0 0 2px #F4EFFF; }
+.dailyCalWords{ position:relative; font-family:var(--font-display); font-style:italic; text-transform:uppercase; text-align:center;
+  font-size:17px; line-height:1.05; color:#2A1A40; letter-spacing:.02em; }
+.dailyCalDone{ position:absolute; right:-8px; bottom:-8px; display:flex; align-items:center; justify-content:center;
+  width:28px; height:28px; border-radius:50%; background:#3FAE5A; color:#fff; font-weight:800; font-size:16px; box-shadow:0 2px 6px #00000055; }
+:root[data-theme="sweetheart"] .dailyCalTop{ background:#F06BAE; }
+:root[data-theme="sweetheart"] .dailyCalPage{ background:#FFFFFF; }
+
+/* Puzzle Rank's line in the puzzle header: rating, then the clock or the change. */
+.rankMeta{ display:flex; align-items:center; gap:6px; flex-wrap:wrap; font-style:normal; }
+.rankMeta b{ color:var(--white); }
+.rankClock{ font-family:var(--font-mono); color:var(--cyan); }
+.rankDelta{ font-weight:800; font-size:13px; animation:rankPop .5s cubic-bezier(.3,1.6,.5,1) both; }
+.rankDelta.up{ color:#4ADE80; } .rankDelta.down{ color:#FF7A85; }
+:root[data-theme="sweetheart"] .rankMeta b{ color:var(--sh-text); }
+:root[data-theme="sweetheart"] .rankDelta.up{ color:#2E8B57; } :root[data-theme="sweetheart"] .rankDelta.down{ color:#C0303D; }
+@keyframes rankPop{ from{ transform:scale(.4); opacity:0; } to{ transform:none; opacity:1; } }
+@media (prefers-reduced-motion: reduce){ .rankDelta{ animation:none; } }
+
+/* Puzzle Rank's page: rating, best and solve rate, then the last results. */
+.rankStats{ display:grid; grid-template-columns:repeat(3, minmax(0,1fr)); gap:8px; text-align:center; }
+.rankStats > div{ display:flex; flex-direction:column; gap:2px; padding:10px 4px; border-radius:var(--r-md); background:#00000026; }
+.rankStatBig{ font-family:var(--font-display); font-size:24px; line-height:1.1; color:var(--yellow); }
+.rankStatLabel{ font-size:11px; font-weight:700; color:var(--dim); }
+.rankRecent{ display:flex; flex-wrap:wrap; gap:4px; justify-content:center; }
+.rankRecent span{ min-width:34px; padding:2px 6px; border-radius:var(--r-pill); font:700 11px var(--font-mono); text-align:center; }
+.rankRecent .ok{ background:#3FAE5A33; color:#7EE2A0; } .rankRecent .miss{ background:#FF4C5B26; color:#FF9AA3; }
+:root[data-theme="sweetheart"] .rankStats > div{ background:#F06BAE14; }
+:root[data-theme="sweetheart"] .rankRecent .ok{ color:#2E8B57; } :root[data-theme="sweetheart"] .rankRecent .miss{ color:#C0303D; }
+
+/* The Openings Library's rows (ModePages.jsx): body font, a tag for the side
+   the opening is played from. */
+.libraryRow{ display:flex; flex-direction:column; gap:2px; width:100%; text-align:left; cursor:pointer; padding:10px 12px;
+  border-radius:var(--r-md); border:1px solid #8B2FC94D; background:#00000026; color:var(--white); font-family:var(--font-body);
+  transition:border-color .15s ease, transform .15s ease; }
+.libraryRow:hover{ border-color:var(--cyan); transform:translateY(-1px); }
+.libraryRow:focus-visible{ outline:2px solid var(--cyan); outline-offset:2px; }
+.libraryTop{ display:flex; align-items:center; justify-content:space-between; gap:8px; }
+.libraryName{ font-weight:800; font-size:15px; }
+.librarySide{ flex:none; padding:1px 8px; border-radius:var(--r-pill); font-size:11px; font-weight:800; }
+.librarySide.white{ background:#F4EFFF; color:#2A1A40; } .librarySide.black{ background:#120A26; color:#F4EFFF; border:1px solid #F4EFFF55; }
+.librarySummary{ font-size:13px; line-height:1.4; color:var(--liliac); }
+.libraryMeta{ font-size:11px; font-weight:700; color:var(--dim); }
+:root[data-theme="sweetheart"] .libraryRow{ border-color:#F06BAE59; background:#F06BAE0D; color:var(--sh-text); }
+:root[data-theme="sweetheart"] .librarySummary{ color:var(--sh-link); }

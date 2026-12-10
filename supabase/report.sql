@@ -18,6 +18,21 @@ visit as (
   from ev where client_id is not null group by 1
 )
 select jsonb_pretty(jsonb_build_object(
+  /* Every visit since events were first recorded, and per month: the
+     "how many visitors has the site had" answer. A visit is one app_open. */
+  'all_time', (select jsonb_build_object(
+      'first_event', min(created_at)::date,
+      'visits', count(distinct client_id) filter (where name = 'app_open'),
+      'pages_opened', count(*) filter (where name = 'page'),
+      'puzzles_tried', count(*) filter (where name = 'puzzle'),
+      'games_started', count(*) filter (where name = 'game_start'),
+      'reviews_run', count(*) filter (where name = 'review_run')
+    ) from public.events),
+  'visits_by_month', (select jsonb_agg(m order by m.month desc) from (
+    select to_char(date_trunc('month', created_at), 'YYYY-MM') as month,
+      count(distinct client_id) filter (where name = 'app_open') as visits,
+      count(distinct client_id) filter (where name = 'app_open' and coalesce(detail->>'referrer', '') ~* 'google|bing|duckduckgo|yahoo|ecosia|yandex') as from_search
+    from public.events group by 1) m),
   'days', (select jsonb_agg(d order by d.day desc) from (
     select created_at::date as day,
       count(distinct client_id) filter (where name = 'app_open') as visits,

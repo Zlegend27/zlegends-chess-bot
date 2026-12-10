@@ -1,6 +1,6 @@
 import { useState } from "react";
 import SubPage from "./SubPage";
-import PixelAvatar, { BPAL, BPIX, PPAL, PPIX } from "./PixelAvatar";
+import PixelAvatar, { BPAL, BPIX } from "./PixelAvatar";
 
 import { DIFFICULTIES, LEVELS_BY_STRENGTH } from "../utils/difficulties";
 import { RUSH_DURATIONS } from "../utils/rushDurations";
@@ -14,26 +14,32 @@ const PASTE = "__paste";
 /* The feature pages one level below a section: Openings, Watch Bots, Ranked
    and Puzzle Rush. Loaded only when one of them is showing (see App.jsx).
    Everything they read or do comes in as a prop. */
-export default function ModePages({ siteView, openLeaderboard, puzzlesInBand, pz, rushBestMap, spectateFen = "", setSpectateFen, spectateSpeed = "normal", setSpectateSpeed, setPuzzleBand, setSiteView, setSpectateBlackIdx, setSpectateOpeningId, setSpectateWhiteIdx, spectateBlackIdx, spectateOpeningId, spectateWhiteIdx, startOpening, startPuzzle, startRush, startSpectate, sweetheart }) {
+export default function ModePages({ rank, rankLoading, startRankPuzzle, siteView, openLeaderboard, rushBestMap, spectateFen = "", setSpectateFen, spectateSpeed = "normal", setSpectateSpeed, setSiteView, setSpectateBlackIdx, setSpectateOpeningId, setSpectateWhiteIdx, spectateBlackIdx, spectateOpeningId, spectateWhiteIdx, startOpening, startRush, startSpectate, sweetheart }) {
   /* Watch Bots: a pasted position's error, shown under the box. */
   const [fenError, setFenError] = useState(null);
   if (siteView === "openings") {
+    /* The Openings Library: each opening played through move by move with
+       what every move is for, then a quiz. Same cards as the rest of the
+       site (it used to be a plain monospace list). */
     return (
       <SubPage onBack={() => setSiteView("lessons")} sweetheart={sweetheart}>
-            <div className="boxHead" style={{ display: "flex", alignItems: "center", gap: 8 }}>
-              <PixelAvatar rows={BPIX} pal={BPAL} size={18} />
-              Openings Library
-            </div>
-            <div className="rows" style={{ maxHeight: "none" }}>
-              {OPENINGS.map(op => (
-                <button key={op.id} type="button" className="openingRow"
-                  style={{ display: "block", width: "100%", textAlign: "left", background: "transparent", border: "none", borderBottom: "1px solid #8B2FC92E", font: "inherit", color: "inherit", cursor: "pointer", padding: "6px 2px" }}
-                  onClick={() => startOpening(op)}>
-                  <div style={{ fontWeight: 700 }}>{op.name} <span style={{ opacity: 0.6, fontWeight: "normal" }}>({op.eco})</span></div>
-                  <div style={{ fontSize: 11, opacity: 0.75 }}>{op.summary}</div>
-                </button>
-              ))}
-            </div>
+        <h1 className="boxHead m-0" style={{ display: "flex", alignItems: "center", gap: 8 }}>
+          <PixelAvatar rows={BPIX} pal={BPAL} size={18} />
+          Openings Library
+        </h1>
+        <p className="rushIntro">Pick an opening to watch it played move by move, with what each move is for, then try it yourself.</p>
+        <div className="flex flex-col gap-2">
+          {OPENINGS.map((op) => (
+            <button key={op.id} type="button" className="libraryRow" onClick={() => startOpening(op)}>
+              <span className="libraryTop">
+                <span className="libraryName">{op.name}</span>
+                <span className={"librarySide " + op.for}>{op.for === "white" ? "White" : "Black"}</span>
+              </span>
+              <span className="librarySummary">{op.summary}</span>
+              <span className="libraryMeta">{op.eco} · {Math.ceil(op.moves.length / 2)} moves</span>
+            </button>
+          ))}
+        </div>
       </SubPage>
     );
   }
@@ -44,10 +50,8 @@ export default function ModePages({ siteView, openLeaderboard, puzzlesInBand, pz
             <div className="boxHead" style={{ display: "flex", alignItems: "center", gap: 8 }}>
               Watch Bots
             </div>
-            <div className="pv" style={{ fontSize: 12, opacity: 0.85 }}>
-              Pick a bot for each side and watch them play each other. No clicking required.
-            </div>
-            <div className="rows" style={{ maxHeight: "none", display: "flex", flexDirection: "column", gap: 10, padding: "4px 2px" }}>
+            <p className="rushIntro">Pick a bot for each side and watch them play each other. No clicking required.</p>
+            <div style={{ display: "flex", flexDirection: "column", gap: 10, padding: "4px 2px", fontWeight: 700 }}>
               <label style={{ display: "flex", flexDirection: "column", gap: 4, fontSize: 12 }}>
                 White
                 <select value={spectateWhiteIdx} onChange={e => setSpectateWhiteIdx(Number(e.target.value))}>
@@ -99,36 +103,35 @@ export default function ModePages({ siteView, openLeaderboard, puzzlesInBand, pz
     );
   }
 
-  if (siteView === "ranked") {
-    return (
-      <SubPage onBack={() => setSiteView("puzzlesHome")} boxClass="shModal" sweetheart={sweetheart}>
-            <div className="boxHead" style={{ display: "flex", alignItems: "center", gap: 8, color: "var(--sh-text)" }}>
-              <PixelAvatar rows={PPIX} pal={PPAL} size={18} />
-              Ranked Puzzles — Pick a Rating
-            </div>
-            <div className="rows" style={{ maxHeight: "none" }}>
-              {pz.RATING_BANDS.map(band => {
-                const pool = puzzlesInBand(band);
-                return (
-                  <button key={band.id} type="button" className="shModalRow" disabled={!pool.length}
-                    style={{ display: "block", width: "100%", textAlign: "left", background: "transparent", font: "inherit", cursor: pool.length ? "pointer" : "default", padding: "10px 8px", border: "none", borderBottom: "1px solid #F06BAE33", borderRadius: "var(--r-sm)", opacity: pool.length ? 1 : 0.4, color: "var(--sh-text)" }}
-                    onClick={() => {
-                      setPuzzleBand(band);
-                      setSiteView("play");
-                      startPuzzle(pool[(Math.random() * pool.length) | 0]);
-                    }}>
-                    <div style={{ fontWeight: 700 }}>{band.label} <span style={{ color: "var(--sh-dim)", fontWeight: "normal" }}>({band.max === 9999 ? `${band.min}+` : `${band.min}–${band.max}`})</span></div>
-                    <div style={{ fontSize: 11, color: "var(--sh-dim)" }}>{pool.length} puzzle{pool.length === 1 ? "" : "s"}</div>
-                  </button>
-                );
-              })}
-            </div>
-      </SubPage>
-    );
-  }
+  if (siteView === "ranked") return <PuzzleRankStart {...{ setSiteView, rank, rankLoading, startRankPuzzle, sweetheart }} />;
 
   if (siteView === "rush") return <RushStart {...{ setSiteView, startRush, openLeaderboard, rushBestMap, sweetheart }} />;
   return null;
+}
+
+/* Puzzle Rank's own page (/ranked): your rating and record, how it works,
+   and Start. The Puzzles tab starts a puzzle straight away; this is where
+   a link or a search result lands. */
+function PuzzleRankStart({ setSiteView, rank, rankLoading, startRankPuzzle, sweetheart }) {
+  const recent = rank.history.slice(-12);
+  const pct = rank.played ? Math.round((100 * rank.solved) / rank.played) : 0;
+  return (
+    <SubPage onBack={() => setSiteView("puzzlesHome")} sweetheart={sweetheart}>
+      <h1 className="boxHead m-0">Puzzle Rank</h1>
+      <div className="rankStats">
+        <div><span className="rankStatBig">{rank.rating}</span><span className="rankStatLabel">{rank.played ? "Your rating" : "Starting rating"}</span></div>
+        <div><span className="rankStatBig">{rank.best}</span><span className="rankStatLabel">Best</span></div>
+        <div><span className="rankStatBig">{rank.played ? `${pct}%` : "–"}</span><span className="rankStatLabel">{rank.played ? `${rank.solved} of ${rank.played} solved` : "Solved"}</span></div>
+      </div>
+      {recent.length > 0 && (
+        <div className="rankRecent" aria-label={`Last ${recent.length} puzzles: ${recent.filter((h) => h.ok).length} solved`}>
+          {recent.map((h, i) => <span key={i} className={h.ok ? "ok" : "miss"} title={`${h.ok ? "Solved" : "Missed"} · ${h.d >= 0 ? "+" : ""}${h.d}`}>{h.d >= 0 ? "+" : "−"}{Math.abs(h.d)}</span>)}
+        </div>
+      )}
+      <p className="rushIntro">Puzzles picked at your level. You get one try: solve it to gain rating, miss and you lose some. Quick solves earn the most; a slow solve earns less. It starts easy and moves fast at first, so you climb to your real level in a few dozen puzzles.</p>
+      <button type="button" className="btn gold" style={{ width: "100%" }} onClick={startRankPuzzle} disabled={rankLoading}>{rankLoading ? "Finding a puzzle…" : rank.played ? "Keep climbing" : "Start"}</button>
+    </SubPage>
+  );
 }
 
 /* Puzzle Rush's start: pick a time (each shows your best), then Start.

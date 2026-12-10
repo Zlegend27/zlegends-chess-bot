@@ -17,6 +17,7 @@ const FILES = [
   "../supabase_setup.sql", "001_link_accounts.sql", "002_ios_sign_in_handoff.sql", "003_rank_bot_detail.sql",
   "004_delete_account.sql", "005_events.sql", "006_leaderboard_safety.sql", "007_private_data.sql", "008_lobby_access.sql",
   "009_tactica_leaderboard.sql", "010_run_leaderboard.sql", "012_abuse_limits.sql", "013_blind_training.sql",
+  "014_puzzle_rank.sql",
 ];
 const ALICE = "11111111-1111-4111-8111-111111111111";
 const BOB = "22222222-2222-4222-8222-222222222222";
@@ -342,5 +343,35 @@ describe("Blind Chess Trainer progress (013)", () => {
   test("deleting the account deletes it", async () => {
     await as(CAROL, () => db.query("select delete_my_account()"));
     expect(await rows("select 1 from blind_training where user_id = $1", [CAROL])).toHaveLength(0);
+  });
+});
+
+describe("Puzzle Rank (014)", () => {
+  const DAVE = "44444444-4444-4444-8444-444444444444";
+  test("a player saves and reads their own rating; nobody else can see or change it", async () => {
+    await db.query("insert into auth.users (id) values ($1) on conflict do nothing", [DAVE]);
+    await as(DAVE, async () => {
+      await db.query("insert into puzzle_rank (user_id, rating, played, data) values ($1, 612, 4, $2)", [DAVE, JSON.stringify({ rating: 612 })]);
+      await db.query("update puzzle_rank set rating = 640, played = 5 where user_id = $1", [DAVE]);
+      expect((await rows("select rating from puzzle_rank"))[0].rating).toBe(640);
+    });
+    await as(ALICE, async () => {
+      expect(await rows("select * from puzzle_rank")).toHaveLength(0);
+      await db.query("update puzzle_rank set rating = 3000 where user_id = $1", [DAVE]);
+      await expect(db.query("insert into puzzle_rank (user_id, rating, played, data) values ($1, 500, 0, '{}')", [DAVE])).rejects.toThrow();
+    });
+    expect((await rows("select rating from puzzle_rank where user_id = $1", [DAVE]))[0].rating).toBe(640);
+  });
+  test("a visitor who isn't signed in can't use it, and silly ratings are refused", async () => {
+    await as(null, async () => {
+      await expect(db.query("select * from puzzle_rank")).rejects.toThrow(/permission denied/);
+    });
+    await as(ALICE, async () => {
+      await expect(db.query("insert into puzzle_rank (user_id, rating, played, data) values ($1, 99999, 1, '{}')", [ALICE])).rejects.toThrow();
+    });
+  });
+  test("deleting the account deletes it", async () => {
+    await as(DAVE, () => db.query("select delete_my_account()"));
+    expect(await rows("select 1 from puzzle_rank where user_id = $1", [DAVE])).toHaveLength(0);
   });
 });

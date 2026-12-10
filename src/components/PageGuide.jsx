@@ -30,7 +30,7 @@ const LINES = {
   puzzles: [
     "Sweetheart's waiting. Pick how you want to train.",
     "One puzzle a day keeps the blunders away.",
-    "Ranked puzzles move with you: solve one and the next gets harder.",
+    "Puzzle Rank finds your level: solve one and your rating climbs.",
     "Feeling fast? Puzzle Rush is right there.",
   ],
   learn: [
