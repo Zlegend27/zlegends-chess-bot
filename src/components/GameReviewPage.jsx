@@ -6,7 +6,7 @@ import { getUiTheme } from "../utils/uiTheme";
 import { overlayOpen } from "../utils/routes";
 import { loadSetting, saveSetting } from "../utils/storage";
 import { parsePgnHeaders } from "../utils/pgn";
-import { SITES, cleanUsername, parseGameLink, fetchChessComGames, fetchLichessGames, fetchLichessGame, findChessComGame, fetchAccountStats } from "../utils/gameImport";
+import { SITES, cleanUsername, parseGameLink, fetchChessComGames, fetchLichessGames, fetchLichessGame, findChessComGame, fetchAccountStats, fetchSpeedGames } from "../utils/gameImport";
 import { GameRow } from "./GameHistoryPage";
 
 /* The last few games sit in the Zlegend2700 tab for a quick review (all of
@@ -77,38 +77,58 @@ function RecordBar({ win, loss, draw, T }) {
   );
 }
 
-/* A player's account at a glance: ratings by speed and the all-time record
-   (from the site's own public profile, when there is one), then how the
-   games listed here went, overall and by colour. */
-function StatsCard({ account, games, rating, T }) {
-  const done = (games || []).filter((g) => g.outcome === "win" || g.outcome === "loss" || g.outcome === "draw");
+/* How a game ended, in a few words (ending codes from gameImport.js). */
+const HOW = { checkmate: "checkmate", resignation: "resignation", time: "on time", abandonment: "abandoned", stalemate: "stalemate", agreement: "agreed", repetition: "repetition", insufficient: "not enough pieces" };
+const SPEED_LABEL = { ultraBullet: "UltraBullet", bullet: "Bullet", blitz: "Blitz", rapid: "Rapid", classical: "Classical", daily: "Daily", correspondence: "Daily" };
+const speedOf = (g) => (g.speed === "correspondence" ? "daily" : g.speed);
+const avg = (xs) => (xs.length ? Math.round(xs.reduce((a, b) => a + b, 0) / xs.length) : null);
+const most = (xs) => { const c = {}; for (const x of xs) if (x) c[x] = (c[x] || 0) + 1; const top = Object.entries(c).sort((a, b) => b[1] - a[1])[0]; return top ? top[0] : null; };
+
+/* Stats for one time control (or all): rating, record, and what the listed
+   games show (form, rating change, accuracy, opponents, length, endings). */
+function SpeedStats({ speed, rating, games, T }) {
   const colorOf = (g) => g.color ?? g.playerColor;
+  const done = games.filter((g) => g.outcome === "win" || g.outcome === "loss" || g.outcome === "draw");
   const by = (list) => ({ win: list.filter((g) => g.outcome === "win").length, loss: list.filter((g) => g.outcome === "loss").length, draw: list.filter((g) => g.outcome === "draw").length });
-  const all = by(done), white = by(done.filter((g) => colorOf(g) === 1)), black = by(done.filter((g) => colorOf(g) === -1));
   const n = (r) => r.win + r.loss + r.draw;
-  const record = account?.record;
-  if (!account?.ratings?.length && !record && !done.length && rating == null) return null;
+  const recent = by(done), white = by(done.filter((g) => colorOf(g) === 1)), black = by(done.filter((g) => colorOf(g) === -1));
+  /* Newest first in the list: form reads oldest to newest, left to right. */
+  const form = done.slice(0, 10).reverse();
+  const mine = (g) => (colorOf(g) === 1 ? g.whiteElo : colorOf(g) === -1 ? g.blackElo : null);
+  const myRatings = done.map(mine).filter(Number.isFinite);
+  const change = myRatings.length >= 2 ? myRatings[0] - myRatings[myRatings.length - 1] : null;
+  const accuracy = avg(done.map((g) => (g.siteAccuracy ? (colorOf(g) === 1 ? g.siteAccuracy.white : g.siteAccuracy.black) : null)).filter(Number.isFinite));
+  const opp = avg(done.map((g) => g.opponentElo).filter(Number.isFinite));
+  const length = avg(done.map((g) => Math.ceil((g.plies || 0) / 2)).filter((x) => x > 0));
+  const winHow = most(done.filter((g) => g.outcome === "win").map((g) => g.how));
+  const lossHow = most(done.filter((g) => g.outcome === "loss").map((g) => g.how));
+  const record = rating?.record;
+  const facts = [
+    change != null && ["Rating change", `${change >= 0 ? "+" : "−"}${Math.abs(change)}`, change >= 0 ? "statWin" : "statLoss"],
+    accuracy != null && ["Avg accuracy", `${accuracy}%`],
+    opp != null && ["Avg opponent", String(opp)],
+    length != null && ["Avg length", `${length} moves`],
+    winHow && ["Most wins by", HOW[winHow] ?? winHow],
+    lossHow && ["Most losses by", HOW[lossHow] ?? lossHow],
+  ].filter(Boolean);
   return (
-    <section className="statsCard" aria-label="Stats">
-      {(account?.ratings?.length > 0 || rating != null || account?.puzzle) && (
-        <div className="statChips">
-          {rating != null && <span className="statChip"><b>~{rating}</b> Elo</span>}
-          {account?.ratings?.map((r) => (
-            <span key={r.label} className="statChip" title={r.best ? `Best ${r.best}` : undefined}><b>{r.rating}</b> {r.label}</span>
-          ))}
-          {account?.puzzle && <span className="statChip"><b>{account.puzzle}</b> Puzzles</span>}
+    <div className="flex flex-col gap-3">
+      {rating && (
+        <div className="statRatingRow">
+          <span><span className="statRating">{rating.rating}</span> <span className={T.dimText}>{rating.label}</span></span>
+          <span className={"text-xs " + T.dimText}>{[rating.best && `best ${rating.best}`, rating.games && `${rating.games.toLocaleString()} games`].filter(Boolean).join(" · ")}</span>
         </div>
       )}
-      {record && (
+      {record && n(record) > 0 && (
         <div className="flex flex-col gap-1">
-          <div className="statHead"><span>All-time record</span><span className="statBig">{pct(record.win, n(record))}% wins</span></div>
+          <div className="statHead"><span>All-time {speed === "all" ? "record" : SPEED_LABEL[speed]}</span><span className="statBig">{pct(record.win, n(record))}% wins</span></div>
           <RecordBar {...record} T={T} />
         </div>
       )}
       {done.length > 0 && (
         <div className="flex flex-col gap-1">
-          <div className="statHead"><span>Last {done.length} game{done.length === 1 ? "" : "s"}</span><span className="statBig">{pct(all.win, n(all))}% wins</span></div>
-          <RecordBar {...all} T={T} />
+          <div className="statHead"><span>Last {done.length} game{done.length === 1 ? "" : "s"}</span><span className="statBig">{pct(recent.win, n(recent))}% wins</span></div>
+          <RecordBar {...recent} T={T} />
           {(n(white) > 0 || n(black) > 0) && (
             <div className={"mt-1 flex justify-between text-xs " + T.dimText}>
               <span>As White: <b className={T.ink}>{n(white) ? `${pct(white.win, n(white))}%` : "–"}</b> of {n(white)}</span>
@@ -116,6 +136,81 @@ function StatsCard({ account, games, rating, T }) {
             </div>
           )}
         </div>
+      )}
+      {form.length > 1 && (
+        <div className="flex items-center justify-between gap-2">
+          <span className="statHead"><span>Form</span></span>
+          <span className="statForm" aria-label={`Last ${form.length}, oldest first: ${form.map((g) => g.outcome).join(", ")}`}>
+            {form.map((g, i) => <i key={i} className={g.outcome} />)}
+          </span>
+        </div>
+      )}
+      {facts.length > 0 && (
+        <dl className="statFacts">
+          {facts.map(([k, v, cls]) => <div key={k}><dt>{k}</dt><dd className={cls}>{v}</dd></div>)}
+        </dl>
+      )}
+      {!rating && !done.length && <p className={"m-0 text-sm " + T.dimText}>No games here yet.</p>}
+    </div>
+  );
+}
+
+/* A player's stats: a tab per time control they play (the one with the
+   most games first), plus All. Folds away with Hide, remembered. */
+function StatsCard({ account, games, rating, site, name, T }) {
+  const [hidden, setHidden] = useState(() => !!loadSetting("reviewStatsHidden", false));
+  const toggle = () => setHidden((h) => { saveSetting("reviewStatsHidden", !h); return !h; });
+  const list = games || [];
+  /* Time controls: from the account (with game counts), else from the games. */
+  const speeds = (() => {
+    const fromAccount = (account?.ratings ?? []).map((r) => ({ id: r.speed, label: r.label, games: r.games }));
+    const counts = {};
+    for (const g of list) { const sp = speedOf(g); if (sp) counts[sp] = (counts[sp] || 0) + 1; }
+    for (const [id, c] of Object.entries(counts)) if (!fromAccount.some((x) => x.id === id)) fromAccount.push({ id, label: SPEED_LABEL[id] ?? id, games: c });
+    return fromAccount.filter((x) => x.games > 0).sort((a, b) => b.games - a.games);
+  })();
+  const [pick, setPick] = useState(null);
+  const speed = pick ?? speeds[0]?.id ?? "all";
+  /* A time control with few games in the main list (its newest games are
+     mostly another speed): fetch that speed's own latest games for its stats. */
+  const [more, setMore] = useState({});
+  const fewListed = speed !== "all" && list.filter((g) => speedOf(g) === speed).length < 10;
+  useEffect(() => {
+    if (!site || !name || !fewListed || more[speed] !== undefined) return;
+    setMore((m) => ({ ...m, [speed]: "loading" }));
+    fetchSpeedGames(site, name, speed).then((r) => setMore((m) => ({ ...m, [speed]: r.games ?? [] })));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [site, name, speed, fewListed]);
+  const tabs = speeds.length > 1 ? [...speeds, { id: "all", label: "All" }] : speeds;
+  if (!list.length && !speeds.length && rating == null) return null;
+  const listed = speed === "all" ? list : list.filter((g) => speedOf(g) === speed);
+  const extra = more[speed];
+  const shownGames = Array.isArray(extra) && extra.length > listed.length ? extra : listed;
+  const speedRating = account?.ratings?.find((r) => r.speed === speed)
+    ?? (speed === "all" && rating != null ? { rating, label: "Elo" } : null);
+  const allRecord = speed === "all" ? account?.record : null;
+  return (
+    <section className="statsCard" aria-label="Stats">
+      <div className="flex items-center justify-between">
+        <h3 className={"m-0 text-sm font-bold " + T.ink}>Stats</h3>
+        <button type="button" className="statsToggle" onClick={toggle} aria-expanded={!hidden}>{hidden ? "Show" : "Hide"}</button>
+      </div>
+      {!hidden && (
+        <>
+          {tabs.length > 0 && (
+            <div className="statTabs" role="tablist" aria-label="Time control">
+              {tabs.map((t) => (
+                <button key={t.id} type="button" role="tab" aria-selected={t.id === speed} onClick={() => setPick(t.id)}>
+                  {t.label}{t.id !== "all" && <span>{t.games >= 1000 ? `${Math.round(t.games / 100) / 10}k` : t.games}</span>}
+                </button>
+              ))}
+            </div>
+          )}
+          {extra === "loading" && <p className={"m-0 text-xs " + T.dimText} role="status">Loading your {SPEED_LABEL[speed] ?? speed} games…</p>}
+          <SpeedStats key={speed} speed={speed} T={T} games={shownGames}
+            rating={speed === "all" ? (rating != null ? { rating, label: "Elo", record: null } : allRecord ? { label: "All", record: allRecord } : null) : speedRating} />
+          {account?.puzzle && speed === "all" && <p className={"m-0 text-xs " + T.dimText}>Puzzle rating: <b className={T.ink}>{account.puzzle}</b></p>}
+        </>
       )}
     </section>
   );
@@ -303,7 +398,7 @@ export default function GameReviewPage({ onBack, sweetheart, onReview, onImport,
               </div>
             </form>}
             {siteError && <p role="alert" className="pasteError m-0 text-[13px] font-bold leading-relaxed">{siteError}</p>}
-            {list && !editing && <StatsCard account={accounts[site]} games={list.games} T={T} />}
+            {list && !editing && <StatsCard key={site + list.name} site={site} name={list.name} account={accounts[site]} games={list.games} T={T} />}
             {list && (
               <div>
                 {list.games.length === 0

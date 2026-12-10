@@ -1164,3 +1164,25 @@ html.noZoom, html.noZoom body, html.noZoom .tactica{ touch-action:pan-x pan-y; }
 .homeMore summary:hover{ color:var(--cyan); }
 .homeMore nav{ display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:0 12px; max-width:280px; margin:0 auto; }
 :root[data-theme="sweetheart"] .homeFooter a:hover, :root[data-theme="sweetheart"] .homeMore summary:hover{ color:var(--sh-lteal); }
+
+/* Stats card parts: time-control tabs, the rating line, form dots, facts. */
+.statsToggle{ border:0; background:transparent; color:var(--cyan); font:700 12px var(--font-body); cursor:pointer; padding:6px 4px; min-height:32px; }
+.statTabs{ display:flex; flex-wrap:wrap; gap:6px; }
+.statTabs button{ display:inline-flex; align-items:center; gap:6px; border:1px solid #8B2FC966; background:transparent; color:var(--liliac);
+  border-radius:var(--r-pill); padding:4px 10px; min-height:32px; font:700 12px var(--font-body); cursor:pointer; }
+.statTabs button span{ font-weight:400; opacity:.75; font-size:11px; }
+.statTabs button[aria-selected="true"]{ background:#3EE7F51F; border-color:var(--cyan); color:var(--cyan); }
+.statRatingRow{ display:flex; align-items:baseline; justify-content:space-between; gap:8px; flex-wrap:wrap; }
+.statRating{ font-family:var(--font-display); font-size:26px; line-height:1; color:var(--white); }
+.statForm{ display:inline-flex; gap:4px; }
+.statForm i{ display:block; width:14px; height:14px; border-radius:4px; background:#9C93B8; }
+.statForm i.win{ background:#4ADE80; } .statForm i.loss{ background:#FF6B78; }
+.statFacts{ display:grid; grid-template-columns:repeat(2, minmax(0,1fr)); gap:8px; margin:0; }
+.statFacts div{ padding:6px 8px; border-radius:var(--r-sm); background:#00000026; }
+.statFacts dt{ font-size:11px; font-weight:700; color:var(--dim); }
+.statFacts dd{ margin:0; font-size:14px; font-weight:800; color:var(--white); }
+:root[data-theme="sweetheart"] .statTabs button{ border-color:#F06BAE66; color:var(--sh-link); }
+:root[data-theme="sweetheart"] .statTabs button[aria-selected="true"]{ background:#0E7C861A; border-color:var(--sh-lteal); color:var(--sh-lteal); }
+:root[data-theme="sweetheart"] .statRating, :root[data-theme="sweetheart"] .statFacts dd{ color:var(--sh-text); }
+:root[data-theme="sweetheart"] .statFacts div{ background:#F06BAE0D; }
+:root[data-theme="sweetheart"] .statsToggle{ color:var(--sh-lteal); }
