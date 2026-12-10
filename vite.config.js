@@ -26,6 +26,10 @@ export default defineConfig({
      problem can be tied to the version that had it. */
   define: { __APP_VERSION__: JSON.stringify(new Date().toISOString().slice(0, 16)) },
   build: {
+    /* dist/.vite/manifest.json: which files each page's code is in, so
+       scripts/prerender.mjs can have every page start downloading its own
+       code alongside the app's (it deletes the manifest afterwards). */
+    manifest: true,
     rolldownOptions: {
       output: {
         /* three.js (Chess Tactica's 3D) gets its own chunk with a fixed

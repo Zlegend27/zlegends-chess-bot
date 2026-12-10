@@ -10,14 +10,52 @@ import { getPieceSet } from "../utils/pieceSets";
 import { useBestMove, scoreLabel } from "../utils/useBestMove";
 import { loadSetting, saveSetting } from "../utils/storage";
 import { useBoardSketch } from "../hooks/useBoardSketch";
+import { checkFen } from "../utils/fenCheck";
 
 /* Play with yourself: one person moves both sides, to try out their own
    ideas. First a choice of board (the normal one here, or Chess Tactica's
    3D one), then the board: undo, flip, start over, and Analysis, which
-   draws Stockfish's best move for whoever is to move. The moves are kept
-   on the device, so an idea survives leaving the page. */
+   draws Stockfish's best move for whoever is to move. Set up puts any
+   position on the board (place or remove pieces, clear it, paste a FEN)
+   and play goes on from there. The position and moves are kept on the
+   device, so an idea survives leaving the page. */
 const SAVE = "selfPlayMoves";
-const QUEEN = 5;
+const QUEEN = 5, KING = 6;
+const STANDARD = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
+const LETTERS = ".pnbrqk";
+
+/** The 64 squares (0 = a1) of a FEN as the engine's piece numbers, and its side to move. */
+function boardOf(fen) {
+  const e = createEngine();
+  e.loadFen(fen);
+  return { board: Array.from({ length: 64 }, (_, i) => e.pieceAt(i)), side: e.getSide() };
+}
+/** A FEN for a set-up board. Castling is allowed where king and rook are
+ *  still on their starting squares; there's no en passant. */
+function fenOf(board, side) {
+  const rows = [];
+  for (let r = 7; r >= 0; r--) {
+    let row = "", empty = 0;
+    for (let f = 0; f < 8; f++) {
+      const p = board[r * 8 + f];
+      if (!p) { empty++; continue; }
+      if (empty) { row += empty; empty = 0; }
+      const ch = LETTERS[Math.abs(p)];
+      row += p > 0 ? ch.toUpperCase() : ch;
+    }
+    rows.push(row + (empty || ""));
+  }
+  const at = (i, p) => board[i] === p;
+  const castle = (at(4, KING) && at(7, 4) ? "K" : "") + (at(4, KING) && at(0, 4) ? "Q" : "")
+    + (at(60, -KING) && at(63, -4) ? "k" : "") + (at(60, -KING) && at(56, -4) ? "q" : "");
+  return `${rows.join("/")} ${side === 1 ? "w" : "b"} ${castle || "-"} - 0 1`;
+}
+/** The saved game: where it started (null = the normal start) and the moves. */
+function loadSaved() {
+  const saved = loadSetting(SAVE, []);
+  if (Array.isArray(saved)) return { start: null, moves: saved };
+  return { start: typeof saved?.start === "string" ? saved.start : null, moves: Array.isArray(saved?.moves) ? saved.moves : [] };
+}
 
 export default function SelfPlayPage({ pieceSetId, boardVars, sweetheart, onBack, onTactica }) {
   const [board, setBoard] = useState(false);
@@ -48,21 +86,29 @@ export default function SelfPlayPage({ pieceSetId, boardVars, sweetheart, onBack
 function SelfBoard({ pieceSetId, boardVars, sweetheart, onBack }) {
   const T = getUiTheme(sweetheart);
   const engRef = useRef(null);
-  /* The moves so far, replayed into a fresh engine on first open. */
-  const [moves, setMoves] = useState(() => {
-    const eng = createEngine();
-    eng.reset();
-    const saved = loadSetting(SAVE, []);
+  /* Where the game started: null for the normal start, or a set-up FEN. */
+  const [start, setStart] = useState(() => loadSaved().start);
+  /* The saved game, replayed into a fresh engine. */
+  const replay = (saved) => {
+    const e = createEngine();
+    try { if (saved.start) e.loadFen(saved.start); else e.reset(); } catch { e.reset(); }
     const played = [];
-    for (const san of Array.isArray(saved) ? saved : []) {
-      const m = eng.legalMoves().find((x) => eng.sanOf(x) === san);
+    for (const san of saved.moves) {
+      const m = e.legalMoves().find((x) => e.sanOf(x) === san);
       if (m === undefined) break;
-      eng.make(m);
+      e.make(m);
       played.push(san);
     }
-    engRef.current = eng;
+    return { e, played };
+  };
+  const [moves, setMoves] = useState(() => {
+    const { e, played } = replay(loadSaved());
+    engRef.current = e;
     return played;
   });
+  /* The engine lives in a ref; if it's ever empty while the game state
+     survives (a hot reload while developing), rebuild it from that state. */
+  if (!engRef.current) engRef.current = replay({ start, moves }).e;
   const eng = engRef.current;
   const [selected, setSelected] = useState(-1);
   const [targets, setTargets] = useState([]);
@@ -75,6 +121,8 @@ function SelfBoard({ pieceSetId, boardVars, sweetheart, onBack }) {
      moves is left to the tap handling. */
   const [drag, setDrag] = useState(null);
   const boardRef = useRef(null);
+  /* Set up: { board (64 piece numbers), side, tool (a piece, or 0 to remove), error, paste (text or null) }. */
+  const [setup, setSetup] = useState(null);
 
   const fen = eng.fen();
   const result = gameResult(eng);
@@ -87,7 +135,7 @@ function SelfBoard({ pieceSetId, boardVars, sweetheart, onBack }) {
     ...sketch.arrows.map((a) => ({ ...a, color: "#F0902A" })),
   ];
 
-  const keep = (list) => { setMoves(list); saveSetting(SAVE, list); };
+  const keep = (list, from = start) => { setMoves(list); saveSetting(SAVE, { start: from, moves: list }); };
   const clearPick = () => { setSelected(-1); setTargets([]); };
 
   const make = (move) => {
@@ -100,6 +148,7 @@ function SelfBoard({ pieceSetId, boardVars, sweetheart, onBack }) {
   };
 
   const onSquare = (i64) => {
+    if (setup) { placeOn(i64); return; }
     if (promo || result) return;
     const legal = eng.legalMoves();
     const sq120 = M64TO120[i64];
@@ -125,7 +174,7 @@ function SelfBoard({ pieceSetId, boardVars, sweetheart, onBack }) {
     return (flipped ? row : 7 - row) * 8 + (flipped ? 7 - col : col);
   };
   const onPointerDown = (e) => {
-    if (promo || result || e.button > 0) return;
+    if (setup || promo || result || e.button > 0) return;
     const sq = squareAt(e.clientX, e.clientY);
     const p = sq >= 0 ? eng.pieceAt(sq) : 0;
     if (p === 0 || Math.sign(p) !== eng.getSide()) return;
@@ -170,15 +219,49 @@ function SelfBoard({ pieceSetId, boardVars, sweetheart, onBack }) {
     keep(moves.slice(0, -1));
   };
   const restart = () => {
-    eng.reset();
+    if (start) eng.loadFen(start); else eng.reset();
     setPromo(null);
     clearPick();
     setLastMove(null);
     keep([]);
   };
 
+  /* ---- Set up ---- */
+  const openSetup = () => { setAnalysing(false); clearPick(); setPromo(null); setSetup({ ...boardOf(fen), tool: 1, error: "", paste: null }); };
+  const placeOn = (i64) => setSetup((st) => {
+    const board = [...st.board];
+    const { tool } = st;
+    if (tool && Math.abs(tool) === 1 && (i64 < 8 || i64 >= 56)) return { ...st, error: "Pawns can't stand on the first or last row." };
+    if (!tool || board[i64] === tool) board[i64] = 0;
+    else {
+      /* One king a side: placing a king moves it. */
+      if (Math.abs(tool) === KING) board.forEach((p, i) => { if (p === tool) board[i] = 0; });
+      board[i64] = tool;
+    }
+    return { ...st, board, error: "" };
+  });
+  const applyPaste = () => setSetup((st) => {
+    const checked = checkFen(st.paste);
+    if (checked.error) return { ...st, error: checked.error };
+    return { ...st, ...boardOf(checked.fen), paste: null, error: "" };
+  });
+  const playFromSetup = () => {
+    const checked = checkFen(fenOf(setup.board, setup.side));
+    if (checked.error) { setSetup((st) => ({ ...st, error: checked.error })); return; }
+    const from = checked.fen === STANDARD ? null : checked.fen;
+    if (from) eng.loadFen(from); else eng.reset();
+    setStart(from);
+    setLastMove(null);
+    clearPick();
+    keep([], from);
+    setSetup(null);
+  };
+  /* While setting up, the board shows the set-up pieces instead of the game. */
+  const shown = setup ? { pieceAt: (i) => setup.board[i], fen: () => "setup", inCheckNow: () => false, legalMoves: () => [], getSide: () => setup.side } : eng;
+
   const toMove = eng.getSide() === 1 ? "White" : "Black";
-  const status = result
+  const status = setup ? "Set up a position"
+    : result
     ? `${result.reason}${result.winner ? `, ${result.winner === 1 ? "White" : "Black"} wins` : ""} ${result.text}`
     : `${toMove} to move${eng.inCheckNow() ? ", in check" : ""}`;
   const analysisLine = !analysing || result ? null
@@ -205,8 +288,8 @@ function SelfBoard({ pieceSetId, boardVars, sweetheart, onBack }) {
         </div>
         <div ref={boardRef} className="selfPlayBoard" style={{ position: "relative", touchAction: "none" }}
           onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={() => { setDrag(null); clearPick(); }}>
-          <LessonBoard eng={eng} orientation={flipped ? "black" : "white"} selected={selected} targets={targets}
-            lastMove={lastMove} onSquare={onSquare} pieceSetId={pieceSetId} arrows={arrows} circles={sketch.marks} mateEffect />
+          <LessonBoard eng={shown} orientation={flipped ? "black" : "white"} selected={setup ? -1 : selected} targets={setup ? [] : targets}
+            lastMove={setup ? null : lastMove} onSquare={onSquare} pieceSetId={pieceSetId} arrows={setup ? [] : arrows} circles={setup ? [] : sketch.marks} mateEffect={!setup} />
           {dragPiece !== 0 && (() => {
             const r = boardRef.current.getBoundingClientRect(), size = r.width / 8;
             return (
@@ -226,9 +309,16 @@ function SelfBoard({ pieceSetId, boardVars, sweetheart, onBack }) {
             </div>
           )}
         </div>
+        {setup && (
+          <SetupPanel setup={setup} setSetup={setSetup} pieceSetId={pieceSetId} T={T}
+            onClear={() => setSetup((st) => ({ ...st, board: Array(64).fill(0), error: "" }))}
+            onStandard={() => setSetup((st) => ({ ...st, ...boardOf(STANDARD), error: "" }))}
+            onPaste={applyPaste} onPlay={playFromSetup} onCancel={() => setSetup(null)} />
+        )}
+        {!setup && <>
         <div className="sketchBar">
           {sketched && <button type="button" className="sketchBtn" onClick={sketch.clear}>Clear</button>}
-          <button type="button" className={"sketchBtn" + (sketch.pen ? " on" : "")} aria-pressed={sketch.pen}
+          <button type="button" className={"sketchBtn sketchPen" + (sketch.pen ? " on" : "")} aria-pressed={sketch.pen}
             title="Draw arrows and circles without moving pieces (on a computer: right-click and drag)"
             onClick={() => sketch.setPen((p) => !p)}>
             <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04a1 1 0 0 0 0-1.41l-2.34-2.34a1 1 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z" /></svg>
@@ -242,6 +332,7 @@ function SelfBoard({ pieceSetId, boardVars, sweetheart, onBack }) {
           <button type="button" className={btn} onClick={undo} disabled={!moves.length}>Undo</button>
           <button type="button" className={btn} onClick={() => setFlipped((f) => !f)}>Flip</button>
           <button type="button" className={btn} onClick={restart} disabled={!moves.length}>Start over</button>
+          <button type="button" className={btn} onClick={openSetup}>Set up</button>
         </div>
         {moves.length > 0 && (
           <ol className={"m-0 grid max-h-40 list-none grid-cols-[auto_1fr_1fr] gap-x-3 overflow-y-auto p-0 text-sm " + T.ink} style={{ fontFamily: "var(--font-mono)" }} aria-label="Moves">
@@ -254,6 +345,57 @@ function SelfBoard({ pieceSetId, boardVars, sweetheart, onBack }) {
             ))}
           </ol>
         )}
+        </>}
+      </div>
+    </div>
+  );
+}
+
+/* The set-up tools: a piece to place (tap a square; tap it again, or use
+   the eraser, to take it off), whose move it is, clear, the normal start,
+   paste a FEN, then play from there. */
+function SetupPanel({ setup, setSetup, pieceSetId, T, onClear, onStandard, onPaste, onPlay, onCancel }) {
+  const set = getPieceSet(pieceSetId);
+  const tool = (p) => (
+    <button key={p} type="button" aria-pressed={setup.tool === p} onClick={() => setSetup((st) => ({ ...st, tool: p }))}
+      aria-label={p ? `${p > 0 ? "White" : "Black"} ${["", "pawn", "knight", "bishop", "rook", "queen", "king"][Math.abs(p)]}` : "Remove pieces"}
+      className={`flex aspect-square min-h-11 w-full items-center justify-center rounded-lg border-2 p-0 ${setup.tool === p ? "border-yellow" : "border-transparent"} bg-[var(--boardLight)] text-[#2A1A40] focus-visible:outline-none focus-visible:ring-2 ${T.ring}`}>
+      {p ? <img src={set.svgUrl(Math.abs(p), p > 0)} alt="" className="block h-auto w-[82%]" draggable="false" />
+        : <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M16.24 3.56l4.95 4.94c.78.79.78 2.05 0 2.84L12 20.53a4.01 4.01 0 0 1-5.66 0L2.81 17c-.78-.79-.78-2.05 0-2.84l10.6-10.6c.79-.78 2.05-.78 2.83 0zM4.22 15.58l3.54 3.53c.78.79 2.04.79 2.83 0l3.53-3.53-4.95-4.95-4.95 4.95z" /></svg>}
+    </button>
+  );
+  return (
+    <div className={`flex flex-col gap-3 rounded-2xl border ${T.cardBorder} ${T.panelBg} p-3`}>
+      <p className={"m-0 text-sm " + T.dimText}>Pick a piece, then tap squares to place it. Tap a piece again to take it off.</p>
+      <div className="grid grid-cols-7 gap-1.5" role="group" aria-label="Piece to place">
+        {[1, 2, 3, 4, 5, 6].map(tool)}{tool(0)}
+        {[-1, -2, -3, -4, -5, -6].map(tool)}
+      </div>
+      <div className="flex flex-wrap gap-2" role="group" aria-label="Side to move">
+        {[1, -1].map((side) => (
+          <button key={side} type="button" className={setup.side === side ? "btn gold" : "btn ghost"} aria-pressed={setup.side === side}
+            onClick={() => setSetup((st) => ({ ...st, side }))}>{side === 1 ? "White to move" : "Black to move"}</button>
+        ))}
+      </div>
+      <div className="flex flex-wrap gap-2">
+        <button type="button" className="btn ghost" onClick={onClear}>Clear board</button>
+        <button type="button" className="btn ghost" onClick={onStandard}>Starting position</button>
+        <button type="button" className="btn ghost" onClick={() => setSetup((st) => ({ ...st, paste: st.paste == null ? "" : null, error: "" }))}>Paste position</button>
+      </div>
+      {setup.paste != null && (
+        <div className="flex flex-col gap-2">
+          <label className={"text-sm font-bold " + T.ink} htmlFor="selfFen">Position (FEN)</label>
+          <textarea id="selfFen" className="modalInput mono" rows={2} spellCheck={false} autoCapitalize="off" value={setup.paste}
+            placeholder="rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1"
+            onChange={(e) => setSetup((st) => ({ ...st, paste: e.target.value }))} />
+          <p className={"m-0 text-xs " + T.dimText}>From Chess.com or Lichess: Share or Export, then copy the FEN.</p>
+          <button type="button" className="btn" onClick={onPaste} disabled={!setup.paste.trim()}>Put it on the board</button>
+        </div>
+      )}
+      {setup.error && <p role="alert" className="pasteError m-0 text-sm font-bold">{setup.error}</p>}
+      <div className="flex flex-wrap gap-2">
+        <button type="button" className="btn gold" style={{ flex: 1 }} onClick={onPlay}>Play from here</button>
+        <button type="button" className="btn ghost" onClick={onCancel}>Cancel</button>
       </div>
     </div>
   );

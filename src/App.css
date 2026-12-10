@@ -1067,3 +1067,11 @@ html.noZoom, html.noZoom body, html.noZoom .tactica{ touch-action:pan-x pan-y; }
   .selfPlayBoard{ margin-inline:calc(50% - 50vw); }
   .selfPlayBoard .board{ width:100vw; border-left-width:0; border-right-width:0; border-radius:0; outline:none; }
 }
+
+/* With a mouse, right-click draws (useBoardSketch.js), so the Draw pen is
+   only for touch screens. Clear stays when there's something to clear; an
+   empty bar takes no room. */
+@media (hover: hover) and (pointer: fine){
+  .sketchPen{ display:none; }
+  .sketchBar:not(:has(.sketchBtn:not(.sketchPen))){ display:none; }
+}

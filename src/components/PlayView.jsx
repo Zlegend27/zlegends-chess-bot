@@ -271,7 +271,7 @@ export default function PlayView({ mateFxProps, rechecking, betterMoveLine, rank
               computer; the pen on a phone). */}
           <div className="sketchBar">
             {sketched && <button type="button" className="sketchBtn" onClick={sketch.clear}>Clear</button>}
-            <button type="button" className={"sketchBtn" + (sketch.pen ? " on" : "")} aria-pressed={sketch.pen}
+            <button type="button" className={"sketchBtn sketchPen" + (sketch.pen ? " on" : "")} aria-pressed={sketch.pen}
               title="Draw arrows and circles without moving pieces (on a computer: right-click and drag)"
               onClick={() => sketch.setPen((p) => !p)}>
               <PenIcon /> {sketch.pen ? "Drawing: drag for arrows, tap to circle" : "Draw"}

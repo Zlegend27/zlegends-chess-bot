@@ -1,11 +1,12 @@
-import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
+import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { courseForPath, coursePath } from "../data/openingPages";
+import { lazyPage, loadOpeningTrainer } from "../pageLoaders";
 import { courseById } from "../data/openingCourses";
 import { titleFor } from "../utils/routes";
 import StarField from "./StarField";
 import LessonPlayer from "./LessonPlayer";
 /* Lazy: the Opening Trainer and its move trees load only when opened. */
-const OpeningTrainer = lazy(() => import("./openings/OpeningTrainer"));
+const OpeningTrainer = lazyPage(loadOpeningTrainer);
 import { LESSONS } from "../data/lessons";
 import { PUBLISHED_GUIDES } from "../data/guides";
 import PixelAvatar, { ZBLINDFOLD, ZBLINDFOLD_PAL } from "./PixelAvatar";

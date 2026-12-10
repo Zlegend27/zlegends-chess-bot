@@ -9,7 +9,7 @@
    Vercel serves these files before its rewrites ("cleanUrls" in
    vercel.json: /puzzles is dist/puzzles.html); addresses without a file
    still reach the app through the rewrites there. */
-import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
+import { readFileSync, writeFileSync, mkdirSync, existsSync, rmSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { SEO_PAGES, SITE, LINK_TEXT } from "../src/data/seoPages.js";
@@ -46,6 +46,48 @@ function structuredData(page) {
   }];
 }
 
+/* Each page's own code (loaded on demand by App.jsx) starts downloading with
+   the app's instead of after it. Without this a first visit showed the
+   header over an empty page for a moment while that code came in. */
+const manifestFile = join(dist, ".vite", "manifest.json");
+const manifest = existsSync(manifestFile) ? JSON.parse(readFileSync(manifestFile, "utf8")) : null;
+const PLAY = "src/components/PlayView.jsx";
+const PAGE_CODE = {
+  "/game": [PLAY], "/daily": [PLAY],
+  "/ranked": ["src/components/ModePages.jsx", PLAY], "/rush": ["src/components/ModePages.jsx", PLAY],
+  "/watch": ["src/components/ModePages.jsx", PLAY], "/openings": ["src/components/ModePages.jsx", PLAY],
+  "/puzzles": ["src/components/PuzzlesHomePage.jsx"],
+  "/leaderboard": ["src/components/LeaderboardPage.jsx"],
+  "/review": ["src/components/GameReviewPage.jsx"],
+  "/lessons": ["src/components/LessonsPage.jsx"],
+  "/blind": ["src/components/BlindTrainerPage.jsx"],
+  "/lobby": ["src/pvp/LobbyPage.jsx"],
+  "/practice": ["src/components/SelfPlayPage.jsx"],
+  "/tactica": ["src/tactica/TacticaPage.jsx"],
+  "/privacy": ["src/components/LegalPage.jsx"], "/terms": ["src/components/LegalPage.jsx"], "/accessibility": ["src/components/LegalPage.jsx"],
+  "/guides": ["src/components/GuidesPage.jsx"],
+};
+const codeFor = (path) => PAGE_CODE[path]
+  ?? (path.startsWith("/openings/") ? ["src/components/LessonsPage.jsx", "src/components/openings/OpeningTrainer.jsx"]
+    : path.startsWith("/guides/") ? PAGE_CODE["/guides"] : []);
+const alreadyLoaded = new Set([...template.matchAll(/(?:href|src)="\/(assets\/[^"]+?\.js)"/g)].map((m) => m[1]));
+function pageCode(path) {
+  if (!manifest) return [];
+  const sources = codeFor(path);
+  const files = new Set();
+  const add = (key) => {
+    const e = manifest[key];
+    if (!e || files.has(e.file)) return;
+    files.add(e.file);
+    (e.imports ?? []).forEach(add);
+  };
+  for (const s of sources) {
+    if (!manifest[s]) throw new Error(`prerender: ${s} isn't in the build manifest (renamed?)`);
+    add(s);
+  }
+  return [...files].filter((f) => f.endsWith(".js") && !alreadyLoaded.has(f));
+}
+
 function render(page) {
   const title = fullTitle(page);
   let html = template;
@@ -72,12 +114,13 @@ function render(page) {
   const head = [
     `<link rel="canonical" href="${urlOf(page.path)}" />`,
     `<meta property="og:url" content="${urlOf(page.path)}" />`,
+    ...pageCode(page.path).map((f) => `<link rel="modulepreload" crossorigin href="/${f}" />`),
     ...structuredData(page).map((d) => `<script type="application/ld+json">${JSON.stringify(d).replace(/</g, "\\u003c")}</script>`),
   ].join("\n    ");
   swap(/<\/head>/, `    ${head}\n  </head>`);
   const links = page.links.map((p) => `<a href="${p}">${esc(LINK_TEXT[p] ?? p)}</a>`).join(" ");
   const text = `<div class="seoText"><h1>${esc(page.heading)}</h1>${page.intro.map((p) => `<p>${esc(p)}</p>`).join("")}<nav aria-label="More on ${esc(SITE.name)}">${links}</nav></div>`;
-  swap(/<div id="shell"><header>([^<]*)<\/header><\/div>/, `<div id="shell"><header>$1</header>${text}</div>`);
+  swap(/<div id="shell"><header>([\s\S]*?)<\/header><\/div>/, `<div id="shell"><header>$1</header>${text}</div>`);
   return html;
 }
 
@@ -86,6 +129,9 @@ for (const page of SEO_PAGES) {
   mkdirSync(dirname(file), { recursive: true });
   writeFileSync(file, render(page));
 }
+
+/* The manifest is for this script only, not for serving. */
+if (manifest) rmSync(join(dist, ".vite"), { recursive: true, force: true });
 
 const today = new Date().toISOString().slice(0, 10);
 const sitemap = `<?xml version="1.0" encoding="UTF-8"?>

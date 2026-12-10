@@ -9,6 +9,7 @@ import { startTracking, trackError } from "./utils/track";
 import { startVitals } from "./utils/vitals";
 import { reloadIfStaleBuild } from "./utils/staleBuild";
 import { rememberInviteFromUrl } from "./utils/invite";
+import { loadPageFor } from "./pageLoaders";
 import "./index.css";
 
 /* Pages always come from the server first (vite.config.js), so the page is
@@ -57,10 +58,15 @@ class ErrorBoundary extends React.Component {
 const handoff = readHandoffLanding(window.location.search);
 if (!handoff) { startTracking(); startVitals(); }
 
-ReactDOM.createRoot(document.getElementById("root")).render(
+/* The page being opened gets its code before the app's first draw, so the
+   first thing drawn is the finished page, not the header over an empty page
+   (pageLoaders.js). The loading header stays up meanwhile; after 2.5 s the
+   app draws anyway. */
+const firstPage = handoff ? Promise.resolve() : loadPageFor(window.location.pathname);
+Promise.race([firstPage, new Promise((r) => setTimeout(r, 2500))]).then(() => ReactDOM.createRoot(document.getElementById("root")).render(
   <React.StrictMode>
     <ErrorBoundary>
       {handoff ? <HandoffLanding {...handoff} /> : <><App /><SignInSheet /></>}
     </ErrorBoundary>
   </React.StrictMode>,
-);
+));

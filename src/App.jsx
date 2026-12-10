@@ -44,21 +44,22 @@ import { getBoardColor } from "./utils/boardColors";
 import { saveGame } from "./utils/gameHistory";
 import { getDisplayName, setDisplayName } from "./utils/playerIdentity";
 import { submitRushScore } from "./utils/leaderboard";
-const LeaderboardPage = lazy(() => import("./components/LeaderboardPage"));
-const PuzzlesHomePage = lazy(() => import("./components/PuzzlesHomePage"));
-const LessonsPage = lazy(() => import("./components/LessonsPage"));
+import { loadLeaderboardPage, loadPuzzlesHomePage, loadLessonsPage, loadGameReviewPage, loadModePages, loadProfilePage, loadLegalPage, loadGuidesPage, loadGameHistoryPage, loadAvatarBuilderPage, loadSelfPlayPage, loadPlayView, loadBlindTrainerPage, loadLobbyPage , lazyPage } from "./pageLoaders";
+const LeaderboardPage = lazyPage(loadLeaderboardPage);
+const PuzzlesHomePage = lazyPage(loadPuzzlesHomePage);
+const LessonsPage = lazyPage(loadLessonsPage);
 const FeedbackModal = lazy(() => import("./components/FeedbackModal"));
-const GameReviewPage = lazy(() => import("./components/GameReviewPage"));
+const GameReviewPage = lazyPage(loadGameReviewPage);
 const AppPopups = lazy(() => import("./components/AppPopups"));
-const ModePages = lazy(() => import("./components/ModePages"));
-const ProfilePage = lazy(() => import("./components/ProfilePage"));
-const LegalPage = lazy(() => import("./components/LegalPage"));
-const GuidesPage = lazy(() => import("./components/GuidesPage"));
-const GameHistoryPage = lazy(() => import("./components/GameHistoryPage"));
-const AvatarBuilderPage = lazy(() => import("./components/AvatarBuilderPage"));
-const LobbyPage = lazy(() => import("./pvp/LobbyPage"));
-const SelfPlayPage = lazy(() => import("./components/SelfPlayPage"));
-const PlayView = lazy(() => import("./components/PlayView"));
+const ModePages = lazyPage(loadModePages);
+const ProfilePage = lazyPage(loadProfilePage);
+const LegalPage = lazyPage(loadLegalPage);
+const GuidesPage = lazyPage(loadGuidesPage);
+const GameHistoryPage = lazyPage(loadGameHistoryPage);
+const AvatarBuilderPage = lazyPage(loadAvatarBuilderPage);
+const LobbyPage = lazyPage(loadLobbyPage);
+const SelfPlayPage = lazyPage(loadSelfPlayPage);
+const PlayView = lazyPage(loadPlayView);
 import { syncRankBotToSupabase, fetchRankBotFromSupabase, logRankBotMove } from "./utils/rankBot";
 import { ENGINE_VERSION } from "./utils/version";
 import { OPENINGS } from "./utils/openings";
@@ -76,7 +77,7 @@ import "./App.css";
 
 /* Loaded on demand: blind mode brings its own parser/describer/speech
    stack, none of which the main board ever needs. */
-const BlindTrainerPage = lazy(() => import("./components/BlindTrainerPage"));
+const BlindTrainerPage = lazyPage(loadBlindTrainerPage);
 const TacticaPage = lazy(() => import("./tactica/TacticaPage"));
 
 const FILES = "abcdefgh";

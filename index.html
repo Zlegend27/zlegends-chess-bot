@@ -41,11 +41,22 @@
       html.shellLight, html.shellLight body { background: #FCEFDD; }
       #shell { font: 700 14px 'Trebuchet MS', 'Segoe UI', system-ui, sans-serif; color: #F4EFFF; }
       #shell header { box-sizing: border-box; height: calc(57px + env(safe-area-inset-top)); padding: env(safe-area-inset-top) 12px 0; display: flex; align-items: center; border-bottom: 1px solid #8B2FC955; background: #1D1038; }
+      /* Laid out like the app header (AppNav.jsx): the same feather in the same
+         spot, so the swap to the real header doesn't jump. */
+      #shell header .shellBar { display: flex; align-items: center; gap: 8px; width: 100%; max-width: 56rem; margin: 0 auto; }
+      #shell .shellName { display: none; font-size: 14px; }
+      @media (min-width: 640px) { #shell .shellName { display: inline; } }
       html.shellLight #shell { color: #4A1030; }
       html.shellLight #shell header { background: #FFF6E9; border-color: #F0A8C4; }
       /* Each page's own heading and lines (scripts/prerender.mjs), for
          search engines and the moment before the app loads. */
-      #shell .seoText { max-width: 32rem; margin: 0 auto; padding: 28px 16px; text-align: center; font-weight: 400; line-height: 1.55; }
+      /* It fades in only if the app is slow (1.6 s): on a normal load the
+         app replaces it first, so visitors never see it flash up and get
+         swapped (it looked like an old version of the site). It stays in
+         the page for search engines and appears for anyone still waiting. */
+      #shell .seoText { max-width: 32rem; margin: 0 auto; padding: 28px 16px; text-align: center; font-weight: 400; line-height: 1.55;
+        opacity: 0; animation: seoTextIn .3s 1.6s forwards; }
+      @keyframes seoTextIn { to { opacity: 1; } }
       #shell .seoText h1 { margin: 0 0 12px; font: 900 24px/1.2 'Arial Black', Impact, sans-serif; }
       #shell .seoText p { margin: 0 0 12px; color: #C9C2E8; }
       #shell .seoText nav { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 16px; margin-top: 8px; }
@@ -58,7 +69,7 @@
     </script>
   </head>
   <body>
-    <div id="root"><div id="shell"><header>Zlegend2700</header></div></div>
+    <div id="root"><div id="shell"><header><span class="shellBar"><svg width="30" height="30" viewBox="0 0 20 12" shape-rendering="crispEdges" aria-hidden="true"><rect x="17" y="0" width="1" height="1" fill="#150C24"/><rect x="18" y="0" width="2" height="1" fill="#7FE8C8"/><rect x="15" y="1" width="1" height="1" fill="#150C24"/><rect x="16" y="1" width="2" height="1" fill="#8FD9E8"/><rect x="18" y="1" width="1" height="1" fill="#2E8F73"/><rect x="19" y="1" width="1" height="1" fill="#7FE8C8"/><rect x="12" y="2" width="1" height="1" fill="#150C24"/><rect x="13" y="2" width="6" height="1" fill="#8FD9E8"/><rect x="19" y="2" width="1" height="1" fill="#150C24"/><rect x="9" y="3" width="1" height="1" fill="#150C24"/><rect x="10" y="3" width="8" height="1" fill="#8B93E8"/><rect x="18" y="3" width="1" height="1" fill="#150C24"/><rect x="6" y="4" width="1" height="1" fill="#150C24"/><rect x="7" y="4" width="7" height="1" fill="#8B93E8"/><rect x="14" y="4" width="1" height="1" fill="#FF6FD8"/><rect x="15" y="4" width="3" height="1" fill="#8B93E8"/><rect x="18" y="4" width="1" height="1" fill="#150C24"/><rect x="4" y="5" width="1" height="1" fill="#150C24"/><rect x="5" y="5" width="6" height="1" fill="#6B4FC9"/><rect x="11" y="5" width="1" height="1" fill="#FF6FD8"/><rect x="12" y="5" width="5" height="1" fill="#6B4FC9"/><rect x="17" y="5" width="1" height="1" fill="#150C24"/><rect x="3" y="6" width="1" height="1" fill="#150C24"/><rect x="4" y="6" width="5" height="1" fill="#6B4FC9"/><rect x="9" y="6" width="1" height="1" fill="#FF6FD8"/><rect x="10" y="6" width="6" height="1" fill="#6B4FC9"/><rect x="16" y="6" width="1" height="1" fill="#150C24"/><rect x="2" y="7" width="1" height="1" fill="#150C24"/><rect x="3" y="7" width="3" height="1" fill="#6B4FC9"/><rect x="6" y="7" width="1" height="1" fill="#1B1030"/><rect x="7" y="7" width="1" height="1" fill="#9CF0FF"/><rect x="8" y="7" width="1" height="1" fill="#1B1030"/><rect x="9" y="7" width="1" height="1" fill="#9CF0FF"/><rect x="10" y="7" width="5" height="1" fill="#6B4FC9"/><rect x="15" y="7" width="1" height="1" fill="#150C24"/><rect x="2" y="8" width="1" height="1" fill="#150C24"/><rect x="3" y="8" width="3" height="1" fill="#6B4FC9"/><rect x="6" y="8" width="1" height="1" fill="#9CF0FF"/><rect x="7" y="8" width="1" height="1" fill="#1B1030"/><rect x="8" y="8" width="1" height="1" fill="#9CF0FF"/><rect x="9" y="8" width="1" height="1" fill="#1B1030"/><rect x="10" y="8" width="4" height="1" fill="#6B4FC9"/><rect x="14" y="8" width="1" height="1" fill="#150C24"/><rect x="1" y="9" width="1" height="1" fill="#150C24"/><rect x="2" y="9" width="2" height="1" fill="#B06FE0"/><rect x="4" y="9" width="1" height="1" fill="#FF6FD8"/><rect x="5" y="9" width="8" height="1" fill="#B06FE0"/><rect x="13" y="9" width="1" height="1" fill="#150C24"/><rect x="1" y="10" width="1" height="1" fill="#150C24"/><rect x="2" y="10" width="10" height="1" fill="#B06FE0"/><rect x="12" y="10" width="1" height="1" fill="#150C24"/><rect x="2" y="11" width="1" height="1" fill="#150C24"/><rect x="3" y="11" width="1" height="1" fill="#B06FE0"/><rect x="4" y="11" width="1" height="1" fill="#150C24"/><rect x="5" y="11" width="1" height="1" fill="#B06FE0"/><rect x="6" y="11" width="1" height="1" fill="#150C24"/><rect x="7" y="11" width="3" height="1" fill="#B06FE0"/><rect x="10" y="11" width="1" height="1" fill="#150C24"/></svg><span class="shellName">Zlegend2700</span></span></header></div></div>
     <script type="module" src="/src/main.jsx"></script>
   </body>
 </html>
