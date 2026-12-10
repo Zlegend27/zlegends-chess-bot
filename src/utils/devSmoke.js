@@ -14,8 +14,16 @@
    media queries and the bottom bar are what a phone gets (touch itself
    isn't simulated). Options: __smoke({ paths: ["/play"], sizes: ["phone"],
    light: true }) for the light theme. Returns the rows; also prints them
-   as a table. Not part of the site's build. */
+   as a table. Not part of the site's build.
+
+   Some checks go further than opening a page: { path, steps } taps the
+   buttons or links whose text contains each step, in turn, then checks
+   what's on screen (SMOKE_FLOWS: every How to play chapter, Puzzle Rank,
+   Play with yourself's set-up...). A page can open fine and still crash
+   one tap in: How to play's piece drills did, and only a flow catches it.
+   __smoke({ flows: false }) skips them. */
 import { contrastFailures } from "./devA11y";
+import { LESSONS } from "../data/lessons";
 
 const SIZES = {
   phone: [375, 812],
@@ -30,9 +38,21 @@ export const SMOKE_PATHS = [
   "/avatar", "/practice", "/terms", "/privacy", "/accessibility", "/tactica",
 ];
 
+/* Tap-through checks: [label, path, ...button texts]. */
+export const SMOKE_FLOWS = [
+  ...LESSONS.find((l) => l.id === "how-to-play").chapters.map((c) => ({ label: `How to play: ${c.title}`, path: "/lessons", steps: ["How to play", c.title] })),
+  { label: "Opening Trainer", path: "/lessons", steps: ["Opening Trainer"] },
+  { label: "Openings Library: Italian", path: "/openings", steps: ["Italian Game"] },
+  { label: "Puzzle Rank", path: "/puzzles", steps: ["Puzzle Rank"] },
+  { label: "Puzzle Rush", path: "/rush", steps: ["Start"] },
+  { label: "Play with yourself: set up", path: "/practice", steps: ["Normal board", "Set up"] },
+  { label: "Rank Bot game", path: "/play", steps: ["Play vs Bot", "Rank Bot"] },
+];
+
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
-async function checkOne(path, [w, h], light) {
+async function checkOne(target, [w, h], light) {
+  const { path, steps = [], label } = typeof target === "string" ? { path: target } : target;
   const frame = document.createElement("iframe");
   frame.style.cssText = `position:fixed;left:-${w + 200}px;top:0;width:${w}px;height:${h}px;border:0;visibility:hidden`;
   document.body.appendChild(frame);
@@ -47,6 +67,12 @@ async function checkOne(path, [w, h], light) {
     win.addEventListener("error", (e) => errors.push(String(e.message).slice(0, 160)));
     win.addEventListener("unhandledrejection", (e) => errors.push(String(e.reason?.message ?? e.reason).slice(0, 160)));
     await wait(2500);
+    for (const step of steps) {
+      const hit = [...doc.querySelectorAll("button, a, [role=button]")].find((el) => el.textContent.includes(step) && !el.disabled);
+      if (!hit) { errors.push(`step not found: "${step}"`); break; }
+      hit.click();
+      await wait(1200);
+    }
     /* Settle every fade-in, so nothing is caught half-drawn. */
     const still = doc.createElement("style");
     still.textContent = "*,*::before,*::after{animation:none!important;transition:none!important}";
@@ -74,17 +100,19 @@ async function checkOne(path, [w, h], light) {
       .slice(0, 6).map((el) => { const r = el.getBoundingClientRect(); return `"${(el.textContent || el.getAttribute("aria-label") || "").trim().slice(0, 18)}" ${Math.round(r.width)}x${Math.round(r.height)}`; });
     let contrast = [];
     try { contrast = contrastFailures(doc, win).slice(0, 4).map((f) => `"${String(f.text ?? f[2] ?? "").slice(0, 20)}" ${f.ratio ?? f[0]}`); } catch { /* checker can't read this page */ }
-    return { path, size: `${w}x${h}`, crash: crash ? "CRASH" : "", errors: errors.slice(0, 3).join(" | "), overflow, offscreen: offscreen.join(", "), images: images.join(", "), tiny: tiny.join(", "), contrast: contrast.join(", ") };
+    return { path: label ?? path, size: `${w}x${h}`, crash: crash ? "CRASH" : "", errors: errors.slice(0, 3).join(" | "), overflow, offscreen: offscreen.join(", "), images: images.join(", "), tiny: tiny.join(", "), contrast: contrast.join(", ") };
   } finally {
     frame.remove();
   }
 }
 
-export async function smoke({ paths = SMOKE_PATHS, sizes = ["phone", "laptop"], light = false } = {}) {
+export async function smoke({ paths = SMOKE_PATHS, sizes = ["phone", "laptop"], light = false, flows = true } = {}) {
   const before = localStorage.getItem("zlegendsBot.lightTheme");
   const rows = [];
   try {
     for (const path of paths) for (const s of sizes) rows.push(await checkOne(path, SIZES[s] ?? s, light));
+    /* Flows once each, at phone size: they're about crashes, not layout. */
+    if (flows) for (const flow of SMOKE_FLOWS) rows.push(await checkOne(flow, SIZES.phone, light));
   } finally {
     if (before == null) localStorage.removeItem("zlegendsBot.lightTheme"); else localStorage.setItem("zlegendsBot.lightTheme", before);
   }

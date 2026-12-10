@@ -33,6 +33,17 @@ export function startVitals() {
      per 50 interactions; for a visit this short the slowest is close.) */
   let inp = null;
   let interactions = 0;
+  /* Which tap it was, and on which page: a visit is filed under its first
+     page, so without these a slow tap in Chess Tactica counted against
+     /play with no way to tell. A short label only, never typed text. */
+  let inpOn = null, inpView = null;
+  const describe = (el) => {
+    if (!el || !el.tagName) return null;
+    const t = el.closest?.("button, a, [role=button], [role=gridcell], input, select, canvas") ?? el;
+    if (t.tagName === "INPUT" || t.tagName === "TEXTAREA") return t.tagName.toLowerCase();
+    const label = (t.getAttribute("aria-label") || t.textContent || "").trim().replace(/s+/g, " ").slice(0, 30);
+    return `${t.tagName.toLowerCase()}${t.getAttribute("role") ? `[${t.getAttribute("role")}]` : ""} ${label}`.trim();
+  };
 
   observe("largest-contentful-paint", (e) => { if (!lcpDone) lcp = e.startTime; });
   /* LCP stops at the first input: after that, it's the player's doing. */
@@ -54,7 +65,7 @@ export function startVitals() {
   observe("event", (e) => {
     if (!e.interactionId) return;
     interactions++;
-    if (inp === null || e.duration > inp) inp = e.duration;
+    if (inp === null || e.duration > inp) { inp = e.duration; inpOn = describe(e.target); inpView = window.location.pathname; }
   }, { durationThreshold: 40 });
   observe("first-input", (e) => {
     const d = e.processingStart - e.startTime;
@@ -71,6 +82,8 @@ export function startVitals() {
       lcp: lcp === null ? null : Math.round(lcp),
       cls: Math.round(cls * 1000) / 1000,
       inp: inp === null ? null : Math.round(inp),
+      inp_on: inpOn,
+      inp_view: inpView,
       interactions,
       ttfb: nav ? Math.round(nav.responseStart) : null,
       width: window.innerWidth,

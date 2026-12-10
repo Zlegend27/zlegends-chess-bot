@@ -107,6 +107,17 @@ select jsonb_pretty(jsonb_build_object(
       count(*) as times, count(distinct client_id) as visits, max(app_version) as newest_version
     from ev where name = 'error' and created_at > now() - interval '14 days'
     group by 1, 2, 3 order by 4 desc limit 20) c),
+  /* The slowest tap of each visit that took over 200 ms (Google's line),
+     by the page it happened on and what was tapped (recorded since
+     2026-12-10; older visits only have the page they started on). */
+  'slow_taps', (select jsonb_agg(t order by t.times desc) from (
+    select coalesce(detail->>'inp_view', '(started on ' || (detail->>'path') || ')') as page,
+      detail->>'inp_on' as tapped,
+      count(*) as times,
+      round(percentile_cont(0.5) within group (order by (detail->>'inp')::int)) as median_ms,
+      max((detail->>'inp')::int) as worst_ms
+    from ev where name = 'vitals' and (detail->>'inp')::int > 200
+    group by 1, 2 order by 3 desc limit 15) t),
   'speed', (select jsonb_agg(s order by s.visits desc) from (
     select detail->>'path' as page,
       case when (detail->>'width')::int < 768 then 'phone' else 'computer' end as device,
