@@ -775,16 +775,17 @@ html.noZoom, html.noZoom body, html.noZoom .tactica{ touch-action:pan-x pan-y; }
    board past the space actually available above/below it, and .card
    mirrors it (+24px) so the avatar strip keeps lining up with the board's
    left edge. */
-/* The height cap is the screen minus the header and the ~240 px the game
-   page needs for the player strips and status line, so a 1080p screen gets
-   a ~770 px board (was 648) and a 1440p one ~960 px, the way Lichess sizes
-   its board to the window's height. */
+/* The height cap is the window minus the header and the ~330 px the game
+   page stacks around the board (both player strips, the bot's speech
+   bubble and "Your move"), so the whole game fits without scrolling: the
+   way Lichess sizes its board to the window's height. 58vh is the floor
+   for short laptop windows. */
 @media (min-width:701px){
-  .appShell{ --deskBoard:min(48vw, max(60vh, calc(100dvh - var(--headerH, 57px) - 240px)), 960px); }
+  .appShell{ --deskBoard:min(48vw, max(58vh, calc(100dvh - var(--headerH, 57px) - 330px)), 960px); }
   .board{ width:var(--deskBoard); }
-  .root.noEval .board{ width:min(52vw, max(64vh, calc(100dvh - var(--headerH, 57px) - 240px)), 1000px); }
+  .root.noEval .board{ width:min(52vw, max(58vh, calc(100dvh - var(--headerH, 57px) - 330px)), 1000px); }
   .card{ width:calc(var(--deskBoard) + 24px); }
-  .root.noEval .card{ width:min(52vw, max(64vh, calc(100dvh - var(--headerH, 57px) - 240px)), 1000px); padding-left:12px; }
+  .root.noEval .card{ width:min(52vw, max(58vh, calc(100dvh - var(--headerH, 57px) - 330px)), 1000px); padding-left:12px; }
   .panel{ width:min(22vw,340px); }
 }
 
