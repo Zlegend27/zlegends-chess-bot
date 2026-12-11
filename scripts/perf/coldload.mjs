@@ -46,6 +46,8 @@ for (const p of PAGES) {
     new MutationObserver(() => { if (!window.__t.app && document.getElementById("root") && !document.getElementById("shell")) window.__t.app = Math.round(performance.now() - t0); }).observe(document, { subtree: true, childList: true });
     const seen = () => { const s = document.querySelector("#shell .seoText"); if (s && !window.__t.shellText && getComputedStyle(s).visibility !== "hidden" && +getComputedStyle(s).opacity > 0) window.__t.shellText = Math.round(performance.now() - t0); if (!window.__t.app) requestAnimationFrame(seen); };
     requestAnimationFrame(seen);
+    window.__t.long = []; new PerformanceObserver((l) => { for (const e of l.getEntries()) if (e.duration > 80) window.__t.long.push(Math.round(e.startTime) + "+" + Math.round(e.duration)); }).observe({ type: "longtask", buffered: true });
+    new MutationObserver(() => { if (!window.__t.cardIn && document.querySelector(".cardName")) window.__t.cardIn = Math.round(performance.now() - t0); }).observe(document, { subtree: true, childList: true });
     new PerformanceObserver((l) => { for (const e of l.getEntries()) { window.__t.lcp = Math.round(e.startTime); window.__t.lcpEl = e.element ? (e.element.tagName + "." + String(e.element.className).split(" ")[0] + (e.url ? " " + e.url.split("/").pop() : "")).slice(0, 60) : ""; } }).observe({ type: "largest-contentful-paint", buffered: true });
   ` });
   const start = Date.now();
@@ -56,7 +58,7 @@ for (const p of PAGES) {
   const t0 = Math.min(...list.map((r) => r.t));
   const kb = (n) => Math.round(n / 1024);
   const total = list.reduce((s, r) => s + r.bytes, 0);
-  const big = list.sort((a, b) => b.bytes - a.bytes).slice(0, 8).map((r) => `   ${String(kb(r.bytes)).padStart(5)} KB  at ${Math.round((r.t - t0) * 1000)}ms  ${r.url.replace(base, "").slice(0, 90)}`);
+  const big = list.sort((a, b) => b.bytes - a.bytes).slice(0, Number(process.env.TOP || 8)).map((r) => `   ${String(kb(r.bytes)).padStart(5)} KB  at ${Math.round((r.t - t0) * 1000)}ms  ${r.url.replace(base, "").slice(0, 90)}`);
   console.log(`\n${p}  ${t}  ${list.length} requests, ${kb(total)} KB over the wire`);
   console.log(big.join("\n"));
   if (failed.length) console.log("  FAILED:\n   " + failed.slice(0, 10).join("\n   "));

@@ -118,13 +118,16 @@ function render(page) {
     `<link rel="canonical" href="${urlOf(page.path)}" />`,
     `<meta property="og:url" content="${urlOf(page.path)}" />`,
     ...pageCode(page.path).map((f) => `<link rel="modulepreload" crossorigin href="/${f}" />`),
-    /* Home asks which Short the TV shows while the app is still loading,
-       unless this browser asked in the last hour (utils/latestShort.js
-       picks the answer up from window.__shortP). */
-    ...(page.path === "/" ? [`<script>try{var s=JSON.parse(localStorage.getItem("zlegendsBot.latestShort")||"null");if(!(s&&s.video&&Date.now()-s.fetchedAt<36e5))window.__shortP=fetch("/api/latest-short")}catch(e){}</script>`] : []),
     ...structuredData(page).map((d) => `<script type="application/ld+json">${JSON.stringify(d).replace(/</g, "\\u003c")}</script>`),
   ].join("\n    ");
   swap(/<\/head>/, `    ${head}\n  </head>`);
+  /* Home: the TV's thumbnail is the biggest thing on the page, so before
+     anything else (an inline script after the stylesheet would wait for
+     it) ask which Short to show and start downloading its thumbnail. A
+     browser that asked within the hour already knows; utils/latestShort.js
+     picks up the answer from window.__shortP. Pages served this same file
+     (any path without its own) skip it. */
+  if (page.path === "/") swap(/<meta charset="UTF-8" \/>/, `<meta charset="UTF-8" />\n    <script>(function(){try{if(location.pathname!=="/")return;var thumb=function(v){if(v&&v.id){var i=new Image();i.fetchPriority="high";i.src="https://i.ytimg.com/vi/"+v.id+"/hqdefault.jpg"}return v};var s=JSON.parse(localStorage.getItem("zlegendsBot.latestShort")||"null");if(s&&s.video&&Date.now()-s.fetchedAt<36e5)thumb(s.video);else window.__shortP=fetch("/api/latest-short").then(function(r){return r.ok?r.json():null}).then(thumb).catch(function(){return null})}catch(e){}})()</script>`);
   const links = page.links.map((p) => `<a href="${p}">${esc(LINK_TEXT[p] ?? p)}</a>`).join(" ");
   const text = `<div class="seoText"><h1>${esc(page.heading)}</h1>${page.intro.map((p) => `<p>${esc(p)}</p>`).join("")}<nav aria-label="More on ${esc(SITE.name)}">${links}</nav></div>`;
   swap(/<div id="shell"><header>([\s\S]*?)<\/header><\/div>/, `<div id="shell"><header>$1</header>${text}</div>`);
