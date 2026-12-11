@@ -51,7 +51,7 @@ export const SMOKE_PATHS = [
 
 /* Tap-through checks: [label, path, ...button texts]. */
 export const SMOKE_FLOWS = [
-  ...LESSONS.find((l) => l.id === "how-to-play").chapters.map((c, i) => ({ label: `How to play: ${c.title}`, path: "/lessons", steps: ["How to play", c.title], board: i > 0 && i < 7 })),
+  ...LESSONS.find((l) => l.id === "how-to-play").chapters.map((c) => ({ label: `How to play: ${c.title}`, path: "/lessons", steps: ["How to play", c.title], board: ["stars", "puzzle"].includes(c.beats[0].type) })),
   { label: "Opening Trainer", path: "/lessons", steps: ["Opening Trainer"] },
   { label: "Openings Library: Italian", path: "/openings", steps: ["Italian Game"] },
   { label: "Puzzle Rank", path: "/puzzles", steps: ["Puzzle Rank"], board: true },

@@ -16,7 +16,7 @@ const outDir = process.argv[3] || fs.mkdtempSync(path.join(os.tmpdir(), "desktop
 const SIZES = (process.env.SIZES || "1366x768,1920x1080,2560x1440").split(",").map((x) => x.split("x").map(Number));
 const PAGES = [
   ["/", []], ["/play", []], ["/puzzles", []], ["/lessons", []], ["/review", []],
-  ["/practice", ["Normal board"]], ["/lessons", ["How to play", "The rook"]], ["/game", []],
+  ["/practice", ["Normal board"]], ["/lessons", ["How to play", "How the pieces move"]], ["/game", []],
   ["/ranked", []], ["/rush", []], ["/openings", []], ["/lobby", []], ["/blind", []], ["/guides", []],
 ];
 const CHROME = ["C:/Program Files/Google/Chrome/Application/chrome.exe", "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe"].find((p) => fs.existsSync(p));

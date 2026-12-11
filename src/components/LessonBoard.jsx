@@ -9,7 +9,7 @@
    this off. */
 
 import { useEffect, useRef, useState } from "react";
-import { M64TO120 } from "../engine/chessEngine";
+import { M64TO120, M120TO64 } from "../engine/chessEngine";
 import { getPieceSet } from "../utils/pieceSets";
 import { arrowGeometry, arrowPoint } from "../utils/arrowGeometry";
 import { useMateShatter } from "../hooks/useMateShatter";
@@ -22,10 +22,11 @@ const FILES = ["a", "b", "c", "d", "e", "f", "g", "h"];
  *  arrows with the Play board's geometry. */
 /* `stars`: squares (0-63) with a star to collect (How to play's drills). */
 /* `circles`: 120-squares circled by the player's own drawing (useBoardSketch). */
+/* `marks`: squares (0-63) a lesson points at; they glow. */
 /* `mateEffect`: real games only (Play with yourself, 1v1) get the site's
    checkmate shatter; `mateSubtitle(winner)` says who won. Lessons and the
    Opening Trainer leave it off. */
-export default function LessonBoard({ eng, orientation, selected, targets, lastMove, onSquare, pieceSetId, hint = null, arrows = [], stars = [], circles = [], mateEffect = false, mateSubtitle, drag = true }) {
+export default function LessonBoard({ eng, orientation, selected, targets, lastMove, onSquare, pieceSetId, hint = null, arrows = [], stars = [], circles = [], marks = [], mateEffect = false, mateSubtitle, drag = true }) {
   const flipped = orientation === "black";
   /* Dragging: a press on a piece becomes a drag once it moves 6 px. The
      piece is picked up through onSquare (as a tap would), and dropped with
@@ -69,8 +70,21 @@ export default function LessonBoard({ eng, orientation, selected, targets, lastM
     if (!p?.lifted) return;
     setDragging(null);
     const to = squareAt(e.clientX, e.clientY);
-    if (to >= 0 && to !== p.from && selectedRef.current === p.from) onSquare(to);
+    if (to >= 0 && to !== p.from && selectedRef.current === p.from) { droppedRef.current = to; onSquare(to); }
   };
+  /* The piece that just moved slides in from where it came from, so a
+     beginner sees the move happen (a dropped piece is already there). Only
+     boards with this drag: Play with yourself drags its own way. */
+  const droppedRef = useRef(-1);
+  const slideFrom = (i64) => {
+    if (!drag || !lastMove || M64TO120[i64] !== lastMove.to || droppedRef.current === i64 || !boardRef.current) return null;
+    const from = M120TO64[lastMove.from];
+    if (from == null || from < 0) return null;
+    const cell = boardRef.current.clientWidth / 8, dir = flipped ? -1 : 1;
+    const dx = ((from & 7) - (i64 & 7)) * dir * cell, dy = ((i64 >> 3) - (from >> 3)) * dir * cell;
+    return { key: `${lastMove.from}-${lastMove.to}`, style: { "--dx": `${dx}px`, "--dy": `${dy}px` } };
+  };
+  useEffect(() => { if (lastMove && droppedRef.current >= 0 && M64TO120[droppedRef.current] !== lastMove.to) droppedRef.current = -1; }, [lastMove]);
   const cancelDrag = () => { pressRef.current = null; setDragging(null); };
   /* Carried only once the board shows it picked up. */
   const carried = dragging && selected === dragging.from ? dragging : null;
@@ -94,14 +108,16 @@ export default function LessonBoard({ eng, orientation, selected, targets, lastM
       const hintClass = hint?.from === sq120 ? " hintFrom" : hint?.to === sq120 ? " hintTo" : "";
       const squareName = FILES[f] + (r + 1);
       const star = stars.includes(i64);
+      const slide = p !== 0 ? slideFrom(i64) : null;
       cells.push(
         <div key={i64} role="gridcell" tabIndex={0} aria-label={squareName + (star ? ", star" : "") + (isTarget ? ", can move here" : "")}
           onClick={() => onSquare(i64)}
           onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onSquare(i64); } }}
           className={"sq " + (light ? "light" : "dark") + (isSel ? " sel" : "") + (isLast ? " last" : "") + hintClass}>
-          {p !== 0 && mateFx?.sq !== i64 && carried?.from !== i64 && <img className={"pc " + (p > 0 ? "w" : "b") + (pieceSetId === "sweetheart" && Math.abs(p) === 6 ? " kingBoost" : "") + (pieceSetId === "sweetheart" && p === -2 ? " knightBoost" : "")} src={pieceImgSrc(Math.abs(p), p > 0)} alt="" draggable="false" />}
-          {star && <span className="drillStar" aria-hidden="true">★</span>}
-          {isTarget && <span className={"dot" + (p !== 0 ? " ring" : "")} />}
+          {marks.includes(i64) && <span className="sqMark" aria-hidden="true" />}
+          {p !== 0 && mateFx?.sq !== i64 && carried?.from !== i64 && <img key={slide?.key ?? "pc"} style={slide?.style} className={"pc " + (slide ? "slideIn " : "") + (p > 0 ? "w" : "b") + (pieceSetId === "sweetheart" && Math.abs(p) === 6 ? " kingBoost" : "") + (pieceSetId === "sweetheart" && p === -2 ? " knightBoost" : "")} src={pieceImgSrc(Math.abs(p), p > 0)} alt="" draggable="false" />}
+          {star && <span className={"drillStar" + (isTarget ? " reach" : "")} aria-hidden="true">★</span>}
+          {isTarget && !star && <span className={"dot" + (p !== 0 ? " ring" : "")} />}
           {vf === 0 && <span className="coord rk">{r + 1}</span>}
           {vr === 7 && <span className="coord fl">{FILES[f]}</span>}
         </div>

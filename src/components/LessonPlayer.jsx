@@ -65,11 +65,14 @@ export default function LessonPlayer({ chapter, orientation = "white", pieceSetI
   const speakerRef = useRef(null);
   if (!speakerRef.current) speakerRef.current = createSpeaker();
 
-  /* A chapter starts from the normal starting position, or from its own
-     (`startFen`: a beginner lesson's board with just a few pieces). */
-  const startPosition = (e) => { if (chapter.startFen) e.loadFen(chapter.startFen); else e.reset(); };
-
   const [beatIdx, setBeatIdx] = useState(0);
+  const beat = chapter.beats[beatIdx];
+  /* A chapter starts from the normal starting position, or from its own
+     (`startFen`: a beginner lesson's board with just a few pieces). A step
+     with its own `fen` starts there instead, with its own `line` of moves. */
+  const fen0 = beat?.fen ?? chapter.startFen;
+  const line = beat?.fen ? (beat.line ?? []) : chapter.mainLine;
+  const startPosition = (e) => { if (fen0) e.loadFen(fen0); else e.reset(); };
   const [, setTick] = useState(0);
   const rerender = () => setTick(t => t + 1);
 
@@ -108,8 +111,7 @@ export default function LessonPlayer({ chapter, orientation = "white", pieceSetI
   const [voiceMode, setVoiceMode] = useState(() => loadSetting("lessonVoiceMode", "blips"));
   const [typedLen, setTypedLen] = useState(0);
 
-  const beat = chapter.beats[beatIdx];
-  const playthroughEnd = beat?.type === "playthrough" ? (beat.toPly ?? chapter.mainLine.length) : 0;
+  const playthroughEnd = beat?.type === "playthrough" ? (beat.toPly ?? line.length) : 0;
 
   /* What the coach is currently saying -- ONE line at a time, so the
      typewriter/voice always has a single source of truth. Reveals
@@ -159,7 +161,7 @@ export default function LessonPlayer({ chapter, orientation = "white", pieceSetI
      through, so the board can never drift from the current beat. */
   const gotoPly = (ply, extraMoves = []) => {
     startPosition(eng);
-    const allMoves = chapter.mainLine.slice(0, ply).concat(extraMoves);
+    const allMoves = line.slice(0, ply).concat(extraMoves);
     replayIntoEngine(eng, allMoves);
     setLastMove(lastMoveFromSan(allMoves));
     setSelected(-1); setTargets([]);
@@ -372,6 +374,8 @@ export default function LessonPlayer({ chapter, orientation = "white", pieceSetI
         eng.make(replyMove);
         setLastMove({ from: mFrom(replyMove), to: mTo(replyMove) });
         setPuzzleProgress(applied + 1);
+        /* A step can end on the other side's reply (Your first game plan). */
+        if (applied + 1 >= beat.solution.length) setPuzzleSolved(true);
         rerender();
       }
     }, 500);
@@ -425,6 +429,15 @@ export default function LessonPlayer({ chapter, orientation = "white", pieceSetI
   /* The drill's board: just its one piece (an engine isn't needed). */
   const drillBoard = { pieceAt: (i) => (beat.type === "stars" && i === drillSq ? DRILL_PIECE[beat.piece] : 0) };
   const finish = () => { onComplete?.(); (onNextChapter ?? onExit)(); };
+  /* What the step points at: glowing squares, and arrows (once it is done,
+     what the move did, e.g. the knight now attacking the pawn). */
+  const marks = (beat.marks ?? []).map(squareIndex);
+  const stepArrows = (stepDone && beat.afterArrows ? beat.afterArrows : beat.arrows ?? [])
+    .map(([a, b]) => ({ from: M64TO120[squareIndex(a)], to: M64TO120[squareIndex(b)], color: "#3EE7F5" }));
+  /* The big line above the coach: what to do, then that it's done. */
+  const goal = beginner && beat.goal
+    ? (stepDone && (beat.type === "puzzle" || beat.type === "stars") ? "Nice! Press Next" : beat.goal)
+    : null;
   const canShowMe = beginner && !stepDone && (beat.type === "puzzle" || beat.type === "stars" || (beat.type === "think" && beat.ideaMove));
 
   return (
@@ -432,12 +445,13 @@ export default function LessonPlayer({ chapter, orientation = "white", pieceSetI
       <div className="boardCol" ref={boardBoxRef}>
         <LessonBoard eng={beat.type === "stars" ? drillBoard : eng} orientation={orientation} selected={selected} targets={targets}
           lastMove={lastMove} onSquare={onSquare} pieceSetId={pieceSetId} hint={hint}
-          stars={beat.type === "stars" ? drillLeft : []}
-          arrows={sketch.arrows.map((a) => ({ ...a, color: "#F0902A" }))} circles={sketch.marks} />
+          stars={beat.type === "stars" ? drillLeft : []} marks={marks}
+          arrows={[...stepArrows, ...sketch.arrows.map((a) => ({ ...a, color: "#F0902A" }))]} circles={sketch.marks}
+          mateEffect={beginner && beat.type !== "stars"} />
       </div>
 
       <div className="panel lessonPanel">
-        <div className="box lessonBox">
+        <div className={"box lessonBox" + (beginner ? " easy" : "")}>
           <div className="lessonCoachHead">
             <img src="/lesson-coach.webp" alt="" className="lessonCoachImg" />
             <div className="lessonCoachMeta">
@@ -450,6 +464,8 @@ export default function LessonPlayer({ chapter, orientation = "white", pieceSetI
               <VoiceIcon mode={voiceMode} />
             </button>
           </div>
+
+          {goal && <p className={"lessonGoal" + (goal !== beat.goal ? " done" : "")} aria-live="polite">{goal}</p>}
 
           {/* The bubble types itself out; tap it to skip to the full line. */}
           <div className="lessonBubble" onClick={() => setTypedLen(coachLine.length)}>
@@ -489,7 +505,7 @@ export default function LessonPlayer({ chapter, orientation = "white", pieceSetI
                 </>
               )}
 
-              {beat.type === "narration" && beat.afterPly > 0 && (
+              {beat.type === "narration" && beat.afterPly > 0 && !beginner && (
                 recapPly == null ? (
                   <button className="btn ghost lessonAnalyzeBtn" onClick={() => setRecapPly(0)}>
                     ▶ Show how we got here
@@ -544,13 +560,13 @@ export default function LessonPlayer({ chapter, orientation = "white", pieceSetI
               {beat.type === "puzzle" && (
                 <>
                   {puzzleFeedback && <p className="lessonTriedFeedback">{puzzleFeedback}</p>}
-                  {!puzzleSolved && !puzzleFeedback && <p className="lessonHint">{beginner ? "Tap a piece, then tap where it should go." : "Play the move on the board."}</p>}
+                  {!puzzleSolved && !puzzleFeedback && <p className="lessonHint">{beginner ? "Tap or drag a piece to move it." : "Play the move on the board."}</p>}
                 </>
               )}
 
               {beat.type === "stars" && (
                 <p className={drillDone() ? "lessonTriedFeedback good" : "lessonHint"}>
-                  {drillDone() ? "All stars collected!" : `${drillLeft.length} ${drillLeft.length === 1 ? "star" : "stars"} left · tap a glowing square to move`}
+                  {drillDone() ? "All stars collected!" : `${drillLeft.length} ${drillLeft.length === 1 ? "star" : "stars"} left`}
                 </p>
               )}
 

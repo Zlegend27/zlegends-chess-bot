@@ -603,9 +603,9 @@ select:hover{ border-color:var(--cyan); }
 .lessonCoachImg{ height:52px; width:auto; flex:none;
   filter:drop-shadow(0 0 10px #3EE7F544); }
 .lessonCoachMeta{ flex:1; min-width:0; }
-.lessonCoachName{ font-family:var(--font-display); font-style:italic; font-size:15px;
+.lessonCoachName{ font-family:var(--font-display); font-style:italic; font-size:15px; line-height:1.15;
   text-transform:uppercase; letter-spacing:.05em; color:var(--cyan);
-  text-shadow:0 0 8px #3EE7F555; white-space:nowrap; }
+  text-shadow:0 0 8px #3EE7F555; }
 .lessonVoiceBtn{ width:38px; height:38px; flex:none; display:flex; align-items:center; justify-content:center;
   border:1px solid #8B2FC966; border-radius:50%; background:transparent; color:var(--liliac);
   cursor:pointer; touch-action:manipulation; transition:border-color .15s ease, color .15s ease, background .15s ease; }
@@ -641,7 +641,7 @@ select:hover{ border-color:var(--cyan); }
 .trainerCol > .box, .trainerCol > .trainerFooter, .trainerCol > .trainerStats{ width:0; min-width:100%; }
 .trainerBox{ display:flex; flex-direction:column; padding:6px 12px 8px; }
 .trainerHead{ display:flex; align-items:flex-start; justify-content:space-between; gap:8px; }
-.trainerHead .lessonCoachName{ font-size:13px; min-width:0; overflow:hidden; text-overflow:ellipsis; }
+.trainerHead .lessonCoachName{ font-size:13px; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .trainerStage{ flex:none; font-family:var(--font-mono); font-size:10px; text-transform:uppercase; letter-spacing:.08em;
   padding:3px 8px; border-radius:var(--r-pill); border:1px solid currentColor; opacity:.9; }
 .trainerStage.book{ color:var(--cyan); }
@@ -1225,3 +1225,26 @@ html.noZoom, html.noZoom body, html.noZoom .tactica{ touch-action:pan-x pan-y; }
   .selfPlayBoard .board{ width:min(calc(100dvh - var(--headerH) - 72px), 960px, calc(100vw - 460px)); }
   .selfPlayLayout .spMoves{ max-height:min(40vh, 420px); }
 }
+
+/* How to play (LessonPlayer, beginner): the step's goal in big type above
+   the coach, who then explains in larger text than other lessons. */
+.lessonGoal{ font-family:var(--font-display); font-style:italic; font-size:21px; line-height:1.2;
+  color:var(--yellow); margin:0 0 10px; text-shadow:0 0 10px #F5D93E33; }
+.lessonGoal.done{ color:var(--cyan); text-shadow:0 0 10px #3EE7F533; }
+:root[data-theme="sweetheart"] .lessonGoal{ color:#8A5A00; text-shadow:none; }
+:root[data-theme="sweetheart"] .lessonGoal.done{ color:#0F6F7A; }
+.lessonBox.easy .lessonBubble{ font-size:16.5px; line-height:1.5; min-height:76px; }
+.lessonBox.easy .lessonHint{ font-size:13px; }
+/* A square the lesson points at. */
+.sqMark{ position:absolute; inset:0; background:#3EE7F533; box-shadow:inset 0 0 0 3px #3EE7F5CC;
+  pointer-events:none; animation:sqMarkPulse 1.8s ease-in-out infinite; }
+@keyframes sqMarkPulse{ 50%{ background:#3EE7F514; } }
+/* The piece that just moved slides from its old square (LessonBoard). */
+.pc.slideIn{ animation:pcSlide .3s ease-out; z-index:3; }
+@keyframes pcSlide{ from{ transform:translate(var(--dx), var(--dy)); } }
+/* A star the drill piece can reach in one move: brighter, with a ring,
+   instead of a move dot drawn over it. */
+.drillStar.reach{ color:#FFF3A0; text-shadow:0 0 12px #F5D93E, 0 0 4px #3EE7F5, 0 2px 0 #00000066; }
+.drillStar.reach::before{ content:""; position:absolute; width:78%; height:78%; border-radius:50%;
+  box-shadow:0 0 0 3px #1D9EB3, 0 0 10px #3EE7F599; }
+@media (prefers-reduced-motion: reduce){ .sqMark, .pc.slideIn{ animation:none; } }
