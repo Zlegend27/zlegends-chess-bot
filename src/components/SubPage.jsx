@@ -15,7 +15,7 @@ export default function SubPage({ onBack, boxClass = "", flush, sweetheart, chil
   }, [onBack]);
 
   return (
-    <div className="root">
+    <div className="root hub">
       <StarField sweetheart={sweetheart} />
       <div className="relative z-10 flex w-full max-w-md flex-col">
         <button

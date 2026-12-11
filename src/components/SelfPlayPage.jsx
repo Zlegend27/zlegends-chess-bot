@@ -217,7 +217,7 @@ function SelfBoard({ pieceSetId, boardVars, sweetheart, onBack }) {
     const moved = drag.moved || Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) > 6;
     if (moved && !drag.moved) {
       /* Picked up: show where it can go. */
-      e.currentTarget.setPointerCapture?.(e.pointerId);
+      try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* the pointer already ended */ }
       const from120 = M64TO120[drag.from];
       setSelected(drag.from);
       setTargets(eng.legalMoves().filter((m) => mFrom(m) === from120).map((m) => M120TO64[mTo(m)]));
@@ -310,7 +310,10 @@ function SelfBoard({ pieceSetId, boardVars, sweetheart, onBack }) {
   return (
     <div className="root" style={boardVars}>
       <StarField sweetheart={sweetheart} />
-      <div className="relative z-10 flex w-full max-w-md flex-col gap-3">
+      {/* Phone: one column. Desktop: the board on the left, as big as the
+          screen's height allows, and everything else beside it (App.css). */}
+      <div className="selfPlayLayout relative z-10">
+        <div className="spHead flex flex-col gap-3">
         <button
           type="button"
           onClick={onBack}
@@ -323,10 +326,11 @@ function SelfBoard({ pieceSetId, boardVars, sweetheart, onBack }) {
           <span className={"text-base font-bold " + T.ink} aria-live="polite">{status}</span>
           {analysisLine && <span className={"text-sm font-bold " + T.interactiveText} aria-live="polite">{analysisLine}</span>}
         </div>
+        </div>
         <div ref={boardRef} className="selfPlayBoard" style={{ position: "relative", touchAction: "none" }}
           onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={() => { setDrag(null); clearPick(); }}>
           <LessonBoard eng={shown} orientation={flipped ? "black" : "white"} selected={setup ? -1 : selected} targets={setup ? [] : targets}
-            lastMove={setup ? null : lastMove} onSquare={onSquare} pieceSetId={pieceSetId} arrows={setup ? [] : arrows} circles={setup ? [] : sketch.marks} mateEffect={!setup} />
+            lastMove={setup ? null : lastMove} onSquare={onSquare} pieceSetId={pieceSetId} arrows={setup ? [] : arrows} circles={setup ? [] : sketch.marks} mateEffect={!setup} drag={false} />
           {dragPiece !== 0 && (() => {
             const r = boardRef.current.getBoundingClientRect(), size = r.width / 8;
             return (
@@ -346,6 +350,7 @@ function SelfBoard({ pieceSetId, boardVars, sweetheart, onBack }) {
             </div>
           )}
         </div>
+        <div className="spSide flex flex-col gap-3">
         {setup && (
           <SetupPanel setup={setup} setSetup={setSetup} pieceSetId={pieceSetId} T={T}
             onClear={() => setSetup((st) => ({ ...st, board: Array(64).fill(0), error: "" }))}
@@ -372,7 +377,7 @@ function SelfBoard({ pieceSetId, boardVars, sweetheart, onBack }) {
           <button type="button" className={btn} onClick={openSetup}>Set up</button>
         </div>
         {moves.length > 0 && (
-          <ol className={"m-0 grid max-h-40 list-none grid-cols-[auto_1fr_1fr] gap-x-3 overflow-y-auto p-0 text-sm " + T.ink} style={{ fontFamily: "var(--font-mono)" }} aria-label="Moves">
+          <ol className={"spMoves m-0 grid max-h-40 list-none grid-cols-[auto_1fr_1fr] gap-x-3 overflow-y-auto p-0 text-sm " + T.ink} style={{ fontFamily: "var(--font-mono)" }} aria-label="Moves">
             {Array.from({ length: Math.ceil(moves.length / 2) }, (_, i) => (
               <li key={i} className="contents">
                 <span className={T.dimText}>{i + 1}.</span>
@@ -383,6 +388,7 @@ function SelfBoard({ pieceSetId, boardVars, sweetheart, onBack }) {
           </ol>
         )}
         </>}
+        </div>
       </div>
     </div>
   );

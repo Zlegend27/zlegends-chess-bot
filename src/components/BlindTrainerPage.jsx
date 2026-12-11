@@ -423,7 +423,7 @@ export default function BlindTrainerPage({ onBack, onRegisterBack, sweetheart, p
   );
 
   return (
-    <div className="root">
+    <div className="root hub">
       <StarField sweetheart={sweetheart} />
       {/* Wide on a laptop only while a question shows a board (the board
           then sits beside the question: App.css .trainerPage). */}

@@ -775,11 +775,16 @@ html.noZoom, html.noZoom body, html.noZoom .tactica{ touch-action:pan-x pan-y; }
    board past the space actually available above/below it, and .card
    mirrors it (+24px) so the avatar strip keeps lining up with the board's
    left edge. */
+/* The height cap is the screen minus the header and the ~240 px the game
+   page needs for the player strips and status line, so a 1080p screen gets
+   a ~770 px board (was 648) and a 1440p one ~960 px, the way Lichess sizes
+   its board to the window's height. */
 @media (min-width:701px){
-  .board{ width:min(48vw,60vh,760px); }
-  .root.noEval .board{ width:min(52vw,64vh,800px); }
-  .card{ width:calc(min(48vw,60vh,760px) + 24px); }
-  .root.noEval .card{ width:min(52vw,64vh,800px); padding-left:12px; }
+  .appShell{ --deskBoard:min(48vw, max(60vh, calc(100dvh - var(--headerH, 57px) - 240px)), 960px); }
+  .board{ width:var(--deskBoard); }
+  .root.noEval .board{ width:min(52vw, max(64vh, calc(100dvh - var(--headerH, 57px) - 240px)), 1000px); }
+  .card{ width:calc(var(--deskBoard) + 24px); }
+  .root.noEval .card{ width:min(52vw, max(64vh, calc(100dvh - var(--headerH, 57px) - 240px)), 1000px); padding-left:12px; }
   .panel{ width:min(22vw,340px); }
 }
 
@@ -1018,7 +1023,7 @@ html.noZoom, html.noZoom body, html.noZoom .tactica{ touch-action:pan-x pan-y; }
 .trainerLayout > .tBoard{ grid-area:board; min-width:0; display:flex; flex-direction:column; gap:8px; }
 .trainerLayout > .tBody{ grid-area:body; }
 @media (min-width:900px) and (min-aspect-ratio:5/4){
-  .trainerPage.wide{ --tb:min(580px, calc(100dvh - var(--headerH) - 182px)); max-width:calc(var(--tb) + 28px + 400px); }
+  .trainerPage.wide{ --tb:min(900px, calc(100dvh - var(--headerH) - 182px), calc(100vw - 470px)); max-width:calc(var(--tb) + 28px + 400px); }
   .trainerPage.wide .trainerLayout{ grid-template-columns:var(--tb) minmax(280px, 400px); grid-template-areas:"board head" "board body"; grid-template-rows:auto 1fr; column-gap:28px; align-items:start; }
   .trainerPage.wide .tBoard .board, .trainerPage.wide .tBoard .tapBoard{ width:100%; }
 }
@@ -1186,3 +1191,36 @@ html.noZoom, html.noZoom body, html.noZoom .tactica{ touch-action:pan-x pan-y; }
 :root[data-theme="sweetheart"] .statRating, :root[data-theme="sweetheart"] .statFacts dd{ color:var(--sh-text); }
 :root[data-theme="sweetheart"] .statFacts div{ background:#F06BAE0D; }
 :root[data-theme="sweetheart"] .statsToggle{ color:var(--sh-lteal); }
+
+/* Big screens. Menu-style pages ("hub": Home, Play, Puzzles, Learn's list,
+   Game Review, every SubPage...) were a phone-width column in the middle of
+   a 1920 or 2560 px screen, everything tiny. Their content, and the header,
+   scale up as a whole (zoom keeps every proportion), in steps by screen
+   size; the starry background and the board pages are left alone (boards
+   size to the screen's height instead). --headerH follows the header. */
+@media (min-width:1600px) and (min-height:860px){
+  .root.hub > :not(.starField), .appHeader > div, .panel{ zoom:1.25; }
+  .appShell:not(.noHeader){ --headerH:calc(71px + env(safe-area-inset-top)); }
+}
+@media (min-width:2200px) and (min-height:1200px){
+  .root.hub > :not(.starField), .appHeader > div, .panel{ zoom:1.5; }
+  .appShell:not(.noHeader){ --headerH:calc(85px + env(safe-area-inset-top)); }
+}
+@media (min-width:3000px) and (min-height:1600px){
+  .root.hub > :not(.starField), .appHeader > div, .panel{ zoom:2; }
+  .appShell:not(.noHeader){ --headerH:calc(113px + env(safe-area-inset-top)); }
+}
+
+/* Play with yourself (SelfPlayPage.jsx): a phone-width column on phones; on
+   a computer the board sits left at the screen's height (up to 820 px) and
+   the status, controls, set-up and moves sit in a column beside it. */
+.selfPlayLayout{ display:flex; flex-direction:column; gap:12px; width:100%; max-width:28rem; }
+@media (min-width:1024px){
+  .selfPlayLayout{ display:grid; width:auto; max-width:none; grid-template-columns:auto minmax(300px, 360px);
+    grid-template-areas:"board head" "board side"; grid-template-rows:auto 1fr; column-gap:28px; row-gap:12px; align-items:start; }
+  .selfPlayLayout .spHead{ grid-area:head; }
+  .selfPlayLayout .selfPlayBoard{ grid-area:board; }
+  .selfPlayLayout .spSide{ grid-area:side; }
+  .selfPlayBoard .board{ width:min(calc(100dvh - var(--headerH) - 72px), 960px, calc(100vw - 460px)); }
+  .selfPlayLayout .spMoves{ max-height:min(40vh, 420px); }
+}

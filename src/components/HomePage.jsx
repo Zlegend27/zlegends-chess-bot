@@ -34,7 +34,7 @@ export default function HomePage({ onNavigate, onEnter, onPlay, onQuickPlay, has
   const card = `flex w-full items-center gap-4 rounded-2xl border ${T.cardBorder} ${T.panelBg} p-3 text-left backdrop-blur-sm transition hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 ${T.ring}`;
 
   return (
-    <div className="root">
+    <div className="root hub">
       <StarField sweetheart={sweetheart} />
       {/* On a phone everything stacks. On a laptop or wider, the buttons
           sit on the left and the TV beside them, instead of a phone-width

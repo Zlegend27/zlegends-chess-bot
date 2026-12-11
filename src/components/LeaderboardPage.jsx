@@ -52,7 +52,7 @@ export default function LeaderboardPage({ initialDuration = 60, initialBoard = "
   }, [onBack]);
 
   return (
-    <div className="root">
+    <div className="root hub">
       <StarField sweetheart={sweetheart} />
 
       <button

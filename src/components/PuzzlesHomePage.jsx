@@ -32,7 +32,7 @@ export default function PuzzlesHomePage({ onBack, onDaily, onRanked, onRush, onT
   ];
 
   return (
-    <div className="root">
+    <div className="root hub">
       <StarField sweetheart={sweetheart} />
       <div className="relative z-10 flex w-full max-w-md flex-col gap-3">
         <h1 className="sr-only">Puzzles</h1>

@@ -2,9 +2,13 @@
    the Opening Trainer) -- renders any engine instance's position using the
    exact .board/.sq/.pc classes the main Play board owns, so lesson
    boards automatically match the player's board-color theme and piece
-   design. Click-to-move only (no drag) -- lessons are a slower,
-   deliberate context and this keeps the component tiny. */
+   design. Tap a piece then a square, or drag it there (`drag`, on by
+   default): a drag goes through the same onSquare calls a tap would, so
+   every board that uses this (How to play, the Opening Trainer, 1v1) gets
+   it without its own code. Play with yourself has its own drag and turns
+   this off. */
 
+import { useEffect, useRef, useState } from "react";
 import { M64TO120 } from "../engine/chessEngine";
 import { getPieceSet } from "../utils/pieceSets";
 import { arrowGeometry, arrowPoint } from "../utils/arrowGeometry";
@@ -21,8 +25,55 @@ const FILES = ["a", "b", "c", "d", "e", "f", "g", "h"];
 /* `mateEffect`: real games only (Play with yourself, 1v1) get the site's
    checkmate shatter; `mateSubtitle(winner)` says who won. Lessons and the
    Opening Trainer leave it off. */
-export default function LessonBoard({ eng, orientation, selected, targets, lastMove, onSquare, pieceSetId, hint = null, arrows = [], stars = [], circles = [], mateEffect = false, mateSubtitle }) {
+export default function LessonBoard({ eng, orientation, selected, targets, lastMove, onSquare, pieceSetId, hint = null, arrows = [], stars = [], circles = [], mateEffect = false, mateSubtitle, drag = true }) {
   const flipped = orientation === "black";
+  /* Dragging: a press on a piece becomes a drag once it moves 6 px. The
+     piece is picked up through onSquare (as a tap would), and dropped with
+     onSquare on the square under the finger. Only a piece the board then
+     shows as selected is carried, so the other side's pieces stay put. */
+  const boardRef = useRef(null);
+  const pressRef = useRef(null); // { from, sx, sy, lifted }
+  const selectedRef = useRef(selected); selectedRef.current = selected;
+  const [dragging, setDragging] = useState(null); // { from, x, y }
+  useEffect(() => { if (!drag) setDragging(null); }, [drag]);
+  const squareAt = (x, y) => {
+    const el = boardRef.current; if (!el) return -1;
+    const r = el.getBoundingClientRect();
+    const w = el.clientWidth || r.width, h = el.clientHeight || r.height;
+    const px = x - r.left - el.clientLeft, py = y - r.top - el.clientTop;
+    if (px < 0 || py < 0 || px >= w || py >= h) return -1;
+    const col = Math.min(7, Math.floor((px / w) * 8)), row = Math.min(7, Math.floor((py / h) * 8));
+    return (flipped ? row : 7 - row) * 8 + (flipped ? 7 - col : col);
+  };
+  const onPointerDown = (e) => {
+    pressRef.current = null;
+    if (!drag || e.button !== 0) return;
+    const sq = squareAt(e.clientX, e.clientY);
+    if (sq < 0 || !eng.pieceAt(sq)) return;
+    pressRef.current = { from: sq, sx: e.clientX, sy: e.clientY, lifted: false };
+  };
+  const onPointerMove = (e) => {
+    const p = pressRef.current;
+    if (!p) return;
+    if (!p.lifted) {
+      if (Math.hypot(e.clientX - p.sx, e.clientY - p.sy) < 6) return;
+      p.lifted = true;
+      try { boardRef.current.setPointerCapture(e.pointerId); } catch { /* pointer gone */ }
+      if (selectedRef.current !== p.from) onSquare(p.from);
+    }
+    setDragging({ from: p.from, x: e.clientX, y: e.clientY });
+  };
+  const onPointerUp = (e) => {
+    const p = pressRef.current;
+    pressRef.current = null;
+    if (!p?.lifted) return;
+    setDragging(null);
+    const to = squareAt(e.clientX, e.clientY);
+    if (to >= 0 && to !== p.from && selectedRef.current === p.from) onSquare(to);
+  };
+  const cancelDrag = () => { pressRef.current = null; setDragging(null); };
+  /* Carried only once the board shows it picked up. */
+  const carried = dragging && selected === dragging.from ? dragging : null;
   const pieceImgSrc = (type, isWhite) => getPieceSet(pieceSetId).svgUrl(type, isWhite);
   /* Only real games have the effect; a lesson drill passes a bare board
      with no fen() at all (asking it crashed How to play's piece drills). */
@@ -48,7 +99,7 @@ export default function LessonBoard({ eng, orientation, selected, targets, lastM
           onClick={() => onSquare(i64)}
           onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onSquare(i64); } }}
           className={"sq " + (light ? "light" : "dark") + (isSel ? " sel" : "") + (isLast ? " last" : "") + hintClass}>
-          {p !== 0 && mateFx?.sq !== i64 && <img className={"pc " + (p > 0 ? "w" : "b") + (pieceSetId === "sweetheart" && Math.abs(p) === 6 ? " kingBoost" : "") + (pieceSetId === "sweetheart" && p === -2 ? " knightBoost" : "")} src={pieceImgSrc(Math.abs(p), p > 0)} alt="" draggable="false" />}
+          {p !== 0 && mateFx?.sq !== i64 && carried?.from !== i64 && <img className={"pc " + (p > 0 ? "w" : "b") + (pieceSetId === "sweetheart" && Math.abs(p) === 6 ? " kingBoost" : "") + (pieceSetId === "sweetheart" && p === -2 ? " knightBoost" : "")} src={pieceImgSrc(Math.abs(p), p > 0)} alt="" draggable="false" />}
           {star && <span className="drillStar" aria-hidden="true">★</span>}
           {isTarget && <span className={"dot" + (p !== 0 ? " ring" : "")} />}
           {vf === 0 && <span className="coord rk">{r + 1}</span>}
@@ -60,8 +111,16 @@ export default function LessonBoard({ eng, orientation, selected, targets, lastM
   }
   const drawn = arrows.map((a) => ({ ...a, geo: arrowGeometry(a, flipped) })).filter((a) => a.geo);
   return (
-    <div className={"board" + (mateFx && !mateFx.done ? " mateJolt" : "")} role="grid" aria-label="Lesson board">
+    <div ref={boardRef} className={"board" + (mateFx && !mateFx.done ? " mateJolt" : "")} role="grid" aria-label="Lesson board"
+      onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={cancelDrag}>
       {rows}
+      {carried && (() => {
+        const el = boardRef.current, r = el.getBoundingClientRect(), size = el.clientWidth / 8, piece = eng.pieceAt(carried.from);
+        return piece ? (
+          <img src={pieceImgSrc(Math.abs(piece), piece > 0)} alt="" draggable="false" className="dragGhost"
+            style={{ position: "absolute", left: carried.x - r.left - el.clientLeft - size / 2, top: carried.y - r.top - el.clientTop - size / 2, width: size, height: size, pointerEvents: "none", zIndex: 8 }} />
+        ) : null;
+      })()}
       {mateFx && <KingShatter {...mateFx} />}
       {(drawn.length > 0 || circles.length > 0) && (
         <svg className="arrowLayer" viewBox="0 0 8 8" aria-hidden="true">

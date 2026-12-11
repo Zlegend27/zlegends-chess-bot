@@ -62,7 +62,7 @@ export default function PlayPage({ levels, hasLiveGame, onPick, onResume, onQuit
   const row = "flex h-[76px] w-full items-center gap-3 px-4 text-left";
 
   return (
-    <div className="root">
+    <div className="root hub">
       <StarField sweetheart={sweetheart} />
       <PageGuide page="play" className="mb-3" />
       <div className="relative z-10 flex w-full max-w-md flex-col gap-3">

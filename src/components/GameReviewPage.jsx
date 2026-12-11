@@ -344,7 +344,7 @@ export default function GameReviewPage({ onBack, sweetheart, onReview, onImport,
   const list = site ? found[site] : null;
 
   return (
-    <div className="root">
+    <div className="root hub">
       <StarField sweetheart={sweetheart} />
       <PageGuide page="review" className="mb-3" />
       <h1 className="sr-only">Game Review</h1>

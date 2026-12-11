@@ -190,7 +190,7 @@ export default function LessonsPage({ onOpenings, onBlind, onRegisterBack, sweet
   };
 
   return (
-    <div className="root">
+    <div className="root hub">
       <StarField sweetheart={sweetheart} />
 
       {lesson && backLink("Back", () => setLessonId(null))}
