@@ -46,7 +46,7 @@ for (const p of PAGES) {
     new MutationObserver(() => { if (!window.__t.app && document.getElementById("root") && !document.getElementById("shell")) window.__t.app = Math.round(performance.now() - t0); }).observe(document, { subtree: true, childList: true });
     const seen = () => { const s = document.querySelector("#shell .seoText"); if (s && !window.__t.shellText && getComputedStyle(s).visibility !== "hidden" && +getComputedStyle(s).opacity > 0) window.__t.shellText = Math.round(performance.now() - t0); if (!window.__t.app) requestAnimationFrame(seen); };
     requestAnimationFrame(seen);
-    new PerformanceObserver((l) => { for (const e of l.getEntries()) window.__t.lcp = Math.round(e.startTime); }).observe({ type: "largest-contentful-paint", buffered: true });
+    new PerformanceObserver((l) => { for (const e of l.getEntries()) { window.__t.lcp = Math.round(e.startTime); window.__t.lcpEl = e.element ? (e.element.tagName + "." + String(e.element.className).split(" ")[0] + (e.url ? " " + e.url.split("/").pop() : "")).slice(0, 60) : ""; } }).observe({ type: "largest-contentful-paint", buffered: true });
   ` });
   const start = Date.now();
   await b.cdp("Page.navigate", { url: base + p });

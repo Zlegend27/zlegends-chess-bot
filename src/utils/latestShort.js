@@ -16,7 +16,10 @@ export async function fetchLatestShort(fetcher = fetch) {
   const cached = freshShort(loadSetting(KEY, null));
   if (cached) return cached;
   try {
-    const res = await fetcher("/api/latest-short");
+    /* Home's page starts this request early (scripts/prerender.mjs). */
+    const early = typeof window !== "undefined" && fetcher === fetch ? window.__shortP : null;
+    if (early) window.__shortP = null;
+    const res = await (early || fetcher("/api/latest-short"));
     if (!res.ok) return null;
     const video = await res.json();
     saveSetting(KEY, { video, fetchedAt: Date.now() });

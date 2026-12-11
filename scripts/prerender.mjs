@@ -53,6 +53,9 @@ const manifestFile = join(dist, ".vite", "manifest.json");
 const manifest = existsSync(manifestFile) ? JSON.parse(readFileSync(manifestFile, "utf8")) : null;
 const PLAY = "src/components/PlayView.jsx";
 const PAGE_CODE = {
+  /* Home: the TV (its thumbnail is Home's largest paint) and the daily
+     puzzle's calendar, both loaded after the app starts otherwise. */
+  "/": ["src/components/YouTubeTv.jsx", "src/data/dailyCalendar.json"],
   "/game": [PLAY], "/daily": [PLAY],
   "/ranked": ["src/components/ModePages.jsx", PLAY], "/rush": ["src/components/ModePages.jsx", PLAY],
   "/watch": ["src/components/ModePages.jsx", PLAY], "/openings": ["src/components/ModePages.jsx", PLAY],
@@ -115,6 +118,10 @@ function render(page) {
     `<link rel="canonical" href="${urlOf(page.path)}" />`,
     `<meta property="og:url" content="${urlOf(page.path)}" />`,
     ...pageCode(page.path).map((f) => `<link rel="modulepreload" crossorigin href="/${f}" />`),
+    /* Home asks which Short the TV shows while the app is still loading,
+       unless this browser asked in the last hour (utils/latestShort.js
+       picks the answer up from window.__shortP). */
+    ...(page.path === "/" ? [`<script>try{var s=JSON.parse(localStorage.getItem("zlegendsBot.latestShort")||"null");if(!(s&&s.video&&Date.now()-s.fetchedAt<36e5))window.__shortP=fetch("/api/latest-short")}catch(e){}</script>`] : []),
     ...structuredData(page).map((d) => `<script type="application/ld+json">${JSON.stringify(d).replace(/</g, "\\u003c")}</script>`),
   ].join("\n    ");
   swap(/<\/head>/, `    ${head}\n  </head>`);
