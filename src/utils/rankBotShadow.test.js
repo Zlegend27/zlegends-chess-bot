@@ -2,7 +2,7 @@ import { describe, test, expect } from "vitest";
 import { MATE_EVAL } from "./reviewScoring";
 import {
   eloFor, expectedReplyLoss, isClosing, isLeadLost, isTrusted, learnFromMove, levelsFor, mistakeFor, newGameState,
-  nextPace, optionsFor, rankOptions, stepFor,
+  nextPace, optionsFor, phaseFor, barFor, rankOptions, stepFor,
 } from "./rankBotShadow";
 
 const line = (uci, score, material = 0) => ({ uci, score, material });
@@ -186,5 +186,40 @@ describe("ranking the options", () => {
   test("expected loss weighs each reply by its chance", () => {
     const lines = [line("x", 100), line("y", 0)];
     expect(expectedReplyLoss({ x: 0.5, y: 0.25, z: 0.25 }, lines)).toBeCloseTo(50, 6);
+  });
+});
+
+describe("the comeback (design 4)", () => {
+  const line = (uci, score, material = 0) => ({ uci, score, material });
+  const safe = () => false;
+  test("the window opens at move 15 and shuts a few moves before he closes out", () => {
+    expect(phaseFor(10, 90)).toBe("opening");
+    expect(phaseFor(29, 90)).toBe("middle");
+    expect(phaseFor(30, 90)).toBe("comeback");
+    expect(phaseFor(77, 90)).toBe("comeback");
+    expect(phaseFor(78, 90)).toBe("middle");
+  });
+  test("in the window the player may get two steps ahead, never more than 3 pawns", () => {
+    expect(barFor(60, "comeback")).toBe(-120);
+    expect(barFor(200, "comeback")).toBe(-300);
+    expect(barFor(60, "middle")).toBe(60);
+    expect(barFor(60, true)).toBe(-10);
+  });
+  test("a small lead is no longer lost in the window, so he can hand it over", () => {
+    expect(isLeadLost(line("a", 20), 60, "middle")).toBe(true);
+    expect(isLeadLost(line("a", 20), 60, "comeback")).toBe(false);
+    expect(isLeadLost(line("a", -150), 60, "comeback")).toBe(true);
+  });
+  test("he may be a pawn down in the window, but not more", () => {
+    expect(isLeadLost(line("a", 50, -1), 60, "comeback")).toBe(false);
+    expect(isLeadLost(line("a", 50, -3), 60, "comeback")).toBe(true);
+    const lines = [line("a", 100), line("b", 40, -1), line("c", 30, -2)];
+    const picked = optionsFor(lines, 60, safe, "comeback").map((l) => l.uci);
+    expect(picked).toContain("b");
+    expect(picked).not.toContain("c");
+  });
+  test("out of the window, the old rules hold", () => {
+    const lines = [line("a", 100), line("b", 40, -1)];
+    expect(optionsFor(lines, 60, safe, "middle").map((l) => l.uci)).toEqual(["a"]);
   });
 });

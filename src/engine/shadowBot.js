@@ -10,15 +10,15 @@ import { hangingPieces } from "../utils/gradeGame";
 import { PTS } from "../utils/material";
 import { MATE_EVAL } from "../utils/reviewScoring";
 import {
-  barFor, expectedReplyLoss, isClosing, isLeadLost, isOpening, isTrusted, learnFromMove, levelsFor, mistakeFor, newGameState, nextPace,
-  optionsFor, rankOptions, stepFor,
+  barFor, expectedReplyLoss, isClosing, isLeadLost, isTrusted, learnFromMove, levelsFor, mistakeFor, newGameState, nextPace,
+  optionsFor, phaseFor, rankOptions, stepFor,
 } from "../utils/rankBotShadow";
 import { isMaiaReady, maiaChances, warmMaia } from "./maiaEngine";
 import { stockfishAnalyze } from "./stockfishEngine";
 
 /* Saved with every move, so results can be compared across rule changes.
    Raise it when the rules change. */
-const DESIGN_VERSION = 3;
+const DESIGN_VERSION = 4;
 
 const SEARCH_NODES = 90000;
 const SEARCH_LINES = 18;
@@ -118,8 +118,10 @@ export async function chooseShadowMove(fen, ply, state) {
   const step = stepFor(mistakeFor(state.recent));
   const levels = levelsFor(state);
   const closing = isClosing(ply, state.closePly, pieceCount(at(fen)));
-  const opening = isOpening(ply);
-  const leadLost = isLeadLost(lines[0], step, opening);
+  /* opening, comeback (the player may get ahead) or middle */
+  const phase = phaseFor(ply, state.closePly);
+  const opening = phase === "opening";
+  const leadLost = isLeadLost(lines[0], step, phase);
 
   const searchMs = Date.now() - started;
   let pick = lines[0];
@@ -134,7 +136,7 @@ export async function chooseShadowMove(fen, ply, state) {
       probe.make(probe.moveFromUci(uci));
       return Math.max(0, ...Object.values(hangingPieces(probe))) >= REAL_PIECE;
     };
-    const options = optionsFor(lines, step, hangs, opening);
+    const options = optionsFor(lines, step, hangs, phase);
     optionCount = options.length;
     /* Without Maia: the lowest option brings a lead down, but in the opening
        there's no lead to bring down, so the best move stays first. */
@@ -154,7 +156,7 @@ export async function chooseShadowMove(fen, ply, state) {
       }
     }
     if (ranked[0] !== lines[0]) {
-      const check = await firstSound(fen, ranked, barFor(step, opening), pace);
+      const check = await firstSound(fen, ranked, barFor(step, phase), pace);
       rejected = check.rejected;
       pick = check.sound ?? lines[0];
       if (!check.sound) mode = "best";
@@ -165,7 +167,7 @@ export async function chooseShadowMove(fen, ply, state) {
   return {
     uci: pick.uci, score: pick.score, info: pick.info,
     note: {
-      v: DESIGN_VERSION, mode, cost, uci: pick.uci, best: lines[0].uci,
+      v: DESIGN_VERSION, mode, phase, cost, uci: pick.uci, best: lines[0].uci,
       /* Where the move sat in the engine's list: 1 is its first choice. */
       rank: lines.findIndex((l) => l.uci === pick.uci) + 1,
       lead: lines[0].score, after: pick.score, material: lines[0].material, moveMaterial: pick.material,

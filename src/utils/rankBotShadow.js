@@ -2,7 +2,8 @@
    and playing at it, the bot searches at full strength and stays one of this
    player's typical mistakes ahead in position, and at least even in material.
    Below that it stops being human and plays the engine's best moves until
-   it's back in front. The numbers come from 1,500 real games and from simulated
+   it's back in front. Mid-game (design 4) that bar drops below level for a
+   while, so the player gets ahead and he wins it back late. The numbers come from 1,500 real games and from simulated
    games in scripts/review-lab/rankbot-sim.mjs. */
 import { MATE_EVAL } from "./reviewScoring.js";
 
@@ -39,6 +40,20 @@ const CLOSE_PLY_MAX = 100;
 const OPENING_PLIES = 20;
 const OPENING_FLOOR = -10;
 const OPENING_GIVE = 40;
+/* Design 4, the comeback (2026-12-14, owner approved): the ragebait
+   moment is a player who was winning and still lost. So from move 15
+   until a few moves before he closes the game out, his bar drops below
+   level: the player may get ahead by up to two of their own typical
+   mistakes (capped at 3 pawns), even a pawn up on the board. Then the bar
+   goes back to a step ahead, he plays his best and takes it back. In 48
+   simulated games (scripts/review-lab/rankbot-sim.mjs "comeback-2") the
+   games where the player was clearly winning went from 25% to 50%, and
+   he still won about 90%. */
+const SWING_FROM_PLY = 30;
+const SWING_ENDS_BEFORE_CLOSE = 12;
+const SWING_DEPTH = 2;
+const SWING_MAX_CP = 300;
+const SWING_MATERIAL = -1;
 const ENDGAME_PIECES = 6;
 const TRAP_WEIGHT = 1;
 const SLOW_SEARCH_MS = 2500;
@@ -119,29 +134,50 @@ export const isClosing = (ply, closePly, pieces) => ply >= closePly || pieces <=
 
 export const isOpening = (ply) => ply < OPENING_PLIES;
 
-/** The lead he has to keep: a step, or just about level in the opening. */
-export const barFor = (step, opening = false) => (opening ? OPENING_FLOOR : step);
+/** Where the game is for his rules: "opening", "comeback" (the window where
+ *  the player may get ahead) or "middle". */
+export function phaseFor(ply, closePly) {
+  if (isOpening(ply)) return "opening";
+  if (ply >= SWING_FROM_PLY && ply < closePly - SWING_ENDS_BEFORE_CLOSE) return "comeback";
+  return "middle";
+}
+/* Older callers passed `true` for the opening. */
+const phaseOf = (phase) => (phase === true ? "opening" : phase || "middle");
 
-/** Behind in position or in material, even after the engine's best line. */
-export const isLeadLost = (best, step, opening = false) => best.score < barFor(step, opening) || best.material < 0;
+/** The lead he has to keep: a step; about level in the opening; in the
+ *  comeback window, up to two steps behind. */
+export function barFor(step, phase = "middle") {
+  const p = phaseOf(phase);
+  if (p === "opening") return OPENING_FLOOR;
+  if (p === "comeback") return -Math.min(SWING_MAX_CP, SWING_DEPTH * step);
+  return step;
+}
+/** Material he must keep: even, or a pawn down in the comeback window. */
+const materialFloor = (phase) => (phaseOf(phase) === "comeback" ? SWING_MATERIAL : 0);
+
+/** Behind his bar in position or in material, even after the engine's best line. */
+export const isLeadLost = (best, step, phase = "middle") => best.score < barFor(step, phase) || best.material < materialFloor(phase);
 
 /** The moves worth choosing between, out of `lines` ({ uci, score, material },
  *  best first). With the lead lost, only the engine's move. Otherwise anything
  *  that keeps him a step ahead and at least even in material, leaving only
  *  moves near the bottom of that range, so a big lead comes down. It comes
  *  down in part per move, so no one move looks like a gift. `hangs(uci)` rules
- *  out moves that leave a whole piece for free. */
-export function optionsFor(lines, step, hangs, opening = false) {
+ *  out moves that leave a whole piece for free. In the comeback window the
+ *  same rules run against a bar below level (see barFor). */
+export function optionsFor(lines, step, hangs, phase = "middle") {
   const best = lines[0];
-  if (best.score >= MATE_EVAL || isLeadLost(best, step, opening)) return [best];
-  if (opening) {
+  if (best.score >= MATE_EVAL || isLeadLost(best, step, phase)) return [best];
+  if (phaseOf(phase) === "opening") {
     /* Any sound move close to the best one, best first: the most human of
        them gets played, not the weakest. */
     const floor = Math.max(OPENING_FLOOR, best.score - OPENING_GIVE);
     return lines.filter((l, i) => i === 0 || (l.score >= floor && l.material >= 0 && !hangs(l.uci)));
   }
-  const floor = Math.max(step, best.score - Math.max(MIN_GIVE_BACK, GIVE_BACK_SHARE * (best.score - step)));
-  const safe = lines.filter((l, i) => i === 0 || (l.score >= floor && l.material >= 0 && !hangs(l.uci)));
+  const bar = barFor(step, phase);
+  const minMaterial = materialFloor(phase);
+  const floor = Math.max(bar, best.score - Math.max(MIN_GIVE_BACK, GIVE_BACK_SHARE * (best.score - bar)));
+  const safe = lines.filter((l, i) => i === 0 || (l.score >= floor && l.material >= minMaterial && !hangs(l.uci)));
   const lowest = safe[safe.length - 1].score;
   const reach = Math.max(30, step / 2);
   return safe.filter((l) => l.score <= lowest + reach);
