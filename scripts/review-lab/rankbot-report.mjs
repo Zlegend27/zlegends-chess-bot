@@ -26,7 +26,6 @@ function summarize(list) {
   const flat = held.flat();
   const bigLead = flat.filter((l) => l >= 400).length / (flat.length || 1);
   const throws = list.flatMap((r) => r.gaveUp).filter((g) => g >= THROW_CP).length;
-  const moves = list.reduce((a, r) => a + r.gaveUp.length, 0);
   return {
     games: list.length,
     humanWin: pct(list.filter((r) => r.botPoints === 0).length / list.length),
@@ -37,6 +36,10 @@ function summarize(list) {
     oneStep: pct(mean(tight)),
     closeShare: pct(mean(within)),
     humanAheadGames: pct(list.filter((r) => r.humanAheadMoves > 0).length / list.length),
+    /* The ragebait moment: the player was clearly better (1.5 pawns+) at
+       some point, and the bot still won. */
+    playerWasWinning: pct(list.filter((r) => Math.min(...r.leads) <= -150).length / list.length),
+    comebackWins: pct(list.filter((r) => Math.min(...r.leads) <= -150 && r.botPoints === 1).length / list.length),
     hungPerGame: mean(list.map((r) => r.hung ?? 0)).toFixed(2),
     bigDropPerGame: (throws / list.length).toFixed(1),
     plies: Math.round(mean(list.map((r) => r.plies))),

@@ -38,6 +38,12 @@ const VARIANTS = {
   "soft-trap": { ...shadow, give: 100, giveShare: 0.6, lines: 18, trapNodes: 15000 },
   "soft-30k": { ...shadow, give: 100, giveShare: 0.6, lines: 18, nodes: 30000 },
   "soft-10k": { ...shadow, give: 100, giveShare: 0.6, lines: 18, nodes: 10000 },
+  /* The comeback (2026-12-14 proposal): from move 15 until a few moves
+     before he closes the game out, his bar drops below level, so the
+     player gets ahead by up to `depth` of their own typical mistakes and
+     feels the win coming. Then he plays his best and takes it back. */
+  comeback: { ...shadow, give: 100, giveShare: 0.6, lines: 18, nodes: 30000, swing: { from: 30, before: 12, depth: 1 } },
+  "comeback-2": { ...shadow, give: 100, giveShare: 0.6, lines: 18, nodes: 30000, swing: { from: 30, before: 12, depth: 2 } },
   "shadow-trap": { ...shadow, trapNodes: 15000 },
   "shadow-30k": { ...shadow, nodes: 30000 },
   "shadow-10k": { ...shadow, nodes: 10000 },
@@ -177,9 +183,12 @@ async function shadowMove(engine, eng, fen, v, state, ply) {
   }
   const step = Math.max(25, Math.min(200, state.mistake * v.stepMult));
   const closing = ply >= state.closePly || pieceCount(eng) <= ENDGAME_PIECES;
+  /* The bar he keeps: a step ahead, or (comeback) a step behind mid-game. */
+  const inSwing = v.swing && ply >= v.swing.from && ply < state.closePly - v.swing.before;
+  const bar = inSwing ? -v.swing.depth * step : step;
   let pick = lines[0];
-  if (!closing && best > step) {
-    const floor = Math.max(step, best - Math.max(v.give, v.giveShare * (best - step)));
+  if (!closing && best > bar) {
+    const floor = Math.max(bar, best - Math.max(v.give, v.giveShare * (best - bar)));
     const allowed = [];
     for (const line of lines) {
       const score = clampCp(line.score);

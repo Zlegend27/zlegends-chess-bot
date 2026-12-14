@@ -102,6 +102,37 @@ select jsonb_pretty(jsonb_build_object(
   'rankbot_feel', (select jsonb_agg(r order by r.answers desc) from (
     select detail->>'feel' as felt, detail->>'result' as result, count(*) as answers
     from ev where name = 'rankbot_feel' group by 1, 2) r),
+  /* Rank Bot, all time, by design version (v3 since 2026-11-15). "lead" is
+     his eval before each move (centipawns, his side); the player "was
+     winning" if it ever read 150+ their way. A comeback is a game like that
+     he still won: the ragebait moment. engine_first_pct is how often he
+     played the engine's top move (v2 was 72%: "feels like a computer"). */
+  'rank_bot', (select jsonb_agg(s order by s.version) from (
+    select version, count(*) as games,
+      count(*) filter (where result_reason = 'Abandoned') as abandoned,
+      count(*) filter (where winner = player_color) as player_wins,
+      count(*) filter (where winner is not null and winner <> player_color) as bot_wins,
+      count(*) filter (where winner is null and result_reason <> 'Abandoned') as draws,
+      count(*) filter (where player_peak >= 150) as player_was_winning,
+      count(*) filter (where player_peak >= 150 and winner is not null and winner <> player_color) as comebacks,
+      count(*) filter (where player_peak between 1 and 149) as player_slightly_ahead,
+      round(avg(bot_moves)) as avg_bot_moves,
+      round(100.0 * sum(engine_first) / nullif(sum(bot_moves), 0)) as engine_first_pct,
+      round(100.0 * sum(human) / nullif(sum(bot_moves), 0)) as human_pct,
+      round(percentile_cont(0.5) within group (order by median_lead)) as median_lead_cp,
+      round(percentile_cont(0.5) within group (order by max_lead)) as median_biggest_lead_cp
+    from (
+      select m.game_uid, m.detail->>'v' as version, g.winner, g.player_color, g.result_reason,
+        count(*) as bot_moves,
+        count(*) filter (where m.detail->>'rank' = '1') as engine_first,
+        count(*) filter (where (m.detail->>'human')::boolean) as human,
+        -min((m.detail->>'lead')::numeric) as player_peak,
+        max((m.detail->>'lead')::numeric) as max_lead,
+        percentile_cont(0.5) within group (order by (m.detail->>'lead')::numeric) as median_lead
+      from public.rank_bot_moves m join public.games g using (game_uid)
+      where m.detail is not null
+      group by 1, 2, 3, 4, 5) per_game
+    group by version) s),
   'crashes', (select jsonb_agg(c order by c.times desc) from (
     select left(detail->>'message', 160) as message, detail->>'view' as page, detail->>'where' as source,
       count(*) as times, count(distinct client_id) as visits, max(app_version) as newest_version
