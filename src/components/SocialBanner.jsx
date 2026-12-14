@@ -5,7 +5,7 @@ import SocialLinks from "./SocialLinks";
  *  through the profile menu. */
 export default function SocialBanner() {
   return (
-    <div className="eyebrow" style={{ marginTop: 28, marginBottom: 4 }}>
+    <div className="eyebrow" style={{ marginTop: 16, marginBottom: 0 }}>
       <span className="live" aria-hidden="true" />
       Zlegend27
       <SocialLinks />

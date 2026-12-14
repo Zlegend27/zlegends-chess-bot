@@ -76,23 +76,21 @@ export default function HomePage({ onNavigate, onEnter, onPlay, onQuickPlay, has
         </form>
 
         {!newcomerHidden && (
-          <section aria-labelledby="newcomerTitle" className={`rounded-2xl border ${T.cardBorder} ${T.panelBg} p-4 backdrop-blur-sm`}>
-            <div className="flex items-start justify-between gap-3">
-              <h2 id="newcomerTitle" className={"m-0 text-base font-bold " + T.ink}>New here?</h2>
-              <button type="button" onClick={hideNewcomer} className={`-mt-1 -mr-1 min-h-11 rounded-lg border-0 bg-transparent px-2 text-xs font-bold ${T.dimText} focus-visible:outline-none focus-visible:ring-2 ${T.ring}`}>
-                Hide
-              </button>
-            </div>
-            <p className={"m-0 mt-1 text-sm leading-relaxed " + T.dimText}>
-              Zlegend2700 is free chess: bots that play like real people at your level, puzzles, lessons, and free reviews of your games.
+          <section aria-labelledby="newcomerTitle" className={`flex items-start gap-2 rounded-2xl border ${T.cardBorder} ${T.panelBg} py-2.5 pl-4 pr-1.5 backdrop-blur-sm`}>
+            <p className={"m-0 flex-1 text-sm leading-snug " + T.dimText}>
+              <strong id="newcomerTitle" className={"font-bold " + T.ink}>New here? </strong>
+              Free chess: bots that play like real people at your level, puzzles, lessons and game reviews.
             </p>
+            <button type="button" onClick={hideNewcomer} className={`min-h-11 shrink-0 rounded-lg border-0 bg-transparent px-2 text-xs font-bold ${T.dimText} focus-visible:outline-none focus-visible:ring-2 ${T.ring}`}>
+              Hide
+            </button>
           </section>
         )}
       </div>
 
       </div>
-      <div className="relative z-10 mt-6 lg:mt-3 lg:shrink-0">
-        <Suspense fallback={<div style={{ height: 300 }} aria-hidden="true" />}><YouTubeTv /></Suspense>
+      <div className="relative z-10 mt-4 lg:mt-3 lg:shrink-0">
+        <Suspense fallback={<div className="h-[212px] sm:h-[350px]" aria-hidden="true" />}><YouTubeTv /></Suspense>
       </div>
       </div>
 
@@ -104,7 +102,7 @@ export default function HomePage({ onNavigate, onEnter, onPlay, onQuickPlay, has
           header and bottom bar already link the main sections; these are
           for search engines (links in a folded section still count, and
           the app's own buttons can't be followed) and for anyone looking. */}
-      <footer className={"homeFooter mt-4 text-center text-xs " + T.dimText}>
+      <footer className={"homeFooter mt-1 text-center text-xs " + T.dimText}>
         <div>
           {[
             ["Built by Zlegend27", "https://www.youtube.com/@Zlegend27", true],

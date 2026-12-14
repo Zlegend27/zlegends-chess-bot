@@ -200,7 +200,7 @@ export default function YouTubeTv() {
 
   return (
     <div className="flex flex-col items-center gap-2">
-      <div ref={boxRef} className="group relative w-[240px] sm:w-[280px] max-w-[88vw] transition hover:-translate-y-0.5">
+      <div ref={boxRef} className="group relative w-[170px] sm:w-[280px] max-w-[88vw] transition hover:-translate-y-0.5">
         <TvBody />
         <div className="absolute overflow-hidden bg-black" style={{ ...SCREEN_PCT, containerType: "size" }}>
           {video ? (
