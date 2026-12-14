@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import GradeMark from "./GradeMark";
 import { getUiTheme } from "../utils/uiTheme";
 
 /** Replaces the old always-both-visible Scoresheet + Bot Analysis boxes
@@ -8,7 +9,7 @@ import { getUiTheme } from "../utils/uiTheme";
  *  as `analysisContent` rather than re-derived here, so none of that
  *  real branching logic gets copied/forked into a second place. */
 export default function GamePanel({
-  pairs, moveGrades, curMoveIdx, reviewing, onReviewIndex, gradeTag,
+  pairs, moveGrades, curMoveIdx, reviewing, onReviewIndex,
   hasMoves, onCopyPgn, onPastePgn, pgnToast, openAnalysis,
   analysisContent, analysisLabel = "Analysis", sideToMove = "White", sweetheart,
 }) {
@@ -71,14 +72,14 @@ export default function GamePanel({
                         style={reviewing ? { cursor: "pointer" } : undefined}
                         onClick={reviewing ? () => onReviewIndex(i * 2 + 1) : undefined}
                       >
-                        {w}{wGrade && <span className={"moveGrade " + wGrade}>{gradeTag[wGrade]}</span>}
+                        {w}{wGrade && <span className={"moveGrade " + wGrade} title={wGrade}><GradeMark grade={wGrade} size={13} /></span>}
                       </span>
                       <span
                         className={curMoveIdx === i * 2 + 1 ? "font-bold " + T.accentText : T.ink}
                         style={reviewing && b ? { cursor: "pointer" } : undefined}
                         onClick={reviewing && b ? () => onReviewIndex(i * 2 + 2) : undefined}
                       >
-                        {b || ""}{bGrade && <span className={"moveGrade " + bGrade}>{gradeTag[bGrade]}</span>}
+                        {b || ""}{bGrade && <span className={"moveGrade " + bGrade} title={bGrade}><GradeMark grade={bGrade} size={13} /></span>}
                       </span>
                     </div>
                   );

@@ -68,7 +68,7 @@ import { ENGINE_VERSION } from "./utils/version";
 import { OPENINGS } from "./utils/openings";
 import { fullMoves } from "./utils/moveNumber";
 import { gameResult } from "./utils/gameResult";
-import { GRADE_TAG } from "./utils/grades";
+import GradeMark from "./components/GradeMark";
 import AnalysisPanel from "./components/AnalysisPanel";
 import useMusic from "./hooks/useMusic";
 import { avatarFromSession, saveAvatar } from "./utils/avatar";
@@ -2734,7 +2734,7 @@ export default function ZlegendsBot() {
               (kingInCheck ? " chk" : "") + (isHintFrom ? " hintFrom" : "") + (isHintTo ? " hintTo" : "") +
               (isDragOver ? " dragOver" : "")}>
             {p !== EMPTY && !isDragFrom && !(showMateFx && mateFx.sq === i64) && <img className={"pc " + (p > 0 ? "w" : "b") + (pieceSetId === "sweetheart" && Math.abs(p) === 6 ? " kingBoost" : "") + (pieceSetId === "sweetheart" && p === -2 ? " knightBoost" : "")} src={pieceImgSrc(Math.abs(p), p > 0)} alt="" draggable="false" />}
-            {gradeHere && lastMove && lastMove.to === sq120 && <span className={"boardGrade " + gradeHere + (vf === 7 ? " edgeR" : "") + (vr === 0 ? " edgeT" : "")} role="img" aria-label={`Graded: ${gradeHere}`} title={gradeHere}>{GRADE_TAG[gradeHere]}</span>}
+            {gradeHere && lastMove && lastMove.to === sq120 && <span className={"boardGrade " + gradeHere + (vf === 7 ? " edgeR" : "") + (vr === 0 ? " edgeT" : "")} role="img" aria-label={`Graded: ${gradeHere}`} title={gradeHere}><GradeMark grade={gradeHere} size={13} /></span>}
             {isTarget && <span className={"dot" + (p !== EMPTY ? " ring" : "")} />}
             {showCoords && vf === 0 && <span className="coord rk">{r + 1}</span>}
             {showCoords && vr === 7 && <span className="coord fl">{FILES[f]}</span>}

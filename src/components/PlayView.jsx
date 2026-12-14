@@ -10,7 +10,9 @@ import AccountAvatar from "../components/AccountAvatar";
 import GamePanel from "../components/GamePanel";
 import BotBubble from "../components/BotBubble";
 import MoodImg from "./MoodImg";
-import { GRADE_COLOR, GRADE_TAG } from "../utils/grades";
+import { GRADE_COLOR } from "../utils/grades";
+import GradeMark from "./GradeMark";
+import { explainMove, GRADE_WORD } from "../utils/explainMove";
 import { DIFFICULTIES, LEVELS_BY_STRENGTH } from "../utils/difficulties";
 import { RANK_BOT_ASSESSMENT_EVERY } from "../utils/rankBotMath";
 import { RUSH_DURATIONS } from "../utils/rushDurations";
@@ -511,24 +513,6 @@ export default function PlayView({ rankMode, rank, rankDone, rankLoading, rankSt
               </div>
             );
           })()}
-          {reviewing && moveGrades && reviewIndex >= 1 && !practice && (() => {
-            /* "You played Qh5?, best was Nf3" -- the coaching line for the
-               move currently on the board, straight from the bestSans the
-               grading pass already computed. Only graded slips get it;
-               clean moves need no second-guessing. */
-            const g = moveGrades[reviewIndex - 1];
-            if (g !== "inaccuracy" && g !== "mistake" && g !== "blunder" && g !== "miss") return null;
-            const best = gradeDetail?.bestSans?.[reviewIndex - 1];
-            const played = moveList[reviewIndex - 1];
-            if (!best || best === played) return null;
-            return (
-              <div className="status analyzeHint" style={{ fontSize: 12, textTransform: "none" }}>
-                <b style={{ color: sweetheart ? "var(--sh-red)" : GRADE_COLOR[g] }}>{played}{GRADE_TAG[g]}</b>
-                <span> — {g === "miss" ? "missed" : "best was"} </span>
-                <b style={{ color: sweetheart ? "#1F7A44" : "#6FCF97" }}>{best}</b>
-              </div>
-            );
-          })()}
           {analyzing && (
             <div className="status analyzeHint" style={{ fontSize: 11, opacity: 0.85 }}>
               {bestArrow?.san
@@ -539,10 +523,31 @@ export default function PlayView({ rankMode, rank, rankDone, rankLoading, rankSt
         </div>
 
         <div className="panel">
+          {/* The coach line sits at the top of the side panel, where the eye
+              goes after the board (below it on a phone). */}
+          {reviewing && moveGrades && reviewIndex >= 1 && !practice && (() => {
+            /* The coach line for the move on the board: its grade in words,
+               then why (utils/explainMove.js), for every graded move, the
+               way Chess.com's review talks you through a game. */
+            const i = reviewIndex - 1;
+            const g = moveGrades[i];
+            if (!g || !gradeDetail?.fens) return null;
+            const played = moveList[i];
+            const why = explainMove({ fen: gradeDetail.fens[i], san: played, bestSan: gradeDetail.bestSans?.[i], grade: g, before: gradeDetail.scores?.[i], after: gradeDetail.scores?.[i + 1] });
+            return (
+              <div className="reviewCoach" aria-live="polite">
+                <div className="reviewCoachHead" style={{ color: GRADE_COLOR[g] }}>
+                  <span className={"boardGrade inline " + g}><GradeMark grade={g} size={15} /></span>
+                  <b>{played} is {GRADE_WORD[g]}</b>
+                </div>
+                {why && <p className="reviewCoachWhy">{why}</p>}
+              </div>
+            );
+          })()}
           {showGamePanel && <div className="gamePanelSlot">
             <GamePanel
               pairs={pairs} moveGrades={moveGrades} curMoveIdx={curMoveIdx} reviewing={reviewing}
-              onReviewIndex={setReviewIndex} gradeTag={GRADE_TAG}
+              onReviewIndex={setReviewIndex}
               hasMoves={moveList.length > 0} onCopyPgn={onCopyPgn}
               onPastePgn={activePuzzle ? null : openReviewPage}
               openAnalysis={pastedGame || (reviewing && analyzing)}

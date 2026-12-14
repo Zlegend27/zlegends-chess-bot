@@ -1258,3 +1258,13 @@ html.noZoom, html.noZoom body, html.noZoom .tactica{ touch-action:pan-x pan-y; }
 .hudPrompt.done{ color:var(--cyan); }
 :root[data-theme="sweetheart"] .hudPrompt.said{ color:#8A5A00; }
 :root[data-theme="sweetheart"] .hudPrompt.done{ color:#0F6F7A; }
+
+/* Game Review's coach line under the board (PlayView, utils/explainMove). */
+.reviewCoach{ width:100%; box-sizing:border-box; padding:8px 12px; border-radius:var(--r-md);
+  background:#150C24CC; border:1px solid #8B2FC94D; text-align:left; }
+.reviewCoachHead{ display:flex; align-items:center; gap:8px; font-size:14px; }
+.reviewCoachHead b{ font-family:var(--font-body); }
+.reviewCoachWhy{ margin:4px 0 0; font-size:13px; line-height:1.45; color:var(--liliac); }
+.boardGrade.inline{ position:static; flex:none; }
+:root[data-theme="sweetheart"] .reviewCoach{ background:#FFF6E9; border-color:#F06BAE4D; }
+:root[data-theme="sweetheart"] .reviewCoachWhy{ color:#5A3A4A; }

@@ -4,7 +4,8 @@
    so everything arrives as a prop under the same name it had there. */
 import { gameAccuracies } from "../utils/reviewScoring";
 import { fullMoves } from "../utils/moveNumber";
-import { GRADE_COLOR, GRADE_TAG } from "../utils/grades";
+import { GRADE_COLOR, GRADE_MEANING } from "../utils/grades";
+import GradeMark from "./GradeMark";
 import EvalGraph from "./EvalGraph";
 import BoltIcon from "./BoltIcon";
 
@@ -158,8 +159,8 @@ export default function AnalysisPanel({ siteAccuracy, activePuzzle, missedAttemp
                 <div className="flex flex-col gap-1">
                   {Object.entries(col.counts).map(([g, n]) => (
                     <div key={g} className="flex items-center justify-between gap-1 text-[11px]">
-                      <span className={"flex items-center gap-1 capitalize " + uiT.mutedLabel}>
-                        <b style={{ color: GRADE_COLOR[g], minWidth: 14 }}>{GRADE_TAG[g]}</b>{g}
+                      <span className={"flex items-center gap-1 capitalize " + uiT.mutedLabel} title={GRADE_MEANING[g]}>
+                        <b style={{ color: GRADE_COLOR[g], minWidth: 14, display: "inline-flex", justifyContent: "center" }}><GradeMark grade={g} size={12} /></b>{g}
                       </span>
                       <span className={n > 0 ? "font-bold " + uiT.ink : uiT.dimText}>{n}</span>
                     </div>
@@ -168,6 +169,18 @@ export default function AnalysisPanel({ siteAccuracy, activePuzzle, missedAttemp
               </div>
             ))}
           </div>
+          {/* What the marks mean, folded away until wanted. */}
+          <details className="mt-2.5">
+            <summary className={"cursor-pointer text-[11px] font-bold " + uiT.dimText}>What the marks mean</summary>
+            <dl className="mt-1.5 grid grid-cols-[auto_1fr] gap-x-2 gap-y-1 text-[11px]">
+              {Object.keys(GRADE_MEANING).map((g) => (
+                <div key={g} className="contents">
+                  <dt className="flex items-center gap-1 font-bold capitalize" style={{ color: GRADE_COLOR[g] }}><GradeMark grade={g} size={12} />{g}</dt>
+                  <dd className={"m-0 " + uiT.mutedLabel}>{GRADE_MEANING[g]}</dd>
+                </div>
+              ))}
+            </dl>
+          </details>
           {practiceQueue.length > 0 && !practice && (
             <button
               onClick={startPractice}
