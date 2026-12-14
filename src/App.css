@@ -1248,3 +1248,13 @@ html.noZoom, html.noZoom body, html.noZoom .tactica{ touch-action:pan-x pan-y; }
 .drillStar.reach::before{ content:""; position:absolute; width:78%; height:78%; border-radius:50%;
   box-shadow:0 0 0 3px #1D9EB3, 0 0 10px #3EE7F599; }
 @media (prefers-reduced-motion: reduce){ .sqMark, .pc.slideIn{ animation:none; } }
+
+/* A puzzle's prompt on the right of its top bar (PlayView puzzlePrompt). */
+.hudPrompt{ margin-left:auto; max-width:46%; text-align:right; font-size:13px; font-weight:700; line-height:1.3;
+  color:var(--liliac); padding-left:8px; }
+.puzzleHud .puzzleHudLabel, .rushHudTop{ white-space:nowrap; }
+@media (max-width:420px){ .hudPrompt{ font-size:12px; max-width:40%; } }
+.hudPrompt.said{ color:var(--yellow); }
+.hudPrompt.done{ color:var(--cyan); }
+:root[data-theme="sweetheart"] .hudPrompt.said{ color:#8A5A00; }
+:root[data-theme="sweetheart"] .hudPrompt.done{ color:#0F6F7A; }

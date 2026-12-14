@@ -96,6 +96,20 @@ export default function PlayView({ rankMode, rank, rankDone, rankLoading, rankSt
     };
   }, []);
   const liveGame = mode === "play" && !result && moveList.length > 0;
+  /* What a puzzle asks, or how it went. It sits on the right of the
+     puzzle's top bar, where there was nothing. */
+  const toFind = `Find ${eng.getSide() === 1 ? "White" : "Black"}'s best move`;
+  const puzzlePrompt = !activePuzzle ? null
+    : rushMode ? (rushResult ? "Rush over" : puzzleFeedback || toFind)
+    : rankMode && rankDone && puzzleSolved && rankDone.solved && !puzzleFeedback
+      ? `Solved in ${rankDone.seconds}s${rankDone.seconds > rankDone.target ? ` (target ${rankDone.target}s)` : ""}`
+    : puzzleSolved && !rankMode ? "Solved! Nice work."
+    : puzzleSolved ? (puzzleFeedback || "Solved (unrated)")
+    : puzzleFeedback || toFind;
+  /* Puzzles have no move list worth reading, so the Moves/Analysis panel
+     only comes back when there's something to analyze (a finished Rush's
+     last position, or a missed puzzle from its results). */
+  const showGamePanel = !activePuzzle || !!missedAttempt || (rushMode && !!rushResult);
   const boardFlipped = playerColor === -1;
   const sketch = useBoardSketch({ boardRef, flipped: boardFlipped, resetKey: eng.fen() });
   const sketched = sketch.arrows.length > 0 || sketch.marks.length > 0;
@@ -123,6 +137,7 @@ export default function PlayView({ rankMode, rank, rankDone, rankLoading, rankSt
                   ))}
                 </div>
               </div>
+              {activePuzzle && <div className={"hudPrompt" + (puzzleFeedback ? " said" : "")} aria-live="polite">{puzzlePrompt}</div>}
             </div>
           ) : activePuzzle ? (
             /* Neither the Rush HUD (clock/mistakes, a solo race) nor the
@@ -149,6 +164,7 @@ export default function PlayView({ rankMode, rank, rankDone, rankLoading, rankSt
                   <div className="trayEmpty puzzleMeta">Rated {activePuzzle.rating}</div>
                 )}
               </div>
+              <div className={"hudPrompt" + (puzzleFeedback ? " said" : puzzleSolved ? " done" : "")} aria-live="polite">{puzzlePrompt}</div>
             </div>
           ) : (
             <div className={"card botCard" + (mode === "play" && !result && !thinking && !pastedGame && eng.getSide() === botColor ? " turnGlow" : "")}>
@@ -305,7 +321,8 @@ export default function PlayView({ rankMode, rank, rankDone, rankLoading, rankSt
               Test mode{rankTestNote.step != null && <> · lead {(rankTestNote.lead / 100).toFixed(1)} · step {(rankTestNote.step / 100).toFixed(1)} · you ~{rankTestNote.playerElo} (up to {rankTestNote.potential}) · {rankTestNote.mode} · {(rankTestNote.totalMs / 1000).toFixed(1)}s</>}
             </div>
           )}
-          <div className={"card youCard" + (mode === "play" && !result && !thinking && !pastedGame && eng.getSide() === playerColor ? " turnGlow" : "")}>
+          {/* A puzzle has no one to name here: its top bar says it all. */}
+          {!activePuzzle && <div className={"card youCard" + (mode === "play" && !result && !thinking && !pastedGame && eng.getSide() === playerColor ? " turnGlow" : "")}>
             <div className="avatarBox">
               {pastedGame
                 ? <img src={pieceImgSrc(WK, playerColor === 1)} alt="" className="reviewAvatarPc" />
@@ -330,20 +347,11 @@ export default function PlayView({ rankMode, rank, rankDone, rankLoading, rankSt
                   <div className="trayEmpty" style={{ color: "var(--cyan)" }}>~{playerRating} Elo</div>
                 )
               )}
-              {activePuzzle ? (
-                <div className="trayEmpty puzzleMeta">
-                  {rushMode
-                    ? (puzzleFeedback || `Find the best move for ${eng.getSide() === 1 ? "White" : "Black"}.`)
-                    : rankMode && rankDone && puzzleSolved && rankDone.solved && !puzzleFeedback
-                      ? `Solved in ${rankDone.seconds}s${rankDone.seconds > rankDone.target ? ` (target ${rankDone.target}s)` : ""}`
-                    : (puzzleSolved && !rankMode ? "Solved! Nice work." : puzzleSolved ? (puzzleFeedback || "Solved (unrated)") : puzzleFeedback || `Find the best move for ${eng.getSide() === 1 ? "White" : "Black"}.`)}
-                </div>
-              ) : (
-                <Tray pieces={youTaken} colorClass={playerColor === 1 ? "bpc" : "wpc"} />
-              )}
+              {/* A puzzle's prompt is in the top bar (puzzlePrompt). */}
+              {!activePuzzle && <Tray pieces={youTaken} colorClass={playerColor === 1 ? "bpc" : "wpc"} />}
             </div>
             {youDiff > 0 && <div className="lead">+{youDiff}</div>}
-          </div>
+          </div>}
 
           {/* Rank Bot's lines sit below the board, never above it: a bubble
              appearing there at checkmate (or leaving after the opening)
@@ -531,7 +539,7 @@ export default function PlayView({ rankMode, rank, rankDone, rankLoading, rankSt
         </div>
 
         <div className="panel">
-          <div className="gamePanelSlot">
+          {showGamePanel && <div className="gamePanelSlot">
             <GamePanel
               pairs={pairs} moveGrades={moveGrades} curMoveIdx={curMoveIdx} reviewing={reviewing}
               onReviewIndex={setReviewIndex} gradeTag={GRADE_TAG}
@@ -543,7 +551,7 @@ export default function PlayView({ rankMode, rank, rankDone, rankLoading, rankSt
               sideToMove={eng.getSide() === 1 ? "White" : "Black"}
               sweetheart={sweetheart}
             />
-          </div>
+          </div>}
 
           {pastedGame && mode === "play" && (
             <div className="ctrls playCtrls">
@@ -634,7 +642,7 @@ export default function PlayView({ rankMode, rank, rankDone, rankLoading, rankSt
               {rankDone && !rankDone.solved && <button className="btn ghost" onClick={showRankSolution}>Show solution</button>}
               {rankDone && !rankDone.solved && <button className="btn ghost" onClick={() => startPuzzle(activePuzzle)}>Try again</button>}
               {rankDone && <button className="btn gold" onClick={startRankPuzzle} disabled={rankLoading}>{rankLoading ? "Finding one…" : "Next puzzle"}</button>}
-              <button className="btn ghost" onClick={() => { exitPuzzle(); setSiteView("puzzlesHome"); }}>Puzzles</button>
+              <button className="btn ghost" onClick={() => { exitPuzzle(); setSiteView("puzzlesHome"); }}>Back</button>
             </div>
           )}
 
@@ -643,7 +651,7 @@ export default function PlayView({ rankMode, rank, rankDone, rankLoading, rankSt
               <button className="btn ghost" onClick={() => startPuzzle(activePuzzle)}>Retry</button>
               {/* After the Daily Puzzle, more puzzles means Puzzle Rank (rated, at your level). */}
               <button className="btn gold" onClick={startRankPuzzle} disabled={rankLoading}>{rankLoading ? "Finding one…" : "Puzzle Rank"}</button>
-              <button className="btn ghost" onClick={() => { exitPuzzle(); setSiteView("puzzlesHome"); }}>Back to puzzles</button>
+              <button className="btn ghost" onClick={() => { exitPuzzle(); setSiteView("puzzlesHome"); }}>Back</button>
             </div>
           )}
 
@@ -663,7 +671,7 @@ export default function PlayView({ rankMode, rank, rankDone, rankLoading, rankSt
               {!rushSummaryOpen && (
                 <button className="btn ghost" onClick={() => setRushSummaryOpen(true)}>Results</button>
               )}
-              <button className="btn ghost" onClick={exitRush}>Puzzles</button>
+              <button className="btn ghost" onClick={exitRush}>Back</button>
             </div>
           )}
 

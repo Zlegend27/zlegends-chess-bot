@@ -81,6 +81,14 @@ const HOW_TO_PLAY = {
         {
           type: "narration",
           afterPly: 0,
+          fen: "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
+          goal: "This is chess",
+          text: "Two players, White and Black, each start with 16 pieces. White moves first, then you take turns, one move each. Each side has one king (they're glowing). Trap the other king and you win.",
+          marks: ["e1", "e8"],
+        },
+        {
+          type: "narration",
+          afterPly: 0,
           goal: "Win by trapping the enemy king",
           text: "This is Black's king. Its own pawns are boxing it in. Press Next and watch the white rook.",
           marks: ["g8"],

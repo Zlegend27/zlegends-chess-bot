@@ -9,12 +9,13 @@ import { onAccountNudge } from "../utils/signInPrompt";
 /* The app's one menu. It's rendered by App.jsx above every page rather than
    by each page, so it never disappears or redraws as the player moves
    around. On a phone the sections sit in a bottom bar within thumb reach; on
-   a computer they sit in the header. The logo is the Home button. */
+   a computer they sit in the header. Home is the header's top-left button
+   (the logo on a computer, a house on a phone), not a section. */
+const HOME_ICON = "M12 3 2 12h3v8h5v-6h4v6h5v-8h3L12 3z";
 export const SECTIONS = [
-  { id: "home", label: "Home", icon: "M12 3 2 12h3v8h5v-6h4v6h5v-8h3L12 3z" },
   { id: "play", label: "Play", icon: "M12 2a4 4 0 0 0-2.6 7.04L8 10.5V12h2c0 3-1.2 5-3 7h10c-1.8-2-3-4-3-7h2v-1.5l-1.4-1.46A4 4 0 0 0 12 2zM6 20h12v2H6z" },
-  { id: "puzzles", label: "Puzzles", icon: "M20.5 11H19V7c0-1.1-.9-2-2-2h-4V3.5C13 2.12 11.88 1 10.5 1S8 2.12 8 3.5V5H4c-1.1 0-1.99.9-1.99 2v3.8H3.5c1.49 0 2.7 1.21 2.7 2.7s-1.21 2.7-2.7 2.7H2V20c0 1.1.9 2 2 2h3.8v-1.5c0-1.49 1.21-2.7 2.7-2.7s2.7 1.21 2.7 2.7V22H17c1.1 0 2-.9 2-2v-4h1.5c1.38 0 2.5-1.12 2.5-2.5S21.88 11 20.5 11z" },
   { id: "learn", label: "Learn", icon: "M12 3 1 9l11 6 9-4.91V17h2V9L12 3zM5 13.18v3.82c0 1.1 3.13 3 7 3s7-1.9 7-3v-3.82l-7 3.82-7-3.82z" },
+  { id: "puzzles", label: "Puzzles", icon: "M20.5 11H19V7c0-1.1-.9-2-2-2h-4V3.5C13 2.12 11.88 1 10.5 1S8 2.12 8 3.5V5H4c-1.1 0-1.99.9-1.99 2v3.8H3.5c1.49 0 2.7 1.21 2.7 2.7s-1.21 2.7-2.7 2.7H2V20c0 1.1.9 2 2 2h3.8v-1.5c0-1.49 1.21-2.7 2.7-2.7s2.7 1.21 2.7 2.7V22H17c1.1 0 2-.9 2-2v-4h1.5c1.38 0 2.5-1.12 2.5-2.5S21.88 11 20.5 11z" },
   { id: "review", label: "Game Review", short: "Review", icon: "M15.5 14h-.79l-.28-.27A6.47 6.47 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z" },
 ];
 /* Where each section lives. The menus are real links to these, so search
@@ -157,13 +158,17 @@ export function AppHeader({ section, onSection, profile, avatar, email, sweethea
           href={SECTION_PATH.home}
           onClick={sectionClick(onSection, "home")}
           aria-label="Home"
-          className={`flex h-11 items-center gap-2 rounded-lg border-0 bg-transparent pr-2 no-underline ${focus}`}
+          aria-current={section === "home" ? "page" : undefined}
+          className={`flex h-11 min-w-11 items-center justify-center gap-2 rounded-lg border-0 bg-transparent no-underline md:pr-2 ${focus}`}
         >
-          <PixelAvatar rows={SPIX} pal={SPAL} size={30} />
-          <span className={`hidden text-sm font-bold sm:inline ${T.ink}`}>Zlegend2700</span>
+          {/* A phone has no Home in the bottom bar: this house is the way home
+              (and out of a game). A computer keeps the logo and name. */}
+          <span className={`md:hidden ${section === "home" ? T.interactiveText : T.dimText}`}><Icon d={HOME_ICON} size={28} /></span>
+          <span className="hidden md:inline-flex"><PixelAvatar rows={SPIX} pal={SPAL} size={30} /></span>
+          <span className={`hidden text-sm font-bold md:inline ${T.ink}`}>Zlegend2700</span>
         </a>
         <nav aria-label="Main" className="ml-4 hidden items-center gap-1 md:flex">
-          {SECTIONS.filter((s) => s.id !== "home").map((s) => (
+          {SECTIONS.map((s) => (
             <a
               key={s.id}
               href={SECTION_PATH[s.id]}

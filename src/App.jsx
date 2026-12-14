@@ -395,7 +395,14 @@ export default function ZlegendsBot() {
     if (signedInId) { signedInAtStartRef.current = true; track("sign_in", { providers: session.user.app_metadata?.providers ?? [] }); }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [signedInId]);
-  const focusedRef = useRef(false);
+  /* Back is held only where leaving loses something: a game, a Rush, a
+     game being watched. A single puzzle (today's, or Puzzle Rank) goes back
+     like any page. */
+  const holdBackRef = useRef(false);
+  /* A puzzle on the board steps back to Puzzles, like its Back button. */
+  const puzzleBackRef = useRef(false);
+  /* The board's own address: /daily while today's puzzle is on it. */
+  const boardPathRef = useRef("/game");
   const leaveActivityRef = useRef(null);
   useEffect(() => {
     const onPopState = () => {
@@ -409,15 +416,15 @@ export default function ZlegendsBot() {
       if (inner === "moved") return;
       /* A stray edge swipe shouldn't pull anyone out of a game, so undo it.
          Leaving is still one tap away on the logo. */
-      if (focusedRef.current) {
-        history.pushState({ subPage: true }, "", pathForView("play"));
+      if (holdBackRef.current) {
+        history.pushState({ subPage: true }, "", boardPathRef.current);
         return;
       }
       const view = viewForPath(window.location.pathname);
       /* A page inside a section steps back to that section (Ranked puzzles
          to Puzzles, the Openings Library to Learn...), like its own Back
          button, instead of jumping straight to Home. */
-      const parent = BACK_PARENT[siteViewRef.current];
+      const parent = puzzleBackRef.current ? "puzzlesHome" : BACK_PARENT[siteViewRef.current];
       if (parent && view === "home") {
         history.pushState({ subPage: true }, "", pathForView(parent));
         setMusicOpen(false);
@@ -1375,12 +1382,15 @@ export default function ZlegendsBot() {
     if (!over) setTimeout(() => spectateMoveRef.current(), 60);
   };
 
+  /* "Stop watching" goes back to Watch Bots, where the match was picked.
+     It used to start a game against the bot right there instead. */
   const stopSpectate = () => {
     spectateModeRef.current = false;
     spectatePausedRef.current = false;
     setSpectateMode(false);
     setSpectatePaused(false);
     newGame(1);
+    setSiteView("watch");
   };
 
   const pauseSpectate = () => {
@@ -2921,6 +2931,9 @@ export default function ZlegendsBot() {
     if (siteView !== "play") return;
     const want = activePuzzle && activePuzzle.id === dailyOnBoardRef.current ? "/daily" : "/game";
     if (want === "/game") dailyOnBoardRef.current = null;
+    boardPathRef.current = want;
+    /* The tab said "Game" on today's puzzle. */
+    document.title = titleFor(want === "/daily" ? "daily" : "play");
     const here = window.location.pathname;
     if (here !== want && (here === "/daily" || here === "/game")) history.replaceState(history.state, "", want + window.location.search);
   }, [siteView, activePuzzle]);
@@ -3221,7 +3234,8 @@ export default function ZlegendsBot() {
      logo is still there as the way out. */
   const focused = siteView === "tactica" || siteView === "play" && (rushMode || !!activePuzzle || spectateMode
     || (mode === "play" && moveList.length > 0 && !result && !pastedGame));
-  focusedRef.current = focused;
+  holdBackRef.current = focused && siteView !== "tactica" && !(activePuzzle && !rushMode);
+  puzzleBackRef.current = siteView === "play" && !!activePuzzle && !rushMode && !missedAttempt;
   /* The bottom bar is off for the whole of a game or puzzle, from before the
      first move, so the board and its controls fit a phone without scrolling.
      It comes back for a finished game and for a reviewed one. Unlike
