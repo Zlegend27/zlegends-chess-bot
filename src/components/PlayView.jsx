@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useNoZoom } from "../hooks/useNoZoom";
 import { WN, WB, WR, WQ, WK, mPromo } from "../engine/chessEngine";
 import PixelAvatar, { ZPAL, ZPIX } from "../components/PixelAvatar";
 import StarField from "../components/StarField";
@@ -80,23 +81,9 @@ function RankClock({ startRef, running }) {
 }
 
 export default function PlayView({ rankMode, rank, rankDone, rankLoading, rankStartRef, startRankPuzzle, showRankSolution, mateFxProps, rechecking, betterMoveLine, rankTestNote, Tray, activeOpening, activePuzzle, analysisBusy, analysisContent, analysisLabel, analysisMove, analyzing, arrowLine, bestArrow, boardColorId, boardRef, boardVars, botColor, botLine, botMood, botTaken, colorPick, curMoveIdx, difficultyIdx, difficultyRef, displayName, dragCellSize, dragFrom, dragPos, eng, evalLabel, evalPawns, exitMissedAttempt, exitPractice, exitPuzzle, exitReplay, exitRush, endRush, formatClock, gameStyle, gradeDetail, gradeProgress, grading, hideEvalBar, hideRushSummary, hinting, inChk, liveOpening, missedAttempt, mode, moveGrades, moveList, nameDraft, nameEditOpen, newGame, newGameConfirm, onCopyPgn, onDifficultyChange, onHint, openLeaderboard, openReviewPage, pairs, pastedGame, pauseSpectate, pgnToast, pieceImgSrc, pieceSetId, playMove, playerAdvantageCp, playerColor, playerShare, practice, practiceMove, practiceNext, practiceReveal, promo, puzzleBand, puzzleFeedback, puzzleMove, puzzleSolved, pz, quizDoneToast, quizMove, quizOpening, rankBotAssessedElo, rankBotGames, playerRating, replayFull, replayIndex, replayPlaying, replayStep, result, resumeSpectate, reviewSpectateGame, spectateFromFen, spectateFen, reviewIndex, reviewInfo, reviewMissedPuzzle, reviewing, rows, rushBandIdx, rushDuration, rushMilestone, rushMissed, rushMissedSolved = [], playAgain, rushMistakes, rushMode, rushResult, rushSolved, rushSummaryOpen, rushTimeLeft, saveDisplayName, setBotLine, setColorPick, setNameDraft, setNameEditOpen, setNewGameConfirm, setPlayerColor, setPromo, setReplayIndex, setReviewIndex, setRushSummaryOpen, setShareLinkFallback, setShareToast, setSiteView, shareLinkFallback, shareToast, spectateBlackIdx, spectateMode, spectateOpeningId, spectatePaused, spectateWhiteIdx, startPuzzle, startQuiz, startSpectate, status, stopSpectate, sweetheart, thinking, toggleAnalyze, toggleReplayPlay, uiT, undo, youDiff, youTaken, onQuit, profile, accountAvatar, signedIn, onSignIn }) {
-  /* Zoom on the game screen, the way Lichess and Chess.com do it (checked
-     2026-11-23): the board itself never zooms (it takes its own touches),
-     double-tap zoom is off everywhere (taps on buttons used to zoom the page
-     mid-game), but pinching anywhere else still zooms, for anyone who needs
-     a closer look. The gesture events are Safari's own, for iPhones, which
-     ignore the board's CSS touch rule for pinches. */
-  useEffect(() => {
-    const stop = (e) => { if (e.target?.closest?.(".boardWrap")) e.preventDefault(); };
-    document.documentElement.classList.add("noPinch");
-    document.addEventListener("gesturestart", stop);
-    document.addEventListener("gesturechange", stop);
-    return () => {
-      document.documentElement.classList.remove("noPinch");
-      document.removeEventListener("gesturestart", stop);
-      document.removeEventListener("gesturechange", stop);
-    };
-  }, []);
+  /* No zoom on the game screen at all (useNoZoom): pinching beside the
+     board used to zoom the page mid-game and push the board off screen. */
+  useNoZoom();
   const liveGame = mode === "play" && !result && moveList.length > 0;
   /* What a puzzle asks, or how it went. It sits on the right of the
      puzzle's top bar, where there was nothing. */

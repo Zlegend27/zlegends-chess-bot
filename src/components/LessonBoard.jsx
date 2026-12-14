@@ -9,6 +9,7 @@
    this off. */
 
 import { useEffect, useRef, useState } from "react";
+import { useNoZoom } from "../hooks/useNoZoom";
 import { M64TO120, M120TO64 } from "../engine/chessEngine";
 import { getPieceSet } from "../utils/pieceSets";
 import { arrowGeometry, arrowPoint } from "../utils/arrowGeometry";
@@ -28,6 +29,8 @@ const FILES = ["a", "b", "c", "d", "e", "f", "g", "h"];
    Opening Trainer leave it off. */
 export default function LessonBoard({ eng, orientation, selected, targets, lastMove, onSquare, pieceSetId, hint = null, arrows = [], stars = [], circles = [], marks = [], mateEffect = false, mateSubtitle, drag = true }) {
   const flipped = orientation === "black";
+  /* No zooming while a board is on screen (hooks/useNoZoom.js). */
+  useNoZoom();
   /* Dragging: a press on a piece becomes a drag once it moves 6 px. The
      piece is picked up through onSquare (as a tap would), and dropped with
      onSquare on the square under the finger. Only a piece the board then

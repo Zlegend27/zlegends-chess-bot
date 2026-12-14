@@ -4,6 +4,7 @@
    answer, squares can be marked right or wrong. Every square is a button
    named for screen readers ("e4, white knight"). */
 import { getPieceSet } from "../utils/pieceSets";
+import { useNoZoom } from "../hooks/useNoZoom";
 
 const PIECES = "pnbrqk";
 
@@ -16,6 +17,8 @@ export default function TapBoard({
   fen = null, coords = true, colored = true, flipped = false, pieceSetId = "standard", colors,
   onTap, picked = null, marks = {}, disabled = false, label = "Board",
 }) {
+  /* No zooming while a board is on screen (hooks/useNoZoom.js). */
+  useNoZoom();
   const grid = {};
   if (fen) {
     fen.split(" ")[0].split("/").forEach((row, i) => {

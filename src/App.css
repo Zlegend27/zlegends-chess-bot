@@ -756,13 +756,8 @@ select:hover{ border-color:var(--cyan); }
 @media (max-width:700px) and (orientation:portrait) and (hover:none) and (pointer:coarse){
   .root.noEval .board{ width:100vw; height:100vw; aspect-ratio:auto; flex:none; }
 }
-/* The game screen (PlayView adds the class): scrolling and pinch zoom, but
-   no double-tap zoom (taps on the controls kept zooming the page). The
-   board itself never zooms: .board is touch-action:none. */
-html.noPinch, html.noPinch body{ touch-action:manipulation; }
-/* Chess Tactica is a game screen end to end: no pinch zoom anywhere, not
-   even on its menus or the header (TacticaPage adds the class), and no
-   double-tap zoom. Scrolling (a long Settings sheet) still works. */
+/* Any page with a chessboard, and Chess Tactica (hooks/useNoZoom.js adds
+   the class): scrolling works, pinch and double-tap zoom don't. */
 html.noZoom, html.noZoom body, html.noZoom .tactica{ touch-action:pan-x pan-y; }
 /* A small phone held sideways: keep the board within the screen's height. */
 @media (max-width:700px) and (orientation:landscape){
