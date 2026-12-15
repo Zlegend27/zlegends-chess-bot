@@ -59,10 +59,10 @@ LAUNCH_FINAL.md.
 
 ## 4. Decisions for Claude
 
-- [ ] **Puzzle Rank:** should leaving a rated puzzle after it appears (Back,
+- [x] **Puzzle Rank** (done 2026-12-15: leaving counts as a miss). Should leaving a rated puzzle after it appears (Back,
       refresh, a menu tap) count as a miss? Right now you can skip hard
       puzzles with no rating loss.
-- [ ] **Another fresh-eyes review**, of the parts the first reviewer didn't
+- [x] **Another fresh-eyes review** (started 2026-12-15), of the parts the first reviewer didn't
       reach: Chess Tactica, 1v1 matches, Play with yourself, the Opening
       Trainer, the Blind trainer drills, Leaderboard and Profile, sign-in,
       and Kinnda.
