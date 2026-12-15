@@ -1,4 +1,5 @@
 import { Component, useEffect, useRef, useState } from "react";
+import { savedLiveMatch } from "../pvp/savedMatch";
 import { useNoZoom } from "../hooks/useNoZoom";
 import { backLayer } from "./ui";
 import { loadSetting, saveSetting } from "../utils/storage";
@@ -64,7 +65,7 @@ export default function TacticaPage(props) {
 
 function TacticaPageInner({ pieceImgSrc, sweetheart, player, start = null, onExit, onLeaderboard = null, onRegisterBack = null }) {
   /* A 1v1 game still on (a refresh mid-game) goes straight back to it. */
-  const [screen, setScreen] = useState(() => (loadSetting("tacticaPvpActive", null) ? "versus" : start ?? (loadStory().seen ? "menu" : "opening")));
+  const [screen, setScreen] = useState(() => (savedLiveMatch("tacticaPvpActive", "tacticaPvpMatch") ? "versus" : start ?? (loadStory().seen ? "menu" : "opening")));
   /* Whether the opening on screen is a rewatch (where Skip leads). */
   const [rewatch] = useState(() => loadStory().seen);
   /* Every change of mode goes through the loading screen (TacticaLoading). */
@@ -79,9 +80,16 @@ function TacticaPageInner({ pieceImgSrc, sweetheart, player, start = null, onExi
   const [blitzBest, setBlitzBest] = useState(() => loadSetting("tacticaBlitzBest", 0));
   const toMenu = () => goTo("menu");
   const leave = (mode) => (start === mode ? onExit : toMenu);
-  const recordBest = (score) => { setBlitzBest(score); saveSetting("tacticaBlitzBest", score); noteTacticaChange(); };
+  /* A best never goes down: the account's best can arrive after this page
+     opened (a sign-in), and a lower score used to overwrite it. */
+  const recordBest = (score) => { const best = Math.max(score, loadSetting("tacticaBlitzBest", 0)); setBlitzBest(best); saveSetting("tacticaBlitzBest", best); noteTacticaChange(); };
   const [runBest, setRunBest] = useState(() => loadSetting("tacticaRunBest", 0));
-  const recordRunBest = (score) => { setRunBest(score); saveSetting("tacticaRunBest", score); noteTacticaChange(); };
+  const recordRunBest = (score) => { const best = Math.max(score, loadSetting("tacticaRunBest", 0)); setRunBest(best); saveSetting("tacticaRunBest", best); noteTacticaChange(); };
+  useEffect(() => {
+    const reload = () => { setBlitzBest(loadSetting("tacticaBlitzBest", 0)); setRunBest(loadSetting("tacticaRunBest", 0)); };
+    window.addEventListener("zl:tactica-synced", reload);
+    return () => window.removeEventListener("zl:tactica-synced", reload);
+  }, []);
 
   useEffect(() => { if (screen !== "menu") track("tactica_mode", { mode: screen }); }, [screen]);
   useEffect(() => {

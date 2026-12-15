@@ -34,7 +34,7 @@ const kingSquare = (e) => { const k = 6 * e.getSide(); for (let sq = 0; sq < 64;
 /* Your clock starts once their move has played out on your board, so the
    other side waits this long past zero before it can claim a win on time. */
 const FLAG_GRACE_MS = 10_000;
-const LOBBY = { room: "tactica-lobby-v1", activeKey: "tacticaPvpActive", tcKey: "tacticaPvpTc", matchPrefix: "tc-" };
+const LOBBY = { room: "tactica-lobby-v1", activeKey: "tacticaPvpActive", tcKey: "tacticaPvpTc", matchPrefix: "tc-", gameKey: "tacticaPvpMatch" };
 
 export default function VersusMode({ session, profile, displayName, avatar, onSignIn, rating = null, onRated, sweetheart, pieceImgSrc, onExit }) {
   const { me, signedIn } = useLobbyMe({ session, profile, displayName, avatar });
@@ -342,8 +342,9 @@ function VersusGame({ supabase, me, match, signedIn, sweetheart, pieceImgSrc, on
   }, [view, selected, chosen, shownPly, myTurn, busy, dragging, over]);
 
   /* Back (the phone's, or Escape) opens the game menu, and closes it if open:
-     a stray swipe never leaves a live game. */
-  useBackLayer(!reviewing || menuOpen, () => setMenuOpen((o) => !o));
+     a stray swipe never leaves a live game. Once the game is over it leaves,
+     back to the lobby (it used to open a menu with nothing to leave by). */
+  useBackLayer(!reviewing || menuOpen, () => { if (result && !menuOpen) leave(); else setMenuOpen((o) => !o); });
 
   /* ---- Input ---- */
   const play = (target, piece = null) => {

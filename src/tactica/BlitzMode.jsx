@@ -6,7 +6,7 @@ import { PUZZLES } from "../utils/puzzles";
 import { judgePuzzleMove } from "../utils/puzzleSession";
 import { TacticaScene, SET_BOARD } from "./scene";
 import { dressSpaceRush } from "./sets/spaceRush";
-import { BrassButton, useLostRebuild, useBackLayer, CogButton, CogIcon, SettingsOverlay } from "./ui";
+import { BrassButton, useLostRebuild, useBackLayer, CogButton, CogIcon, SettingsOverlay, PromotionPicker } from "./ui";
 import { play as playSound, playMusic, stopMusic, preloadMusic } from "./sound";
 import { track } from "../utils/track";
 import { submitRushScore, TACTICA_RUSH_SECONDS } from "../utils/leaderboard";
@@ -112,6 +112,8 @@ export default function BlitzMode({ sweetheart, best, onBest, displayName, onExi
   const [puzzle, setPuzzle] = useState(null);
   const [played, setPlayed] = useState([]);
   const [selected, setSelected] = useState(null);
+  /* The square a pawn is promoting on, while the player picks the piece. */
+  const [promoting, setPromoting] = useState(null);
   const [score, setScore] = useState(0);
   const [combo, setCombo] = useState(0);
   const [bestCombo, setBestCombo] = useState(0);
@@ -280,9 +282,14 @@ export default function BlitzMode({ sweetheart, best, onBest, displayName, onExi
     return true;
   };
 
-  const play = async (target) => {
+  const play = async (target, piece = null) => {
     if (busyRef.current || phase !== "playing") return;
-    const move = movesFrom.find((m) => sqOf(mTo(m)) === target && (!mPromo(m) || mPromo(m) === QUEEN));
+    /* Several moves to one square is a promotion: ask which piece (a few
+       puzzles need a knight or a rook; it used to always be a queen). */
+    const found = movesFrom.filter((m) => sqOf(mTo(m)) === target);
+    if (found.length > 1 && piece == null) { setPromoting(target); return; }
+    setPromoting(null);
+    const move = found.find((m) => !mPromo(m) || mPromo(m) === (piece ?? QUEEN));
     if (!move) return;
     const verdict = judgePuzzleMove(eng, puzzle, played, move);
     setSelected(null);
@@ -373,6 +380,9 @@ export default function BlitzMode({ sweetheart, best, onBest, displayName, onExi
   return (
     <div className="relative mx-auto w-full max-w-[480px] overflow-hidden" style={{ height: "calc(100dvh - var(--headerH))" }}>
       <canvas key={"canvas" + epoch} ref={canvasRef} className="absolute inset-0 block size-full touch-none" />
+      {promoting != null && phase === "playing" && (
+        <PromotionPicker onPick={(piece) => play(promoting, piece)} onCancel={() => setPromoting(null)} />
+      )}
 
       <div className="pointer-events-none absolute inset-x-0 top-0 flex items-start justify-between gap-3 bg-gradient-to-b from-black/75 to-transparent p-3 pb-10">
         <div>

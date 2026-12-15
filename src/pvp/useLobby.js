@@ -10,6 +10,7 @@
    it.
    ================================================================ */
 import { useEffect, useMemo, useRef, useState } from "react";
+import { savedLiveMatch } from "./savedMatch";
 import { getSupabase } from "../utils/supabase";
 import { loadSetting, saveSetting } from "../utils/storage";
 import { playersFrom, tablesFrom, holdsSeat, matchAt, tableOfSeat, inviteTableId, newInviteCode, isInviteTable, isSeekTable, seekTableId, openSeeks, matchingSeek, olderTwin, presenceSeat, seatToSave, restoredSeat } from "../utils/lobby";
@@ -40,7 +41,7 @@ export function useLobbyMe({ session, profile, displayName, avatar }) {
 /** `room`: the Realtime channel; `matchPrefix` keeps match ids (and so
  *  their channels) apart between rooms; the keys keep each room's saved
  *  clock choice and active match apart on this device. */
-export function useLobby({ me, rating = null, room = "lobby-v1", activeKey = "pvpActive", tcKey = "pvpTc", matchPrefix = "" }) {
+export function useLobby({ me, rating = null, room = "lobby-v1", activeKey = "pvpActive", tcKey = "pvpTc", matchPrefix = "", gameKey = "pvpMatch" }) {
   const [supabase, setSupabase] = useState(null);
   const [connected, setConnected] = useState(false);
   /* The room can't be reached (offline, or the server refused): said on
@@ -61,7 +62,7 @@ export function useLobby({ me, rating = null, room = "lobby-v1", activeKey = "pv
      (presenceSeat), and coming back after a while reconnects. */
   const [visible, setVisible] = useState(() => typeof document === "undefined" || !document.hidden);
   const [tcId, setTcId] = useState(() => loadSetting(tcKey, "10+0"));
-  const [match, setMatch] = useState(() => loadSetting(activeKey, null));
+  const [match, setMatch] = useState(() => savedLiveMatch(activeKey, gameKey));
   const [note, setNote] = useState(null);
   /* A table I open is ranked or casual; it only applies between two accounts. */
   const [ranked, setRanked] = useState(() => loadSetting(tcKey + "Ranked", false));

@@ -170,6 +170,9 @@ export default function BlindMode({ onClose }) {
       if (chosen) speakerRef.current.setVoice(chosen);
     });
     return () => {
+      /* Closed: a bot move still on its way must not speak, or turn the
+         microphone back on, after the player has left. */
+      phaseRef.current = "closed";
       recRef.current?.stop();
       speakerRef.current.cancel();
     };
@@ -303,6 +306,8 @@ export default function BlindMode({ onClose }) {
       case "captured": announce(describeCaptured(eng)); break;
       case "threats": announce(describeThreats(eng)); break;
       case "undo": {
+        /* The buttons come here directly, past the spoken commands' check. */
+        if (botThinkingRef.current) { announce("One moment, the bot is thinking."); break; }
         if (moveListRef.current.length < 2) { announce("There's nothing to take back yet."); break; }
         moveListRef.current = moveListRef.current.slice(0, -2);
         eng.reset();
@@ -313,6 +318,7 @@ export default function BlindMode({ onClose }) {
         break;
       }
       case "hint": {
+        if (botThinkingRef.current) { announce("One moment, the bot is thinking."); break; }
         announce("Let me think.");
         stockfishBestMove(eng.fen(), HINT_ELO, 600).then(({ uci }) => {
           const m = uci && eng.moveFromUci(uci);

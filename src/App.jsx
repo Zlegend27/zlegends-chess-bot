@@ -562,7 +562,8 @@ export default function ZlegendsBot() {
      later. */
   /* Chess Tactica's progress follows the account the same way (its own
      merge rules in tactica/accountSync.js). */
-  useEffect(() => { syncTacticaAccount(session); // eslint-disable-next-line react-hooks/exhaustive-deps
+  /* An open Tactica screen reloads what the sync changed (its bests). */
+  useEffect(() => { if (syncTacticaAccount(session)) window.dispatchEvent(new Event("zl:tactica-synced")); // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [session?.user?.id]);
   const savedRating = accountRating(session);
   const savedRatingAt = savedRating?.at ?? 0;

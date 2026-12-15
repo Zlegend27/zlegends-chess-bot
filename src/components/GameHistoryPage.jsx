@@ -39,6 +39,7 @@ export default function GameHistoryPage({ onBack, onOpenSaved, profile, onSignIn
   const load = (offset) => {
     setLoading(true);
     setError(null);
+    setOpenFailed(false);
     fetchRecentGames(PAGE, offset).then((r) => {
       setLoading(false);
       if (r.error) { setError(r.error); if (offset === 0) setGames([]); return; }
@@ -49,7 +50,10 @@ export default function GameHistoryPage({ onBack, onOpenSaved, profile, onSignIn
   useEffect(() => { load(0); /* once, on opening the page */
   }, []);
 
-  const open = (game) => { const r = onOpenSaved(game); if (!r.ok) setError(r.error); };
+  /* A saved game that won't open is that game's record: "Try again" would
+     only reload the list (it used to), so it isn't offered for this one. */
+  const [openFailed, setOpenFailed] = useState(false);
+  const open = (game) => { const r = onOpenSaved(game); if (!r.ok) { setError(r.error); setOpenFailed(true); } };
   const shown = (games ?? []).filter((g) => filter === "all" || g.outcome === filter);
   const count = (outcome) => (games ?? []).filter((g) => g.outcome === outcome).length;
 
@@ -100,7 +104,7 @@ export default function GameHistoryPage({ onBack, onOpenSaved, profile, onSignIn
       {error && (
         <div className="flex flex-col items-start gap-2">
           <p className={"m-0 text-sm " + T.dimText} role="alert">{error}</p>
-          <button type="button" className="btn ghost" onClick={() => load(games?.length ?? 0)}>Try again</button>
+          {!openFailed && <button type="button" className="btn ghost" onClick={() => load(games?.length ?? 0)}>Try again</button>}
         </div>
       )}
 

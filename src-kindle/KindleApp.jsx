@@ -531,6 +531,10 @@ export default function KindleApp() {
 
   const undo = () => {
     if (thinking || result || eng.plyCount() === 0) return;
+    /* Playing Black with only the bot's first move made: nothing of the
+       child's to take back (undoing it left the bot to move, and it never
+       did, so the board froze). */
+    if (eng.getSide() === playerColor && eng.plyCount() < 2) return;
     let n;
     if (eng.getSide() === playerColor && eng.plyCount() >= 2) n = 2; else n = 1;
     for (let i = 0; i < n; i++) eng.unmake();
@@ -669,7 +673,12 @@ export default function KindleApp() {
         const san = eng.sanOf(move);
         const idx = puzzleProgressRef.current.length;
         const expected = activePuzzle.moves[idx];
-        if (san !== expected) {
+        /* A different checkmate on the last move counts, as on the main
+           site: it used to be marked wrong (and cost a life in Rush). */
+        eng.make(move);
+        const mates = eng.inCheckNow() && eng.legalMoves().length === 0;
+        eng.unmake();
+        if (san !== expected && !(mates && idx === activePuzzle.moves.length - 1)) {
           audio.sfxWrong();
           log({ type: "puzzle", solved: false, rating: activePuzzle.rating, themes: activePuzzle.themes, rush: rushMode });
           setSelected(-1); setTargets([]);

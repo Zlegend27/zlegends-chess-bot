@@ -7,7 +7,7 @@ import { judgePuzzleMove } from "../utils/puzzleSession";
 import { TacticaScene, SET_BOARD } from "./scene";
 import { dressTrashBin, placeEscapeProps } from "./sets/trashBin";
 import { artSettled } from "./sets/art";
-import { BrassButton, MapButton, MenuButton, useViewSource, LearnHints, useLostRebuild, useBackLayer, useHeldTap, SettingsPlank, InGameSettings } from "./ui";
+import { BrassButton, MapButton, MenuButton, useViewSource, LearnHints, useLostRebuild, useBackLayer, useHeldTap, SettingsPlank, InGameSettings, PromotionPicker } from "./ui";
 import { play as playSound, buzz, setScore as setMusicMood, playMusic, stopMusic, preloadMusic, prepareMusic, duckMusic, muffleMusic, musicNow } from "./sound";
 import { track, flushEvents } from "../utils/track";
 import { makeEscape, movesOf, apply, escaped, strikerOf, piecesOf, fenOf, escapeClock, closeRing, outerRing, ringSquares, allStuck } from "./escape";
@@ -197,6 +197,8 @@ export default function RunMode({ pieceImgSrc, sweetheart, best, onBest, display
   const [played, setPlayed] = useState([]);
   const [selectedIdx, setSelectedIdx] = useState(0);
   const [chosen, setChosen] = useState(null);
+  /* The square a pawn is promoting on, while the player picks the piece. */
+  const [promoting, setPromoting] = useState(null);
   const [view, setView] = useState("board");
   const [busy, setBusy] = useState(false);
   const [timeLeft, setTimeLeft] = useState(0);
@@ -514,7 +516,10 @@ export default function RunMode({ pieceImgSrc, sweetheart, best, onBest, display
     const onVisibility = () => {
       const t = timerRef.current;
       if (document.hidden) {
-        if (t.running) { t.left = Math.max(0, t.deadline - performance.now()); t.running = false; t.waitVisible = true; }
+        /* A pause like the menu's, and counted the same: stopping the clock
+           by switching apps used to be free thinking time, while a stray Back
+           swipe cost one of the two pauses. */
+        if (t.running) { t.left = Math.max(0, t.deadline - performance.now()); t.running = false; t.waitVisible = true; runRef.current.pauses = (runRef.current.pauses ?? 0) + 1; }
       } else if (t.waitVisible) {
         t.waitVisible = false;
         if (!busyRef.current && !pausedRef.current) { t.deadline = performance.now() + t.left; t.running = true; }
@@ -1083,10 +1088,15 @@ export default function RunMode({ pieceImgSrc, sweetheart, best, onBest, display
     }
   };
 
-  const play = async (target) => {
+  const play = async (target, piece = null) => {
     if (busyRef.current || stage !== "playing") return;
     if (escape) { await playEscape(target); return; }
-    const move = movesFrom.find((m) => sqOf(mTo(m)) === target && (!mPromo(m) || mPromo(m) === QUEEN));
+    /* Several moves to one square is a promotion: ask which piece (a few
+       puzzles need a knight or a rook; it used to always be a queen). */
+    const found = movesFrom.filter((m) => sqOf(mTo(m)) === target);
+    if (found.length > 1 && piece == null) { setPromoting(target); return; }
+    setPromoting(null);
+    const move = found.find((m) => !mPromo(m) || mPromo(m) === (piece ?? QUEEN));
     if (!move) return;
     const verdict = judgePuzzleMove(eng, puzzle, played, move);
     busyRef.current = true;
@@ -1257,6 +1267,9 @@ export default function RunMode({ pieceImgSrc, sweetheart, best, onBest, display
           and with a duplicate key Preact can swap or drop the wrong element,
           up to the 3D canvas itself. */}
       <canvas key={"canvas" + epoch} ref={canvasRef} className="absolute inset-0 block size-full touch-none" />
+      {promoting != null && stage === "playing" && (
+        <PromotionPicker onPick={(piece) => play(promoting, piece)} onCancel={() => setPromoting(null)} />
+      )}
       <LearnHints close={stage === "playing" && view === "close" && !busy} />
       {hurt > 0 && <div key={"hurt" + hurt} className="tacticaNote fades pointer-events-none absolute inset-0 bg-[#b8322a]/30" />}
 
