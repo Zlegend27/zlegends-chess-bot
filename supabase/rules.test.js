@@ -17,7 +17,7 @@ const FILES = [
   "../supabase_setup.sql", "001_link_accounts.sql", "002_ios_sign_in_handoff.sql", "003_rank_bot_detail.sql",
   "004_delete_account.sql", "005_events.sql", "006_leaderboard_safety.sql", "007_private_data.sql", "008_lobby_access.sql",
   "009_tactica_leaderboard.sql", "010_run_leaderboard.sql", "012_abuse_limits.sql", "013_blind_training.sql",
-  "014_puzzle_rank.sql",
+  "014_puzzle_rank.sql", "015_kinnda_play.sql",
 ];
 const ALICE = "11111111-1111-4111-8111-111111111111";
 const BOB = "22222222-2222-4222-8222-222222222222";
@@ -247,8 +247,17 @@ describe("the 1v1 lobby and matches (private channels)", () => {
     });
   });
 
-  test("a visitor who isn't signed in can't use private channels at all", async () => {
+  test("a visitor who isn't signed in can't use the lobby or a match", async () => {
     await expect(join(null, "lobby-v1")).rejects.toThrow();
+    await expect(join(null, aliceMatch)).rejects.toThrow();
+  });
+
+  /* 015: Kinnda's Play a grown-up. The tablet never signs in. */
+  test("anyone can use a Kinnda play room, and only those", async () => {
+    expect(await join(null, "kinnda-ABC234")).toBeGreaterThan(0);
+    expect(await join(ALICE, "kinnda-ABC234")).toBeGreaterThan(0);
+    await expect(join(null, "kinnda")).rejects.toThrow();
+    await expect(join(null, "some-other-room")).rejects.toThrow();
   });
 });
 

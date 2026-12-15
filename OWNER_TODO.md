@@ -40,6 +40,18 @@ LAUNCH_FINAL.md.
       Realtime peak, so we can tell when to upgrade (Pro is $25/month and
       adds daily backups).
 
+## 2b. Kinnda: Play a grown-up (two steps, then try it)
+
+- [ ] **Run `supabase/015_kinnda_play.sql`** in the Supabase SQL Editor. It
+      lets the tablet use its play room without signing in (only rooms
+      named kinnda-…; nothing is stored).
+- [ ] **Vercel > the Kinnda project > Settings > Environment Variables:** add
+      `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` with the same values the
+      main site's project has. Then redeploy Kinnda (Deployments > ⋯ > Redeploy).
+- [ ] **Try it:** on the tablet, Play > Play a grown-up shows a room code and
+      a link. Open that link on your phone (bookmark it; the code never
+      changes) and play a few moves both ways, then Take back and New game.
+
 ## 3. Test on your phone (iPhone)
 
 - [ ] **Tap a text box** (Home's Chess.com username box) and check the page

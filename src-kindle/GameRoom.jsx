@@ -5,7 +5,7 @@ import { AnimalIcon } from "./AnimalIcon";
 
 const starText = (n) => "★".repeat(n) + "☆".repeat(5 - n);
 
-export default function GameRoom({ opponents, current, gameOpp, thinking, shop, medalFor, gameUnderway, dailyStreak, dailyDone, bestRush, onPick, onPlay, onNewGame, onDaily, onPuzzles, onRush, onTrophies, onShop, onBack }) {
+export default function GameRoom({ opponents, current, gameOpp, thinking, shop, medalFor, gameUnderway, dailyStreak, dailyDone, bestRush, onPick, onPlay, onNewGame, onDaily, onPuzzles, onRush, onTrophies, onShop, onBack, onGrownUp }) {
   const opp = opponents[current];
   const totalMedals = opponents.filter((d) => medalFor(shop.winsByAnimal?.[d.id] || 0)).length;
   return (
@@ -63,6 +63,13 @@ export default function GameRoom({ opponents, current, gameOpp, thinking, shop, 
           <b>Puzzle Rush</b>
           <span>{bestRush ? `Best ${bestRush}` : "Beat the clock"}</span>
         </button>
+        {onGrownUp && (
+          <button className="khTile" style={{ background: "#FFE3D1" }} onClick={onGrownUp}>
+            <span className="khTileArt" aria-hidden="true">🤝</span>
+            <b>Play a grown-up</b>
+            <span>A real game, from their phone</span>
+          </button>
+        )}
         <button className="khTile" style={{ background: "#E9E0FF" }} onClick={onTrophies}>
           <span className="khTileArt" aria-hidden="true">🏆</span>
           <b>Trophies</b>

@@ -20,6 +20,8 @@ import { KID_LESSON_CHAPTERS } from "./kidLessons";
 import KidLessonPlayer from "./KidLessonPlayer";
 import KidHome from "./KidHome";
 import GameRoom from "./GameRoom";
+import KidVersus from "./KidVersus";
+import { tabletRoomCode } from "./kidPlay";
 import AdventureMap from "./AdventureMap";
 import KidLevel from "./KidLevel";
 import OpeningCamp from "./OpeningCamp";
@@ -1171,6 +1173,15 @@ export default function KindleApp() {
     );
   }
 
+  /* ---------------- Play a grown-up ---------------- */
+  if (view === "versus") {
+    return (
+      <div className="kRoot">
+        <KidVersus role="kid" code={tabletRoomCode()} renderPiece={renderPiece} boardVars={boardVars} onBack={() => setView("room")} />
+      </div>
+    );
+  }
+
   /* ---------------- Game Room ---------------- */
   if (view === "room") {
     const gameUnderway = !result && eng.plyCount() > 0;
@@ -1198,6 +1209,7 @@ export default function KindleApp() {
           onTrophies={() => setTrophyOpen(true)}
           onShop={() => setShopOpen(true)}
           onBack={() => setView("home")}
+          onGrownUp={() => setView("versus")}
         />
         {trophyOverlay}
         {shopOverlay}

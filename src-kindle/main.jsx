@@ -1,6 +1,8 @@
 import React from "react";
 import ReactDOM from "react-dom/client";
 import KindleApp from "./KindleApp.jsx";
+import { GrownUpApp } from "./KidVersus.jsx";
+import { codeFromUrl } from "./kidPlay.js";
 import "./KindleApp.css";
 
 class KindleErrorBoundary extends React.Component {
@@ -23,6 +25,7 @@ class KindleErrorBoundary extends React.Component {
 
 ReactDOM.createRoot(document.getElementById("root")).render(
   <KindleErrorBoundary>
-    <KindleApp />
+    {/* The grown-up's side of Play a grown-up: just that game. */}
+    {codeFromUrl() ? <GrownUpApp code={codeFromUrl()} /> : <KindleApp />}
   </KindleErrorBoundary>
 );

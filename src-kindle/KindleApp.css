@@ -679,3 +679,8 @@ body {
 .kfOpen{ position:relative; z-index:2; display:block; margin:12px auto 0; }
 /* The practice board is for playing on, not a small picture: as big as fits. */
 .kfBig { --kBoardSize: min(92vw, 560px, 58vh); }
+
+/* Play a grown-up (KidVersus.jsx). */
+.kvStatus { margin: 0; font-size: 20px; color: #4a3428; min-height: 1.4em; }
+.kvHow { margin: 0; font-size: 14px; overflow-wrap: anywhere; }
+.kvGrownUp { padding-top: 16px; }
