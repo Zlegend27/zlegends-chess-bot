@@ -128,7 +128,7 @@ function PuzzleRankStart({ setSiteView, rank, rankLoading, startRankPuzzle, swee
           {recent.map((h, i) => <span key={i} className={h.ok ? "ok" : "miss"} title={`${h.ok ? "Solved" : "Missed"} · ${h.d >= 0 ? "+" : ""}${h.d}`}>{h.d >= 0 ? "+" : "−"}{Math.abs(h.d)}</span>)}
         </div>
       )}
-      <p className="rushIntro">Puzzles picked at your level. You get one try: solve it to gain rating, miss and you lose some. Quick solves earn the most; a slow solve earns less. It starts easy and moves fast at first, so you climb to your real level in a few dozen puzzles.</p>
+      <p className="rushIntro">Puzzles picked at your level. You get one try: solve it to gain rating, miss (or leave before answering) and you lose some. Quick solves earn the most; a slow solve earns less. It starts easy and moves fast at first, so you climb to your real level in a few dozen puzzles.</p>
       <button type="button" className="btn gold" style={{ width: "100%" }} onClick={startRankPuzzle} disabled={rankLoading}>{rankLoading ? "Finding a puzzle…" : rank.played ? "Keep climbing" : "Start"}</button>
     </SubPage>
   );

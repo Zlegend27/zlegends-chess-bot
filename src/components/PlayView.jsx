@@ -88,6 +88,8 @@ export default function PlayView({ rankMode, rank, rankDone, rankLoading, rankSt
   /* Swiping on the board can't scroll the page: say so after a few tries. */
   const swipeHint = useSwipeHint(boardRef);
   const liveGame = mode === "play" && !result && moveList.length > 0;
+  /* Puzzle Rank's Back, before the puzzle is answered: it counts as a miss. */
+  const [leaveRank, setLeaveRank] = useState(false);
   /* What a puzzle asks, or how it went. It sits on the right of the
      puzzle's top bar, where there was nothing. */
   const toFind = `Find ${eng.getSide() === 1 ? "White" : "Black"}'s best move`;
@@ -645,7 +647,15 @@ export default function PlayView({ rankMode, rank, rankDone, rankLoading, rankSt
               {rankDone && !rankDone.solved && <button className="btn ghost" onClick={showRankSolution}>Show solution</button>}
               {rankDone && !rankDone.solved && <button className="btn ghost" onClick={() => startPuzzle(activePuzzle)}>Try again</button>}
               {rankDone && <button className="btn gold" onClick={startRankPuzzle} disabled={rankLoading}>{rankLoading ? "Finding one…" : "Next puzzle"}</button>}
-              <button className="btn ghost" onClick={() => { exitPuzzle(); setSiteView("puzzlesHome"); }}>Back</button>
+              <button className="btn ghost" onClick={() => { if (rankDone) { exitPuzzle(); setSiteView("puzzlesHome"); } else setLeaveRank(true); }}>Back</button>
+              <ConfirmModal
+                open={leaveRank}
+                title="Leave this puzzle?"
+                text="A rated puzzle left before it's solved counts as a miss on your puzzle rating."
+                yesLabel="Leave"
+                onYes={() => { setLeaveRank(false); exitPuzzle(); setSiteView("puzzlesHome"); }}
+                onCancel={() => setLeaveRank(false)}
+              />
             </div>
           )}
 

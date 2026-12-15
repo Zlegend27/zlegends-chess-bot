@@ -442,6 +442,7 @@ export default function ZlegendsBot() {
         history.pushState({ subPage: true }, "", pathForView(parent));
         setMusicOpen(false);
         setSettingsOpen(false);
+        leaveActivityRef.current();
         setSiteView(parent);
         return;
       }
@@ -1736,11 +1737,16 @@ export default function ZlegendsBot() {
       maybeCountAbandonedRankGameRef.current();
     };
     const onShow = () => { abandonFinalizedRef.current = false; };
+    /* A rated puzzle left open when the page goes away counts as a miss;
+       a page only put aside (persisted) may come back, so it doesn't. */
+    const forfeitOnExit = (e) => { if (!e.persisted) forfeitRankRef.current?.(); };
+    window.addEventListener("pagehide", forfeitOnExit);
     window.addEventListener("pagehide", finalize);
     window.addEventListener("beforeunload", finalize);
     window.addEventListener("pageshow", onShow);
     return () => {
       window.removeEventListener("pagehide", finalize);
+      window.removeEventListener("pagehide", forfeitOnExit);
       window.removeEventListener("pageshow", onShow);
       window.removeEventListener("beforeunload", finalize);
     };
@@ -1789,6 +1795,7 @@ export default function ZlegendsBot() {
      just resumes it, since none of hadBoardActivity's checks fire for it. */
   leaveActivityRef.current = () => leaveActivity();
   const leaveActivity = () => {
+    forfeitRankRef.current?.();
     if (puzzleTimeoutRef.current) { clearTimeout(puzzleTimeoutRef.current); puzzleTimeoutRef.current = null; }
 
     const hadBoardActivity = !!activePuzzle || spectateModeRef.current || mode === "replay" || pastedGame;
@@ -1836,6 +1843,7 @@ export default function ZlegendsBot() {
   };
 
   const newGame = (color) => {
+    forfeitRankRef.current?.();
     /* A puzzle reply or Show solution step still waiting would land on the
        new board (leaving a puzzle by Back goes through here). */
     clearTimeout(puzzleTimeoutRef.current);
@@ -2008,6 +2016,14 @@ export default function ZlegendsBot() {
     setRankDone(r);
     track("puzzle", { kind: "rank", solved, rating: activePuzzle.rating, seconds: r.seconds, delta: r.delta, rank: r.rating });
     return r;
+  };
+  /* Leaving a Puzzle Rank puzzle once it's on screen, before answering,
+     counts as a miss (owner's call, 2026-12-15, as Chess.com does): Back,
+     the back gesture, the header or bottom bar, a refresh or closing the
+     tab. Otherwise a hard puzzle could be skipped for free. */
+  const forfeitRankRef = useRef(null);
+  forfeitRankRef.current = () => {
+    if (rankModeRef.current && !rankDoneRef.current && activePuzzle) finishRank(false);
   };
   /* After a miss: the puzzle again, with its solution played out. */
   const showRankSolution = () => {
