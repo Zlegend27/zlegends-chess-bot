@@ -1,4 +1,6 @@
 import { useState, useRef, useCallback, useEffect, useLayoutEffect, useMemo, lazy, Suspense } from "react";
+import InstallSheet from "./components/InstallSheet";
+import { installOffered } from "./utils/install";
 import {
   createEngine, EMPTY, WK, M64TO120, M120TO64,
   mFrom, mTo, mFlags, MATE,
@@ -321,6 +323,8 @@ export default function ZlegendsBot() {
   const [settingsOpen, setSettingsOpen] = useState(false);
   /* Feedback (profile menu): report a bug or send an idea. */
   const [feedbackOpen, setFeedbackOpen] = useState(false);
+  const [installOpen, setInstallOpen] = useState(false);
+  const openInstall = (from) => { track("install_open", { from }); setInstallOpen(true); };
   const openSettings = () => setSettingsOpen(true);
   /* Sign-in: Google, Discord or an email code (see utils/auth.js, SignInSheet). watchAuthState fires once
      immediately with whatever session already exists (page reload after
@@ -2912,6 +2916,19 @@ export default function ZlegendsBot() {
 
   /* A game to come back to is one the player has moved in. As Black the bot
      moves first by itself, and that alone isn't a game worth resuming. */
+  /* "Get the app", once: after a phone player finishes their second game
+     (someone who came back for another likes the site), a few seconds on
+     so the end of the game shows first. Never if it's already installed,
+     or the browser can't do it. */
+  useEffect(() => {
+    if (!result || mode !== "play" || pastedGame || spectateMode || activePuzzle) return undefined;
+    const finished = loadSetting("gamesFinished", 0) + 1;
+    saveSetting("gamesFinished", finished);
+    if (finished < 2 || loadSetting("installNudged", false) || !installOffered() || window.innerWidth >= 768) return undefined;
+    const t = setTimeout(() => { saveSetting("installNudged", true); openInstall("after_game"); }, 4000);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [result]);
   const hasLiveGame = mode === "play" && !result && !pastedGame && !activePuzzle && !quizOpening && !spectateMode && moveList.length > (playerColor === 1 ? 0 : 1);
   const openDaily = () => {
     const daily = homeDaily ?? dailyPuzzle(pz.PUZZLES);
@@ -2988,6 +3005,7 @@ export default function ZlegendsBot() {
   if (siteView === "home") {
     return (
       <HomePage
+        onGetApp={() => openInstall("home")}
         onNavigate={(path) => { leaveActivity(); setSiteView(viewForPath(path)); }}
         onEnter={enterMode}
         onPlay={() => onSection("play")}
@@ -3272,7 +3290,9 @@ export default function ZlegendsBot() {
         onSettings={openSettings}
         onMusic={() => setMusicOpen(true)}
         onFeedback={() => setFeedbackOpen(true)}
+        onGetApp={() => openInstall("menu")}
       />}
+      <InstallSheet open={installOpen} onClose={() => setInstallOpen(false)} />
       {feedbackOpen && (
         <Suspense fallback={null}><FeedbackModal open onClose={() => setFeedbackOpen(false)} /></Suspense>
       )}

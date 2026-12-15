@@ -1,4 +1,5 @@
 import { lazy, Suspense, useMemo, useState } from "react";
+import { useInstallOffered } from "../utils/install";
 import { PUBLISHED_GUIDES } from "../data/guides";
 import StarField from "./StarField";
 import SocialBanner from "./SocialBanner";
@@ -21,7 +22,8 @@ const REVIEW_ICON = "M15.5 14h-.79l-.28-.27A6.47 6.47 0 0 0 16 9.5 6.5 6.5 0 1 0
  *  leave Home without doing anything, so the first screen is one action,
  *  not a menu: the menu (AppNav.jsx) covers the full tour. Everything above
  *  the socials should fit on a phone screen. */
-export default function HomePage({ onNavigate, onEnter, onPlay, onQuickPlay, hasLiveGame, sweetheart, boardColors, pieceImgSrc }) {
+export default function HomePage({ onNavigate, onEnter, onPlay, onQuickPlay, hasLiveGame, sweetheart, boardColors, pieceImgSrc, onGetApp }) {
+  const installable = useInstallOffered();
   /* "New here?": what the site is, for anyone arriving for the first time
      (and for search engines, which get the same words in the page's HTML).
      Stays until hidden. */
@@ -115,6 +117,12 @@ export default function HomePage({ onNavigate, onEnter, onPlay, onQuickPlay, has
               <a href={href} {...(external ? { target: "_blank", rel: "noopener noreferrer" } : {})}>{label}</a>
             </span>
           ))}
+          {installable && onGetApp && (
+            <span>
+              <span aria-hidden="true"> · </span>
+              <button type="button" className="homeGetApp" onClick={onGetApp}>Get the app</button>
+            </span>
+          )}
         </div>
         <details className="homeMore">
           <summary>More pages</summary>

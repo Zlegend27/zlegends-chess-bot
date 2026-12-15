@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useInstallOffered } from "../utils/install";
 import PixelAvatar, { SPAL, SPIX } from "./PixelAvatar";
 import SocialLinks from "./SocialLinks";
 import AccountAvatar from "./AccountAvatar";
@@ -36,6 +37,7 @@ const LOGOUT_ICON = "M17 7l-1.41 1.41L18.17 11H8v2h10.17l-2.58 2.58L17 17l5-5-5-
 const FEEDBACK_ICON = "M20 2H4c-1.1 0-1.99.9-1.99 2L2 22l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm-7 12h-2v-2h2v2zm0-4h-2V6h2v4z";
 const HEART_ICON = "M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z";
 const CHEVRON_ICON = "M8.59 16.59 13.17 12 8.59 7.41 10 6l6 6-6 6z";
+const PHONE_ICON = "M16 1H8C6.34 1 5 2.34 5 4v16c0 1.66 1.34 3 3 3h8c1.66 0 3-1.34 3-3V4c0-1.66-1.34-3-3-3zm-2 20h-4v-1h4v1zm3.25-3H6.75V4h10.5v14z";
 const PERSON_ICON = "M12 12a5 5 0 1 0 0-10 5 5 0 0 0 0 10zm0 2c-4.42 0-8 2.24-8 5v1h16v-1c0-2.76-3.58-5-8-5z";
 
 /* Solid rather than translucent: a backdrop blur here would make this the
@@ -75,7 +77,8 @@ function MenuItem({ onClick, T, icon, children }) {
    account page, so there's no separate row for it), then History, Music
    and Settings, the socials, and Log out. Signed out, the top is a Log in
    button instead. */
-function ProfileMenu({ profile, avatar, email, onClose, onSignIn, onSignOut, onProfile, onShare, hasMoves, onYourGames, onSettings, onMusic, onFeedback, surface, T }) {
+function ProfileMenu({ profile, avatar, email, onClose, onSignIn, onSignOut, onProfile, onShare, hasMoves, onYourGames, onSettings, onMusic, onFeedback, onGetApp, surface, T }) {
+  const installable = useInstallOffered();
   useEffect(() => {
     const onKeyDown = (e) => { if (e.key === "Escape") onClose(); };
     window.addEventListener("keydown", onKeyDown);
@@ -119,6 +122,7 @@ function ProfileMenu({ profile, avatar, email, onClose, onSignIn, onSignOut, onP
         <MenuItem onClick={choose(onMusic)} T={T} icon={MUSIC_ICON}>Music</MenuItem>
         <MenuItem onClick={choose(onSettings)} T={T} icon={COG_ICON}>Settings</MenuItem>
         <MenuItem onClick={choose(onFeedback)} T={T} icon={FEEDBACK_ICON}>Feedback</MenuItem>
+        {installable && onGetApp && <MenuItem onClick={choose(onGetApp)} T={T} icon={PHONE_ICON}>Get the app</MenuItem>}
         {hasMoves && <MenuItem onClick={choose(onShare)} T={T} icon={SHARE_ICON}>Share this game</MenuItem>}
         <MenuItem onClick={choose(() => window.open(SUPPORT_URL, "_blank", "noopener"))} T={T} icon={HEART_ICON}>Support Zlegend</MenuItem>
         <div className={divider} />

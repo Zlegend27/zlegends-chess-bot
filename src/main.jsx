@@ -1,4 +1,5 @@
 import React from "react";
+import { startInstallWatch } from "./utils/install";
 import ReactDOM from "react-dom/client";
 import { registerSW } from "virtual:pwa-register";
 import App from "./App.jsx";
@@ -56,7 +57,7 @@ class ErrorBoundary extends React.Component {
 }
 
 const handoff = readHandoffLanding(window.location.search);
-if (!handoff) { startTracking(); startVitals(); }
+if (!handoff) { startTracking(); startVitals(); startInstallWatch(); }
 
 /* The page being opened gets its code before the app's first draw, so the
    first thing drawn is the finished page, not the header over an empty page

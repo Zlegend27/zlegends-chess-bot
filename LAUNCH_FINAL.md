@@ -354,6 +354,22 @@ self-promotion.
 - [ ] Supabase usage monthly; upgrade to Pro ($25/month) before reaching
       a limit, especially Realtime connections if 1v1 gets busy, and
       because free projects pause after 7 days without activity.
+- [ ] Google Play app (decided 2026-12-14: next once the site is growing;
+      Apple App Store held until there's more to it than the website).
+      Wrap the site as a Trusted Web Activity: the app opens
+      www.zlegend2700.com full screen, so updates go live with every push and
+      no engine code ships inside it.
+      [You] Google Play developer account ($25 once); a closed test with
+      about 12 testers for 14 days before it can go public (the Discord can
+      cover it); the Data safety form; run supabase/004 first so account
+      deletion works in the app.
+      [Claude] The Android project (Bubblewrap or PWABuilder, needs Google's
+      build tools downloaded, ask first), `/.well-known/assetlinks.json` so
+      Android trusts the site, store text and phone screenshots.
+- [ ] Apple App Store, held: $99 a year, and Apple turns down apps that
+      are only a website (guideline 4.2). Revisit once there's something a
+      phone app adds, like daily-puzzle notifications or a widget. Until
+      then iPhones install from Safari ("Get the app" shows how).
 - [ ] Later, parked on purpose: ads and a supporter tier (research done
       2026-11-23; Vercel Pro and a consent popup first), puzzle themes
       (F6), move confirmation and premoves in 1v1, a server that checks

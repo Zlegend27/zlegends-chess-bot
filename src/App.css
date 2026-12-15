@@ -1274,3 +1274,11 @@ html.noZoom, html.noZoom body, html.noZoom .tactica{ touch-action:pan-x pan-y; }
   animation:swipeHintIn .2s ease-out; }
 @keyframes swipeHintIn{ from{ opacity:0; transform:translate(-50%,-40%); } }
 @media (prefers-reduced-motion: reduce){ .boardSwipeHint{ animation:none; } }
+
+/* "Get the app" (InstallSheet.jsx, and a link in Home's footer line). */
+.homeGetApp{ color:inherit; background:transparent; border:0; font:inherit; cursor:pointer; padding:8px 2px; }
+.homeGetApp:hover{ color:var(--cyan); text-decoration:underline; }
+.homeGetApp:focus-visible{ outline:2px solid var(--cyan); outline-offset:2px; }
+.installSteps{ margin:0; padding-left:20px; display:flex; flex-direction:column; gap:10px; font-size:14px; line-height:1.5; color:var(--white); }
+.installIcon{ display:inline-flex; vertical-align:-4px; padding:2px 4px; border-radius:var(--r-2xs); background:#3EE7F522; color:var(--cyan); }
+:root[data-theme="sweetheart"] .installSteps{ color:#3A2230; }
