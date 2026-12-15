@@ -28,7 +28,7 @@ export function GameRow({ game, onOpen }) {
   );
 }
 
-export default function GameHistoryPage({ onBack, onOpenSaved, profile, onSignIn, sweetheart }) {
+export default function GameHistoryPage({ onBack, onOpenSaved, profile, onSignIn, sweetheart, onResumeGame = null }) {
   const T = getUiTheme(sweetheart);
   const [games, setGames] = useState(null); // null while the first page loads
   const [more, setMore] = useState(false);
@@ -46,7 +46,7 @@ export default function GameHistoryPage({ onBack, onOpenSaved, profile, onSignIn
       setGames((old) => [...(offset === 0 ? [] : old ?? []), ...r.games.map(summarizeGame)]);
     });
   };
-  useEffect(() => { load(0); /* once, on opening the page */ // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => { load(0); /* once, on opening the page */
   }, []);
 
   const open = (game) => { const r = onOpenSaved(game); if (!r.ok) setError(r.error); };
@@ -54,7 +54,7 @@ export default function GameHistoryPage({ onBack, onOpenSaved, profile, onSignIn
   const count = (outcome) => (games ?? []).filter((g) => g.outcome === outcome).length;
 
   return (
-    <SubPage onBack={onBack} sweetheart={sweetheart}>
+    <SubPage onBack={onBack} sweetheart={sweetheart} liveGame={onResumeGame}>
       <h1 className="boxHead m-0">Game History</h1>
 
       {/* Not logged in, with games: what an account would keep, up top. */}

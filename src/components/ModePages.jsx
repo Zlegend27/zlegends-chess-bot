@@ -14,7 +14,7 @@ const PASTE = "__paste";
 /* The feature pages one level below a section: Openings, Watch Bots, Ranked
    and Puzzle Rush. Loaded only when one of them is showing (see App.jsx).
    Everything they read or do comes in as a prop. */
-export default function ModePages({ rank, rankLoading, startRankPuzzle, siteView, openLeaderboard, rushBestMap, spectateFen = "", setSpectateFen, spectateSpeed = "normal", setSpectateSpeed, setSiteView, setSpectateBlackIdx, setSpectateOpeningId, setSpectateWhiteIdx, spectateBlackIdx, spectateOpeningId, spectateWhiteIdx, startOpening, startRush, startSpectate, sweetheart }) {
+export default function ModePages({ rank, rankLoading, startRankPuzzle, siteView, openLeaderboard, rushBestMap, spectateFen = "", setSpectateFen, spectateSpeed = "normal", setSpectateSpeed, setSiteView, setSpectateBlackIdx, setSpectateOpeningId, setSpectateWhiteIdx, spectateBlackIdx, spectateOpeningId, spectateWhiteIdx, startOpening, startRush, startSpectate, sweetheart, onResumeGame = null }) {
   /* Watch Bots: a pasted position's error, shown under the box. */
   const [fenError, setFenError] = useState(null);
   if (siteView === "openings") {
@@ -22,7 +22,7 @@ export default function ModePages({ rank, rankLoading, startRankPuzzle, siteView
        what every move is for, then a quiz. Same cards as the rest of the
        site (it used to be a plain monospace list). */
     return (
-      <SubPage onBack={() => setSiteView("lessons")} sweetheart={sweetheart}>
+      <SubPage onBack={() => setSiteView("lessons")} sweetheart={sweetheart} liveGame={onResumeGame}>
         <h1 className="boxHead m-0" style={{ display: "flex", alignItems: "center", gap: 8 }}>
           <PixelAvatar rows={BPIX} pal={BPAL} size={18} />
           Openings Library
@@ -46,7 +46,7 @@ export default function ModePages({ rank, rankLoading, startRankPuzzle, siteView
 
   if (siteView === "watch") {
     return (
-      <SubPage onBack={() => setSiteView("playHub")} sweetheart={sweetheart}>
+      <SubPage onBack={() => setSiteView("playHub")} sweetheart={sweetheart} liveGame={onResumeGame}>
             <div className="boxHead" style={{ display: "flex", alignItems: "center", gap: 8 }}>
               Watch Bots
             </div>
@@ -103,20 +103,20 @@ export default function ModePages({ rank, rankLoading, startRankPuzzle, siteView
     );
   }
 
-  if (siteView === "ranked") return <PuzzleRankStart {...{ setSiteView, rank, rankLoading, startRankPuzzle, sweetheart }} />;
+  if (siteView === "ranked") return <PuzzleRankStart {...{ setSiteView, rank, rankLoading, startRankPuzzle, sweetheart, onResumeGame }} />;
 
-  if (siteView === "rush") return <RushStart {...{ setSiteView, startRush, openLeaderboard, rushBestMap, sweetheart }} />;
+  if (siteView === "rush") return <RushStart {...{ setSiteView, startRush, openLeaderboard, rushBestMap, sweetheart, onResumeGame }} />;
   return null;
 }
 
 /* Puzzle Rank's own page (/ranked): your rating and record, how it works,
    and Start. The Puzzles tab starts a puzzle straight away; this is where
    a link or a search result lands. */
-function PuzzleRankStart({ setSiteView, rank, rankLoading, startRankPuzzle, sweetheart }) {
+function PuzzleRankStart({ setSiteView, rank, rankLoading, startRankPuzzle, sweetheart, onResumeGame = null }) {
   const recent = rank.history.slice(-12);
   const pct = rank.played ? Math.round((100 * rank.solved) / rank.played) : 0;
   return (
-    <SubPage onBack={() => setSiteView("puzzlesHome")} sweetheart={sweetheart}>
+    <SubPage onBack={() => setSiteView("puzzlesHome")} sweetheart={sweetheart} liveGame={onResumeGame}>
       <h1 className="boxHead m-0">Puzzle Rank</h1>
       <div className="rankStats">
         <div><span className="rankStatBig">{rank.rating}</span><span className="rankStatLabel">{rank.played ? "Your rating" : "Starting rating"}</span></div>
@@ -138,14 +138,14 @@ function PuzzleRankStart({ setSiteView, rank, rankLoading, startRankPuzzle, swee
    The leaderboard is a quiet link. Same look as the rest of the site
    (2026-11-24 redesign: the shattered-heart theme is gone). */
 const SHORT = { 60: "1 min", 180: "3 min", 300: "5 min", null: "No clock" };
-function RushStart({ setSiteView, startRush, openLeaderboard, rushBestMap = {}, sweetheart }) {
+function RushStart({ setSiteView, startRush, openLeaderboard, rushBestMap = {}, sweetheart, onResumeGame = null }) {
   const [pick, setPick] = useState(() => {
     const saved = loadSetting("rushLastDuration", 60);
     return RUSH_DURATIONS.some((d) => d.seconds === saved) ? saved : 60;
   });
   const choose = (seconds) => { setPick(seconds); saveSetting("rushLastDuration", seconds); };
   return (
-    <SubPage onBack={() => setSiteView("puzzlesHome")} sweetheart={sweetheart}>
+    <SubPage onBack={() => setSiteView("puzzlesHome")} sweetheart={sweetheart} liveGame={onResumeGame}>
       <h1 className="boxHead m-0">Puzzle Rush</h1>
       <p className="rushIntro">Solve as many puzzles as you can before the clock runs out. They get harder as you go, and three misses ends the run.</p>
       <div className="rushPick" role="radiogroup" aria-label="Time">

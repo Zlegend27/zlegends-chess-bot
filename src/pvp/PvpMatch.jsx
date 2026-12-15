@@ -3,7 +3,7 @@
    game itself (moves over Realtime, clocks, draw offers, results, rejoin
    after a refresh) is usePvpMatch, shared with Chess Tactica's 1v1.
    ================================================================ */
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { M64TO120, M120TO64, mFrom, mTo, mPromo } from "../engine/chessEngine";
 import { lastMoveOf } from "../utils/chessMoves";
 import { timeControl, clockText } from "../utils/lobby";
@@ -18,8 +18,13 @@ import { track } from "../utils/track";
 /* Promotion choices, engine piece types, best first. */
 const PROMOTIONS = [[5, "Queen"], [4, "Rook"], [3, "Bishop"], [2, "Knight"]];
 
-export default function PvpMatch({ supabase, me, match, pieceSetId, signedIn, onExit, onRated, onRematch, onBlock }) {
+export default function PvpMatch({ supabase, me, match, pieceSetId, signedIn, onExit, onRated, onRematch, onBlock, onLive }) {
   const game = usePvpMatch({ supabase, me, match, signedIn, onRated, onRematch });
+  /* Tells the app a match is being played (no result yet), so a stray back
+     swipe or a bottom-bar tap can't walk out of it mid-game. */
+  const live = !game.result;
+  useEffect(() => { onLive?.(live); }, [live, onLive]);
+  useEffect(() => () => onLive?.(false), [onLive]);
   /* Block or report: either way the two never get matched again on this
      device; a report also tells us (the player's id and why, nothing typed). */
   const [flag, setFlag] = useState("closed"); // closed | open | done

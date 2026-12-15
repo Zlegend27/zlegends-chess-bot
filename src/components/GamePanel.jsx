@@ -46,7 +46,7 @@ export default function GamePanel({
         <TabButton active={tab === "analysis"} onClick={() => { setTab("analysis"); setOpen(true); }} sweetheart={sweetheart}>{analysisLabel}</TabButton>
         <button type="button" aria-expanded={open} onClick={() => setOpen(o => !o)} className={"md:hidden flex h-8 items-center whitespace-nowrap rounded-lg border-0 bg-transparent px-2.5 text-[11px] font-bold tracking-wide " + T.dimText}>{open ? "Hide" : "Show"}</button>
         <div className="ml-auto flex items-center gap-1 pr-0.5">
-          {hasMoves ? (
+          {hasMoves && onCopyPgn ? (
             <PanelBtn onClick={onCopyPgn} sweetheart={sweetheart}>Copy PGN</PanelBtn>
           ) : (
             onPastePgn && <PanelBtn onClick={onPastePgn} sweetheart={sweetheart}>Paste PGN</PanelBtn>

@@ -1,4 +1,5 @@
 import { useEffect } from "react";
+import LiveGameNote from "./LiveGameNote";
 import StarField from "./StarField";
 import PixelAvatar, { TPAL, TPIX } from "./PixelAvatar";
 import { overlayOpen } from "../utils/routes";
@@ -16,7 +17,7 @@ const ICONS = {
   rush: "M11 21h-1l1-7H7.5c-.58 0-.57-.32-.38-.66L13 3h1l-1 7h3.5c.49 0 .56.33.44.51C12.28 17.53 11 21 11 21z",
 };
 
-export default function PuzzlesHomePage({ onBack, onDaily, onRanked, onRush, onTactica, onLeaderboard, puzzlesReady, dailySolved, dailyStreak, rankRating, rankLoading, sweetheart }) {
+export default function PuzzlesHomePage({ onBack, onDaily, onRanked, onRush, onTactica, onLeaderboard, puzzlesReady, dailySolved, dailyStreak, rankRating, rankLoading, sweetheart, onResumeGame = null }) {
   useEffect(() => {
     const onKeyDown = (e) => { if (e.key === "Escape" && !overlayOpen()) onBack(); };
     window.addEventListener("keydown", onKeyDown);
@@ -37,6 +38,7 @@ export default function PuzzlesHomePage({ onBack, onDaily, onRanked, onRush, onT
       <div className="relative z-10 flex w-full max-w-md flex-col gap-3">
         <h1 className="sr-only">Puzzles</h1>
         <PageGuide page="puzzles" />
+        {onResumeGame && <LiveGameNote onResume={onResumeGame} sweetheart={sweetheart} />}
 
         <div className="flex flex-col gap-3">
           {modes.map((m) => (

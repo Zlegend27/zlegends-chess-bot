@@ -22,7 +22,7 @@ import Modal from "../components/Modal";
 import PvpMatch from "./PvpMatch";
 import { useLobby, useLobbyMe } from "./useLobby";
 
-export default function LobbyPage({ session, profile, displayName, avatar, pieceSetId, rating, onRated, onBack, onSignIn, sweetheart }) {
+export default function LobbyPage({ session, profile, displayName, avatar, pieceSetId, rating, onRated, onBack, onSignIn, sweetheart, onMatchLive }) {
   const T = getUiTheme(sweetheart);
   const { me, signedIn } = useLobbyMe({ session, profile, displayName, avatar });
   const lobby = useLobby({ me, rating });
@@ -75,7 +75,7 @@ export default function LobbyPage({ session, profile, displayName, avatar, piece
         <PvpMatch
           key={match.id}
           supabase={supabase} me={me} match={match} pieceSetId={pieceSetId} signedIn={signedIn}
-          onExit={leaveMatch} onRated={onRated} onRematch={lobby.rematch} onBlock={lobby.block}
+          onExit={leaveMatch} onRated={onRated} onRematch={lobby.rematch} onBlock={lobby.block} onLive={onMatchLive}
         />
       </div>
     );

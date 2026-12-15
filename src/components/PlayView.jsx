@@ -179,7 +179,7 @@ export default function PlayView({ rankMode, rank, rankDone, rankLoading, rankSt
                   <div className="trayEmpty openingTag" title="Rank Bot adapts to how you play">
                     {rankBotAssessedElo == null
                       ? "Still learning your level"
-                      : `One step ahead of ~${rankBotAssessedElo} Elo`}
+                      : `One step ahead of ~${playerRating ?? rankBotAssessedElo} Elo`}
                   </div>
                 )}
                 {/* The opening's line is held from the first move of a game, even
@@ -255,7 +255,8 @@ export default function PlayView({ rankMode, rank, rankDone, rankLoading, rankSt
                   </svg>
                 )}
                 {promo && (
-                  <div className="promoOv">
+                  /* Tapping beside the pieces cancels, like the colour picker. */
+                  <div className="promoOv" onClick={(e) => { if (e.target === e.currentTarget) setPromo(null); }}>
                     <div className="promoBox pieceBox">
                       {[WQ, WR, WB, WN].map(pp => (
                         <button key={pp} onClick={() => {
@@ -374,6 +375,9 @@ export default function PlayView({ rankMode, rank, rankDone, rankLoading, rankSt
               </button>
               {activeOpening && <button className="btn gold" onClick={() => startQuiz(activeOpening)}>Try the Opening</button>}
               <button className="btn gold" onClick={exitReplay}>Start your own game</button>
+              {/* An opening from the Openings Library: the way back to it (on a
+                  phone the bottom bar is hidden here). */}
+              {activeOpening && <button className="btn ghost" onClick={() => { newGame(1); setSiteView("openings"); }}>Back</button>}
             </div>
           )}
 
@@ -539,7 +543,10 @@ export default function PlayView({ rankMode, rank, rankDone, rankLoading, rankSt
             <GamePanel
               pairs={pairs} moveGrades={moveGrades} curMoveIdx={curMoveIdx} reviewing={reviewing}
               onReviewIndex={setReviewIndex}
-              hasMoves={moveList.length > 0} onCopyPgn={onCopyPgn}
+              hasMoves={moveList.length > 0}
+              /* A puzzle or a game from a pasted position doesn't start from
+                 the normal position, which a PGN (and a share link) assumes. */
+              onCopyPgn={activePuzzle || spectateFromFen ? null : onCopyPgn}
               onPastePgn={activePuzzle ? null : openReviewPage}
               openAnalysis={pastedGame || (reviewing && analyzing)}
               pgnToast={pgnToast}

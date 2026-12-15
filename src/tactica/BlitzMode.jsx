@@ -365,7 +365,6 @@ export default function BlitzMode({ sweetheart, best, onBest, displayName, onExi
     if (sq == null || busyRef.current || phase !== "playing") return;
     pendingRef.current = null;
     if (selected != null && targets.includes(sq)) play(sq);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   });
 
   if (import.meta.env.DEV) window.__blitz = { eng, phase, puzzle, played, busy: busyRef.current, timeLeft: () => timeLeftNow(), tap: (sq) => tapRef.current(sq), start, scene: () => sceneRef.current };

@@ -104,6 +104,8 @@ const PIECE_SLIDE_MS = 150;
 /* Watch Bots: the pause between the bots' moves, in ms. */
 const SPECTATE_SPEEDS = { fast: 150, normal: 600, slow: 1600 };
 /* Where the phone's Back goes from a page inside a section (see onPopState). */
+/* Every address the board can have (see the board-address effect). */
+const BOARD_PATHS = ["/game", "/daily", "/ranked", "/rush", "/watch", "/review", "/openings"];
 const BACK_PARENT = { ranked: "puzzlesHome", rush: "puzzlesHome", openings: "lessons", watch: "playHub", lobby: "playHub", avatar: "profile" };
 /* Settings > Piece movement: how long a move slides on the board. */
 const PIECE_SPEEDS = { normal: PIECE_SLIDE_MS, slow: 320, off: 0 };
@@ -118,6 +120,8 @@ const RUSH_STEP_UP_EVERY = 3;
 export default function ZlegendsBot() {
   const initialHash = useRef(getSharedHash()).current;
   const initialShared = useRef(initialHash ? decodeGame(initialHash) : null).current;
+  /* A shared game's own /g/ link, kept as the address while it's shown. */
+  const sharedPathRef = useRef(initialShared && window.location.pathname.startsWith("/g/") ? window.location.pathname : null);
   /* A shared game link (?/#g=...) always drops straight into Play with
      that game loaded -- a viewer clicking a friend's shared link should
      never have to click through the home page first to see the position
@@ -324,6 +328,8 @@ export default function ZlegendsBot() {
   /* Feedback (profile menu): report a bug or send an idea. */
   const [feedbackOpen, setFeedbackOpen] = useState(false);
   const [installOpen, setInstallOpen] = useState(false);
+  /* A 1v1 match is being played (PvpMatch reports it). */
+  const [pvpLive, setPvpLive] = useState(false);
   const openInstall = (from) => { track("install_open", { from }); setInstallOpen(true); };
   const openSettings = () => setSettingsOpen(true);
   /* Sign-in: Google, Discord or an email code (see utils/auth.js, SignInSheet). watchAuthState fires once
@@ -367,7 +373,8 @@ export default function ZlegendsBot() {
        stays as it is: LessonsPage keeps it in step with the open course. */
     /* An opening's or a guide's own address stays as it is. */
     const onCoursePage = (siteView === "lessons" && !!courseForPath(window.location.pathname)) || (siteView === "guides" && window.location.pathname.startsWith("/guides/"));
-    const url = (onCoursePage ? window.location.pathname : pathForView(siteView)) + window.location.search + window.location.hash;
+    const keepShared = siteView === "play" && !!sharedPathRef.current && window.location.pathname === sharedPathRef.current;
+    const url = (onCoursePage || keepShared ? window.location.pathname : pathForView(siteView)) + window.location.search + window.location.hash;
     const onSubPage = !!history.state?.subPage;
     if (firstRouteRef.current) {
       firstRouteRef.current = false;
@@ -376,7 +383,7 @@ export default function ZlegendsBot() {
       history.pushState({ subPage: true }, "", url);
       return;
     }
-    if (onCoursePage || window.location.pathname === pathForView(siteView)) return;
+    if (onCoursePage || keepShared || window.location.pathname === pathForView(siteView)) return;
     const step = historyStep(siteView, onSubPage);
     if (step === "back") history.back();
     else if (step === "push") history.pushState({ subPage: true }, "", url);
@@ -403,8 +410,10 @@ export default function ZlegendsBot() {
      game being watched. A single puzzle (today's, or Puzzle Rank) goes back
      like any page. */
   const holdBackRef = useRef(false);
-  /* A puzzle on the board steps back to Puzzles, like its Back button. */
+  /* A puzzle on the board steps back to Puzzles, like its Back button, and
+     an opening (its replay or Try the Opening) to the Openings Library. */
   const puzzleBackRef = useRef(false);
+  const openingBackRef = useRef(false);
   /* The board's own address: /daily while today's puzzle is on it. */
   const boardPathRef = useRef("/game");
   const leaveActivityRef = useRef(null);
@@ -421,14 +430,14 @@ export default function ZlegendsBot() {
       /* A stray edge swipe shouldn't pull anyone out of a game, so undo it.
          Leaving is still one tap away on the logo. */
       if (holdBackRef.current) {
-        history.pushState({ subPage: true }, "", boardPathRef.current);
+        history.pushState({ subPage: true }, "", siteViewRef.current === "lobby" ? pathForView("lobby") : boardPathRef.current);
         return;
       }
       const view = viewForPath(window.location.pathname);
       /* A page inside a section steps back to that section (Ranked puzzles
          to Puzzles, the Openings Library to Learn...), like its own Back
          button, instead of jumping straight to Home. */
-      const parent = puzzleBackRef.current ? "puzzlesHome" : BACK_PARENT[siteViewRef.current];
+      const parent = puzzleBackRef.current ? "puzzlesHome" : openingBackRef.current ? "openings" : BACK_PARENT[siteViewRef.current];
       if (parent && view === "home") {
         history.pushState({ subPage: true }, "", pathForView(parent));
         setMusicOpen(false);
@@ -465,9 +474,10 @@ export default function ZlegendsBot() {
     else if (!accountName && displayNameRef.current) saveAccountName(displayNameRef.current);
   }, [session?.user?.id, accountName]);
   const profile = baseProfile && { ...baseProfile, name: displayName || baseProfile.name };
+  /* The pencil on the game screen: the same save as the profile, so a
+     signed-in name follows the account (it used to revert on reload). */
   const saveDisplayName = () => {
-    const saved = setDisplayName(nameDraft);
-    setDisplayNameState(saved);
+    saveProfileName(nameDraft);
     setNameEditOpen(false);
   };
   /* Leaderboard lives on its own page (LeaderboardPage.jsx), not a modal
@@ -899,7 +909,9 @@ export default function ZlegendsBot() {
     let cancelled = false;
     const fullLine = (reviewing ? moveList.slice(0, reviewIndex) : moveList).concat(analysisExtra);
     const at = posKey(eng);
-    runSearch(fullLine, 800, 0, { personality: BALANCED, useBook: false }).then((res) => {
+    /* Puzzles and Watch games from a pasted position start from their own
+       position, not the normal start (the arrow used to be for the wrong one). */
+    runSearch(fullLine, 800, 0, { personality: BALANCED, useBook: false, startFen: activePuzzle?.fen || spectateStartFenRef.current || null }).then((res) => {
       if (cancelled) return;
       /* The board moved on while the engine thought: drop the answer
          rather than draw it on the wrong position. */
@@ -921,7 +933,7 @@ export default function ZlegendsBot() {
       setAnalysisBusy(false);
     });
     return () => { cancelled = true; };
-  }, [canAnalyze, reviewing, analyzing, posVersion, moveList, reviewIndex, analysisExtra, gradeDetail, eng, runSearch]);
+  }, [canAnalyze, reviewing, analyzing, posVersion, moveList, reviewIndex, analysisExtra, gradeDetail, eng, runSearch, activePuzzle?.fen]);
 
   const isCaptureMove = useCallback((m) => eng.pieceAt(M120TO64[mTo(m)]) !== EMPTY || (mFlags(m) & 1), [eng]);
 
@@ -1263,7 +1275,14 @@ export default function ZlegendsBot() {
     const searchPromise = diff.id === "rank" ? shadowMove() : diff.stockfishElo
       ? stockfishMove(diff)
       : runSearch(currentMoveList, diff.ms, diff.blunderChance || 0, { personality, useBook: diff.book, bookStyle: diff.styleBook ? gameStyleRef.current.label : null });
-    searchPromise.then((res) => {
+    /* If Stockfish or Rank Bot can't answer (the engine failed to load on a
+       flaky connection, or found nothing), the homemade engine moves
+       instead. The game used to sit on "Bot to move" for good. */
+    const fallback = () => runSearch(currentMoveList, 1200, 0, { personality, useBook: false });
+    const answered = diff.id === "rank" || diff.stockfishElo
+      ? searchPromise.then((res) => (res && res.move ? res : fallback()), (e) => { reloadIfStaleBuild(e); return fallback(); })
+      : searchPromise;
+    answered.then((res) => {
       if (moveListRef.current !== askedAt) { finish(); return; }
       if (res && res.move) {
         const cap = isCaptureMove(res.move);
@@ -1357,6 +1376,7 @@ export default function ZlegendsBot() {
   const startSpectate = (whiteIdx, blackIdx, openingId, fen = null) => {
     setSiteView("play");
     maybeSaveAbandonedGame();
+    maybeCountAbandonedRankGame();
     setSpectateWhiteIdx(whiteIdx); setSpectateBlackIdx(blackIdx);
     spectateWhiteRef.current = DIFFICULTIES[whiteIdx];
     spectateBlackRef.current = DIFFICULTIES[blackIdx];
@@ -1816,6 +1836,9 @@ export default function ZlegendsBot() {
   };
 
   const newGame = (color) => {
+    /* A puzzle reply or Show solution step still waiting would land on the
+       new board (leaving a puzzle by Back goes through here). */
+    clearTimeout(puzzleTimeoutRef.current);
     gradeRunIdRef.current += 1;
     setThinking(false);
     setNewGameConfirm(false);
@@ -1854,6 +1877,8 @@ export default function ZlegendsBot() {
   };
 
   const startOpening = (opening) => {
+    maybeSaveAbandonedGame();
+    maybeCountAbandonedRankGame();
     setSiteView("play");
     setActiveOpening(opening);
     setPlayerColor(opening.for === "black" ? -1 : 1);
@@ -1919,6 +1944,7 @@ export default function ZlegendsBot() {
        lands as a TypeError on .fen below rather than a no-op. */
     if (!puzzle) return;
     maybeSaveAbandonedGame();
+    maybeCountAbandonedRankGame();
     clearTimeout(puzzleTimeoutRef.current);
     /* Puzzles from the larger pool (Puzzle Rank) carry the opponent's move
        that set them up: it's shown as the last move, as on Chess.com. */
@@ -2026,7 +2052,19 @@ export default function ZlegendsBot() {
     return puzzle;
   };
 
+  /* A Rush asked for before the puzzle pack has arrived (a slow phone that
+     landed on /rush) starts once it does. It used to run its clock over an
+     ordinary bot game and end with 0 solved. */
+  const pendingRushRef = useRef(undefined);
+  useEffect(() => {
+    if (!puzzlesData || pendingRushRef.current === undefined) return;
+    const seconds = pendingRushRef.current;
+    pendingRushRef.current = undefined;
+    startRush(seconds);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [puzzlesData]);
   const startRush = (seconds) => {
+    if (!puzzlesData) { pendingRushRef.current = seconds; ensurePuzzlesLoaded(); return; }
     setSiteView("play");
     rushSolvedRef.current = 0;
     rushMistakesRef.current = 0;
@@ -2185,10 +2223,12 @@ export default function ZlegendsBot() {
       else if (newGameConfirm) setNewGameConfirm(false);
       else if (rushMode && rushResult && rushSummaryOpen) hideRushSummary();
       else if (musicOpen) closeMusic();
+      /* A pawn dragged to the last row by mistake: put it back. */
+      else if (promo) { setPromo(null); setSelected(-1); setTargets([]); }
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [pieceDesignsOpen, boardColorsOpen, settingsOpen, nameEditOpen, shareLinkFallback, newGameConfirm, rushMode, rushResult, rushSummaryOpen, musicOpen]);
+  }, [pieceDesignsOpen, boardColorsOpen, settingsOpen, nameEditOpen, shareLinkFallback, newGameConfirm, rushMode, rushResult, rushSummaryOpen, musicOpen, promo]);
 
   /* Modal accessibility, applied generically rather than per-modal: this
      app has ~15 separate .promoOv/.promoBox blocks (one per open-state
@@ -2284,6 +2324,10 @@ export default function ZlegendsBot() {
   }, [rushMode, rushResult, rushDuration, siteView]);
 
   const puzzleMove = useCallback((m) => {
+    /* With Analyze on, a finished Rush's board and a missed puzzle being
+       looked at are for exploring: a move there is not another try (it
+       used to add mistakes, solves and new puzzles after the run). */
+    if (analyzing && ((rushMode && rushFinishedRef.current) || missedAttemptRef.current)) { analysisMove(m); return; }
     const verdict = judgePuzzleMove(eng, activePuzzle, moveListRef.current, m);
     const attemptedSan = verdict.san;
     if (!verdict.ok) {
@@ -2402,7 +2446,7 @@ export default function ZlegendsBot() {
     rerender();
     /* finishRush and nextRushPuzzle read refs, so a stale copy behaves the same. */
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [eng, audio, activePuzzle, rushMode, pz, dailyStreak, isCaptureMove, homeDaily]);
+  }, [eng, audio, activePuzzle, rushMode, pz, dailyStreak, isCaptureMove, homeDaily, analyzing, analysisMove]);
 
   const undo = () => {
     if (mode === "replay" || pastedGame || thinking || result || eng.plyCount() === 0) return;
@@ -2664,7 +2708,7 @@ export default function ZlegendsBot() {
     setBotLine(pickPostGameLine({
       result,
       playerWon: result.winner === playerColor,
-      isDraw: result.winner === 0,
+      isDraw: !result.winner,
       youDiff,
       styleLabel: gameStyle.label,
       difficultyLabel: difficultyRef.current.label,
@@ -2675,7 +2719,7 @@ export default function ZlegendsBot() {
   useEffect(() => {
     if (mode !== "play" || result || spectateMode || activePuzzle || rushMode || pastedGame || quizOpening || analyzing) return;
     if (difficultyRef.current.id !== "rank") return;
-    if (moveList.length === 0) setBotLine(pickOpeningLine({ rankElo: rankBotAssessedElo ?? (rankBotGames > 0 ? rankBotElo : null), games: rankBotGames }));
+    if (moveList.length === 0) setBotLine(pickOpeningLine({ rankElo: playerRating, games: rankBotGames }));
     else if (moveList.length === 3) setBotLine(null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [moveList.length, result, mode, spectateMode, activePuzzle, rushMode, pastedGame, difficultyIdx]);
@@ -2899,6 +2943,7 @@ export default function ZlegendsBot() {
        player straight back into their results. Every other destination
        here is a real "I'm done with whatever I was doing" move. */
     if (modeId === "leaderboard") { leaderboardReturnRef.current = "home"; setSiteView("leaderboard"); return; }
+    recordLiveRush();
     leaveActivity();
     if (modeId === "lessons") { setSiteView("lessons"); return; }
     if (modeId === "review") { openReviewPage(); return; }
@@ -2939,21 +2984,24 @@ export default function ZlegendsBot() {
     startPuzzle(daily);
     setSiteView("play");
   };
-  /* Today's puzzle keeps its own address (/daily) while it's on the board,
-     so a refresh or a shared link opens it again; any other puzzle or a
-     game is /game. (It used to switch to /game at once, and a refresh then
-     opened the last game instead of the puzzle.) */
+  /* The board's address says what's on it, so a refresh lands on that
+     mode instead of a bot game (only bot games are saved to resume):
+     today's puzzle /daily, Puzzle Rank /ranked, a Rush /rush, Watch Bots
+     /watch, a reviewed game /review, an opening /openings, a shared game
+     its own /g/ link, and a game against the bot /game. */
   const dailyOnBoardRef = useRef(null);
   useEffect(() => {
     if (siteView !== "play") return;
-    const want = activePuzzle && activePuzzle.id === dailyOnBoardRef.current ? "/daily" : "/game";
-    if (want === "/game") dailyOnBoardRef.current = null;
+    const daily = !!activePuzzle && activePuzzle.id === dailyOnBoardRef.current;
+    if (!daily) dailyOnBoardRef.current = null;
+    const shared = mode === "replay" && !activeOpening && sharedPathRef.current;
+    const want = daily ? "/daily" : rushMode ? "/rush" : rankMode && activePuzzle ? "/ranked" : spectateMode ? "/watch"
+      : pastedGame ? "/review" : activeOpening || quizOpening ? "/openings" : shared || "/game";
     boardPathRef.current = want;
-    /* The tab said "Game" on today's puzzle. */
-    document.title = titleFor(want === "/daily" ? "daily" : "play");
+    document.title = titleFor(want === "/game" || want.startsWith("/g/") ? "play" : viewForPath(want));
     const here = window.location.pathname;
-    if (here !== want && (here === "/daily" || here === "/game")) history.replaceState(history.state, "", want + window.location.search);
-  }, [siteView, activePuzzle]);
+    if (here !== want && (BOARD_PATHS.includes(here) || here.startsWith("/g/"))) history.replaceState(history.state, "", want + window.location.search);
+  }, [siteView, activePuzzle, rushMode, rankMode, spectateMode, pastedGame, activeOpening, quizOpening, mode]);
   /* /daily is today's puzzle at its own address (shareable, and a page
      search can find): arriving there opens it on the board at once. */
   useEffect(() => {
@@ -2976,6 +3024,8 @@ export default function ZlegendsBot() {
   /* A newcomer's one tap to a game (Home's "New here?" card, the welcome
      sheet): straight onto the board against Rank Bot, the bot that finds
      their level, instead of the Play menu. A game already going resumes. */
+  /* Resume, for pages that would end the game in progress (LiveGameNote). */
+  const resumeGame = hasLiveGame ? () => setSiteView("play") : null;
   const quickPlay = () => (hasLiveGame ? setSiteView("play") : startFromHub(DIFFICULTIES.findIndex((d) => d.id === "rank")));
   /* A new game from Home or the Play page: White or Black at random (the
      New button's picker has Random too, beside White and Black). */
@@ -3013,7 +3063,7 @@ export default function ZlegendsBot() {
         onTactica={() => { leaveActivity(); setTacticaStart(null); setSiteView("tactica"); }}
         hasLiveGame={hasLiveGame}
         firstVisit={isFirstVisitRef.current}
-        rankElo={rankBotAssessedElo ?? (rankBotGames > 0 ? rankBotElo : null)}
+        rankElo={playerRating}
         rankGames={rankBotGames}
         sweetheart={sweetheart}
         boardColors={getBoardColor(boardColorId)}
@@ -3067,6 +3117,7 @@ export default function ZlegendsBot() {
           onBack={() => setSiteView("playHub")}
           onSignIn={openSignIn}
           sweetheart={sweetheart}
+          onMatchLive={setPvpLive}
         />
       </Suspense>
     );
@@ -3075,7 +3126,7 @@ export default function ZlegendsBot() {
   if (["openings", "watch", "ranked", "rush"].includes(siteView)) {
     return (
       <Suspense fallback={null}>
-        <ModePages rank={rank} rankLoading={rankLoading} startRankPuzzle={startRankPuzzle} siteView={siteView} openLeaderboard={openLeaderboard} rushDuration={rushDuration} rushBestMap={rushBestMap} setSiteView={setSiteView} setSpectateBlackIdx={setSpectateBlackIdx} setSpectateOpeningId={setSpectateOpeningId} spectateFen={spectateFen} setSpectateFen={setSpectateFen} spectateSpeed={spectateSpeed} setSpectateSpeed={setSpectateSpeed} setSpectateWhiteIdx={setSpectateWhiteIdx} spectateBlackIdx={spectateBlackIdx} spectateOpeningId={spectateOpeningId} spectateWhiteIdx={spectateWhiteIdx} startOpening={startOpening} startRush={startRush} startSpectate={startSpectate} sweetheart={sweetheart} />
+        <ModePages rank={rank} rankLoading={rankLoading} startRankPuzzle={startRankPuzzle} siteView={siteView} openLeaderboard={openLeaderboard} rushDuration={rushDuration} rushBestMap={rushBestMap} setSiteView={setSiteView} setSpectateBlackIdx={setSpectateBlackIdx} setSpectateOpeningId={setSpectateOpeningId} spectateFen={spectateFen} setSpectateFen={setSpectateFen} spectateSpeed={spectateSpeed} setSpectateSpeed={setSpectateSpeed} setSpectateWhiteIdx={setSpectateWhiteIdx} spectateBlackIdx={spectateBlackIdx} spectateOpeningId={spectateOpeningId} spectateWhiteIdx={spectateWhiteIdx} startOpening={startOpening} startRush={startRush} startSpectate={startSpectate} sweetheart={sweetheart} onResumeGame={resumeGame} />
       </Suspense>
     );
   }
@@ -3160,6 +3211,7 @@ export default function ZlegendsBot() {
   if (siteView === "puzzlesHome") {
     return (
       <PuzzlesHomePage
+        onResumeGame={resumeGame}
         onBack={() => setSiteView("home")}
         onDaily={openDaily}
         onLeaderboard={() => openLeaderboard(leaderboardDuration)}
@@ -3190,7 +3242,7 @@ export default function ZlegendsBot() {
   if (siteView === "review") {
     return (
       <GameReviewPage
-        onBack={() => setSiteView(reviewReturnRef.current)}
+        onBack={() => setSiteView(reviewReturnRef.current === "play" && !hasLiveGame ? "home" : reviewReturnRef.current)}
         onReview={reviewPastedGame}
         onImport={reviewImportedGame}
         onOpenSaved={reviewSavedGame}
@@ -3206,6 +3258,7 @@ export default function ZlegendsBot() {
     return (
       <Suspense fallback={null}>
         <GameHistoryPage
+          onResumeGame={resumeGame}
           onBack={() => setSiteView(historyReturnRef.current === "play" ? "home" : historyReturnRef.current)}
           onOpenSaved={reviewSavedGame}
           profile={profile}
@@ -3219,7 +3272,7 @@ export default function ZlegendsBot() {
   if (siteView === "blind") {
     return (
       <Suspense fallback={null}>
-        <BlindTrainerPage key={blindStart} startScreen={blindStart} onBack={() => setSiteView("lessons")} onRegisterBack={(fn) => { backInterceptRef.current = fn; innerViewRef.current = "blind"; }} sweetheart={sweetheart} pieceSetId={pieceSetId} session={session} />
+        <BlindTrainerPage key={blindStart} startScreen={blindStart} onBack={() => setSiteView(blindStart === "game" ? "playHub" : "lessons")} onRegisterBack={(fn) => { backInterceptRef.current = fn; innerViewRef.current = "blind"; }} sweetheart={sweetheart} pieceSetId={pieceSetId} session={session} />
       </Suspense>
     );
   }
@@ -3242,7 +3295,14 @@ export default function ZlegendsBot() {
   );
   };
 
+  /* Leaving a Rush that has solves, by the header or bottom bar, still
+     records it (score, personal best, leaderboard) like End Rush. It used
+     to vanish unrecorded. */
+  const recordLiveRush = () => {
+    if (rushMode && !rushFinishedRef.current && rushSolvedRef.current > 0) finishRush("ended");
+  };
   const onSection = (id) => {
+    recordLiveRush();
     if (id === "home") { leaveActivity(); setSiteView("home"); }
     else if (id === "play" && hasLiveGame) setSiteView("play");
     else if (id === "play") { leaveActivity(); setSiteView("playHub"); }
@@ -3250,10 +3310,11 @@ export default function ZlegendsBot() {
   };
   /* Hidden during an activity so the board gets the screen. The header's
      logo is still there as the way out. */
-  const focused = siteView === "tactica" || siteView === "play" && (rushMode || !!activePuzzle || spectateMode
+  const focused = siteView === "tactica" || (siteView === "lobby" && pvpLive) || siteView === "play" && (rushMode || !!activePuzzle || spectateMode
     || (mode === "play" && moveList.length > 0 && !result && !pastedGame));
-  holdBackRef.current = focused && siteView !== "tactica" && !(activePuzzle && !rushMode);
+  holdBackRef.current = focused && siteView !== "tactica" && !(activePuzzle && !rushMode) && !(rushMode && rushResult) && !(spectateMode && result);
   puzzleBackRef.current = siteView === "play" && !!activePuzzle && !rushMode && !missedAttempt;
+  openingBackRef.current = siteView === "play" && (!!activeOpening || !!quizOpening);
   /* The bottom bar is off for the whole of a game or puzzle, from before the
      first move, so the board and its controls fit a phone without scrolling.
      It comes back for a finished game and for a reviewed one. Unlike
@@ -3285,7 +3346,7 @@ export default function ZlegendsBot() {
         onSignOut={signOut}
         onProfile={openProfile}
         onShare={onShare}
-        hasMoves={moveList.length > 0}
+        hasMoves={moveList.length > 0 && !activePuzzle && !spectateStartFenRef.current}
         onYourGames={() => enterMode("history")}
         onSettings={openSettings}
         onMusic={() => setMusicOpen(true)}
