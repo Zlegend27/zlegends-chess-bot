@@ -1282,3 +1282,13 @@ html.noZoom, html.noZoom body, html.noZoom .tactica{ touch-action:pan-x pan-y; }
 .installSteps{ margin:0; padding-left:20px; display:flex; flex-direction:column; gap:10px; font-size:14px; line-height:1.5; color:var(--white); }
 .installIcon{ display:inline-flex; vertical-align:-4px; padding:2px 4px; border-radius:var(--r-2xs); background:#3EE7F522; color:var(--cyan); }
 :root[data-theme="sweetheart"] .installSteps{ color:#3A2230; }
+
+/* Phones and tablets zoom the page into any text box under 16px when it's
+   tapped (iPhones do it on every page). 16px on touch screens stops that
+   everywhere, without turning off pinch zoom for people who need it. */
+@media (hover:none) and (pointer:coarse){
+  input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]), textarea, select{ font-size:16px !important; }
+}
+/* The smallest phones (320px): long page titles like LEADERBOARD ran off
+   the right edge at the 34px minimum. */
+@media (max-width:340px){ .hdr h1{ font-size:29px; } }

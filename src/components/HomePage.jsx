@@ -73,7 +73,7 @@ export default function HomePage({ onNavigate, onEnter, onPlay, onQuickPlay, has
             <input id="homeReviewName" value={reviewName} onChange={(e) => setReviewName(e.target.value)} placeholder="Chess.com username"
               autoComplete="off" autoCapitalize="none" autoCorrect="off" spellCheck={false} enterKeyHint="search"
               className="modalInput" style={{ flex: 1, minWidth: 0 }} />
-            <button type="submit" className="btn gold">{reviewName.trim() ? "Review" : "Open"}</button>
+            <button type="submit" className="btn gold">Search</button>
           </span>
         </form>
 

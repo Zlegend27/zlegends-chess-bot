@@ -358,7 +358,7 @@ export default function GameReviewPage({ onBack, sweetheart, onReview, onImport,
               role="tab"
               aria-selected={t.id === tab}
               onClick={() => setTab(t.id)}
-              className={`inline-flex min-h-11 flex-1 items-center justify-center rounded-lg border-0 px-2 py-1.5 text-xs font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 ${T.ring} ${
+              className={`inline-flex min-h-11 flex-1 items-center justify-center rounded-lg border-0 px-1 py-1.5 text-[11px] font-bold transition-colors min-[360px]:px-2 min-[360px]:text-xs focus-visible:outline-none focus-visible:ring-2 ${T.ring} ${
                 t.id === tab
                   ? (sweetheart ? "bg-sh-lteal/15 text-sh-lteal" : "bg-cyan/12 text-cyan")
                   : `bg-transparent ${T.dimText} ${T.hoverInk}`
