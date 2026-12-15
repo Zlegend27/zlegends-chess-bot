@@ -56,14 +56,26 @@ export default function AvatarBuilderPage({ avatar, signedIn, onSave, onBack, on
   const [draft, setDraft] = useState(() => ({ ...normalizeAvatar(avatar), kind: "pixel" }));
   const [status, setStatus] = useState(null);
   const timer = useRef(null);
-  useEffect(() => () => clearTimeout(timer.current), []);
+  /* A change still waiting to save when the page closes (Back within the
+     save delay) is saved then, instead of being dropped. */
+  const pending = useRef(null);
+  const onSaveRef = useRef(onSave);
+  onSaveRef.current = onSave;
+  useEffect(() => () => {
+    clearTimeout(timer.current);
+    if (pending.current) onSaveRef.current(pending.current);
+  }, []);
 
   const apply = (next) => {
     setDraft(next);
     if (!signedIn) return;
     setStatus("Saving…");
     clearTimeout(timer.current);
-    timer.current = setTimeout(async () => setStatus((await onSave(next)) ? "Saved to your account." : "Couldn't save. Try again in a moment."), SAVE_DELAY_MS);
+    pending.current = next;
+    timer.current = setTimeout(async () => {
+      pending.current = null;
+      setStatus((await onSave(next)) ? "Saved to your account." : "Couldn't save. Try again in a moment.");
+    }, SAVE_DELAY_MS);
   };
   const change = (patch) => apply(normalizeAvatar({ ...draft, ...patch, kind: "pixel" }));
 

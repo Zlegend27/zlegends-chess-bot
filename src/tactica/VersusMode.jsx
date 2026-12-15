@@ -486,6 +486,9 @@ function VersusGame({ supabase, me, match, signedIn, sweetheart, pieceImgSrc, on
               <button type="button" className="tc-plank tc-center tc-small flex-1" onClick={game.acceptDraw}>Accept draw</button>
               <button type="button" className="tc-plank tc-center tc-small flex-1" onClick={game.declineDraw}>Play on</button>
             </div>
+          ) : canAbort ? (
+            /* Before the game is under way, a missing opponent means an abort, not a win. */
+            <button type="button" className="tc-plank tc-center tc-small" onClick={game.abort}>Abort the game</button>
           ) : (
             <button type="button" className="tc-plank tc-center tc-small" onClick={game.claimWin}>Claim the win</button>
           )}

@@ -34,9 +34,13 @@ const FLAG_GRACE_MS = 2000;
 const LEFT_CLAIM_MS = 60_000;
 
 /** Whether a result sent by the other player can be true (see the top). */
-export function believableResult(res, { moves, myColor, offer = null, myTimeLeft = null }) {
+export function believableResult(res, { moves, myColor, offer = null, myTimeLeft = null, awayMs = 0 }) {
   if (!res || typeof res !== "object" || ![1, -1, 0, undefined, null].includes(res.winner)) return false;
   if (res.winner === myColor) return true;
+  /* They claimed the win because I'd gone: true if this device really was
+     away that long (the app in the background). It used to be refused, so
+     both players played on and could both end up "winning". */
+  if (res.reason === "Opponent left") return res.winner === -myColor && moves.length >= 2 && awayMs >= LEFT_CLAIM_MS - 5000;
   if (res.reason === "Aborted") return !res.winner && moves.length < 2;
   if (res.reason === "Agreement") return !res.winner && offer === "sent";
   if (res.reason === "Timeout") return res.winner === -myColor && myTimeLeft != null && myTimeLeft <= 1500;
@@ -83,6 +87,28 @@ export function usePvpMatch({ supabase, me, match, signedIn, storeKey = "pvpMatc
   const channelRef = useRef(null);
   const live = useRef({});
   live.current = { moves, clocks, result };
+  /* How long this device has been away (app in the background), the
+     longest stretch, so a fair "you left" claim against me is accepted. */
+  const awayRef = useRef({ since: null, longest: 0 });
+  useEffect(() => {
+    const onVis = () => {
+      const a = awayRef.current;
+      if (document.hidden) a.since = Date.now();
+      else if (a.since != null) { a.longest = Math.max(a.longest, Date.now() - a.since); a.since = null; }
+    };
+    document.addEventListener("visibilitychange", onVis);
+    return () => document.removeEventListener("visibilitychange", onVis);
+  }, []);
+  /* Only the sender's own clock is taken from their message, and it can't
+     gain more than the increment per move of theirs; mine is kept from this
+     device (a tampered message could set my clock to zero). */
+  const theirClocks = useCallback((incoming, theirMoves = 1) => {
+    const prev = live.current.clocks;
+    if (tc.baseMs == null || !incoming) return null;
+    const k = myColor === 1 ? "b" : "w";
+    const t = Number(incoming[k]);
+    return { ...prev, [k]: Number.isFinite(t) ? Math.min(t, prev[k] + tc.incMs * theirMoves) : prev[k] };
+  }, [tc.baseMs, tc.incMs, myColor]);
 
   const send = useCallback((event, payload = {}) => {
     channelRef.current?.send({ type: "broadcast", event, payload });
@@ -155,8 +181,13 @@ export function usePvpMatch({ supabase, me, match, signedIn, storeKey = "pvpMatc
         const { moves: list } = live.current;
         /* Only a move for their own side: never one of mine. */
         const theirTurn = (list.length % 2 === 0 ? 1 : -1) !== myColor;
-        if (payload.ply === list.length && theirTurn && typeof payload.san === "string") apply(payload.san, payload.clocks);
-        else if (payload.ply > list.length) send("sync-request");
+        /* The game is over here: say so again instead of playing on. */
+        if (live.current.result) { send("result", live.current.result); return; }
+        if (payload.ply === list.length && theirTurn && typeof payload.san === "string") {
+          /* They played on instead of answering my draw offer. */
+          if (offerRef.current === "sent") setDrawOffer("declined");
+          apply(payload.san, theirClocks(payload.clocks));
+        } else if (payload.ply > list.length) send("sync-request");
       })
       .on("broadcast", { event: "sync-request" }, () => {
         const { moves: list, clocks: c, result: r } = live.current;
@@ -169,7 +200,7 @@ export function usePvpMatch({ supabase, me, match, signedIn, storeKey = "pvpMatc
            so a list with a new move of mine in it was made up. */
         const extends_ = Array.isArray(theirs) && theirs.length > mine.length && mine.every((m, i) => theirs[i] === m)
           && theirs.slice(mine.length).every((_, k) => ((mine.length + k) % 2 === 0 ? 1 : -1) !== myColor);
-        if (extends_) adopt(theirs, payload.clocks, believableRef.current(payload.result, theirs) ? payload.result : null);
+        if (extends_) adopt(theirs, theirClocks(payload.clocks, Math.ceil((theirs.length - mine.length) / 2)), believableRef.current(payload.result, theirs) ? payload.result : null);
         else if (payload.result && believableRef.current(payload.result)) finish(payload.result, { announce: false });
       })
       .on("broadcast", { event: "result" }, ({ payload }) => { if (believableRef.current(payload)) finish(payload, { announce: false }); })
@@ -186,7 +217,7 @@ export function usePvpMatch({ supabase, me, match, signedIn, storeKey = "pvpMatc
       },
     });
     return () => { table.close(); channelRef.current = null; };
-  }, [supabase, match.id, me.id, opponent.id, apply, adopt, finish, send, signedIn, myColor]);
+  }, [supabase, match.id, me.id, opponent.id, apply, adopt, finish, send, signedIn, myColor, theirClocks]);
 
   /* The clocks run from the first move, like any chess clock: White's
      starts once both players are at the board (so nobody loses time waiting
@@ -219,8 +250,17 @@ export function usePvpMatch({ supabase, me, match, signedIn, storeKey = "pvpMatc
 
   /* Both asked: on to the next game. */
   useEffect(() => {
-    if (rematch.mine && rematch.theirs && result) callbacks.current.onRematch?.(rematchOf(match));
-  }, [rematch, result, match]);
+    if (!(rematch.mine && rematch.theirs && result)) return;
+    /* The next game is rated from where this one left them, not from the
+       ratings before it. */
+    const next = rematchOf(match);
+    if (match.ranked && ratingChange != null) {
+      const shift = (p) => (p.id === me.id ? { ...p, elo: p.elo + ratingChange } : { ...p, elo: p.elo - ratingChange });
+      next.white = shift(next.white);
+      next.black = shift(next.black);
+    }
+    callbacks.current.onRematch?.(next);
+  }, [rematch, result, match, ratingChange, me.id]);
 
   const myTurn = sideToMove === myColor && !result;
 
@@ -232,7 +272,7 @@ export function usePvpMatch({ supabase, me, match, signedIn, storeKey = "pvpMatc
   offerRef.current = drawOffer;
   const believableRef = useRef(null);
   believableRef.current = (res, list = live.current.moves) =>
-    believableResult(res, { moves: list, myColor, offer: offerRef.current, myTimeLeft: timeLeft(myColor) });
+    believableResult(res, { moves: list, myColor, offer: offerRef.current, myTimeLeft: timeLeft(myColor), awayMs: awayRef.current.longest });
 
   /** Plays my move (in SAN) and sends it. False if it isn't legal now. */
   const submit = (san) => {
@@ -243,6 +283,8 @@ export function usePvpMatch({ supabase, me, match, signedIn, storeKey = "pvpMatc
     const newClocks = tc.baseMs == null ? clocks : { ...clocks, [k]: clocks[k] - spent + tc.incMs };
     if (!apply(san, newClocks, true)) return false;
     send("move", { ply, san, clocks: newClocks });
+    /* Playing a move answers their draw offer: no. They were left waiting. */
+    if (drawOffer === "received") send("draw-decline");
     if (drawOffer === "received" || drawOffer === "declined") setDrawOffer(null);
     return true;
   };
@@ -256,7 +298,9 @@ export function usePvpMatch({ supabase, me, match, signedIn, storeKey = "pvpMatc
     const verdict = result.reason === "Aborted" ? "Game aborted." : won ? "You win!" : lost ? `${opponent.name} wins.` : "Draw.";
     status = `${verdict} ${result.reason === "Aborted" ? "" : `(${result.reason.toLowerCase()})`}`.trim();
   } else if (!oppOnline) {
-    status = oppGoneLong ? `${opponent.name} has been gone a while. You can claim the win.` : `Waiting for ${opponent.name} to connect…`;
+    status = !oppGoneLong ? `Waiting for ${opponent.name} to connect…`
+      : moves.length >= 2 ? `${opponent.name} has been gone a while. You can claim the win.`
+      : `${opponent.name} hasn't shown up. You can abort the game.`;
   } else if (drawOffer === "received") {
     status = `${opponent.name} offers a draw.`;
   } else if (drawOffer === "sent") {

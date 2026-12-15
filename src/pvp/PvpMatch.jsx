@@ -126,7 +126,7 @@ export default function PvpMatch({ supabase, me, match, pieceSetId, signedIn, on
                   <button className="btn ghost" onClick={game.declineDraw}>Decline</button>
                 </>
               )}
-              {oppGoneLong && <button className="btn gold" onClick={game.claimWin}>Claim the win</button>}
+              {oppGoneLong && !canAbort && <button className="btn gold" onClick={game.claimWin}>Claim the win</button>}
               {canAbort
                 ? <button className="btn ghost" onClick={game.abort}>Abort</button>
                 : <button className="btn ghost" onClick={game.resign}>Resign</button>}

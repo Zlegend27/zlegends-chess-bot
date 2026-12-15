@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef } from "react";
 import SubPage from "./SubPage";
 import { getUiTheme } from "../utils/uiTheme";
 import AccountAvatar, { FaceAvatar } from "./AccountAvatar";
@@ -11,6 +11,10 @@ import AccountSection from "./AccountSection";
 export default function ProfilePage({ puzzleRank, onPuzzleRank, profile, account, rating, displayName, onSaveName, onBack, onSignIn, onSignOut, onYourGames, avatar, onSaveAvatar, onEditAvatar, sweetheart }) {
   const T = getUiTheme(sweetheart);
   const [draft, setDraft] = useState(displayName);
+  /* Until the field is typed in, it follows the name (the account's name can
+     arrive after the page opens, and Save would have overwritten it). */
+  const typedRef = useRef(false);
+  useEffect(() => { if (!typedRef.current) setDraft(displayName); }, [displayName]);
   const [saved, setSaved] = useState(false);
   const dirty = draft.trim() !== displayName;
   /* Which picture is chosen, shown at once while the account catches up. */
@@ -61,7 +65,7 @@ export default function ProfilePage({ puzzleRank, onPuzzleRank, profile, account
             value={draft}
             maxLength={24}
             placeholder="Challenger"
-            onChange={(e) => { setDraft(e.target.value); setSaved(false); }}
+            onChange={(e) => { typedRef.current = true; setDraft(e.target.value); setSaved(false); }}
             onKeyDown={(e) => { if (e.key === "Enter" && dirty) save(); }}
             className="modalInput min-w-0 flex-1"
           />
