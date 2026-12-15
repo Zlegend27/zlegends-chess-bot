@@ -270,7 +270,7 @@ export default function YouTubeTv() {
               <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M2.01 21 23 12 2.01 3 2 10l15 2-15 2z" /></svg>
             </button>
           </span>
-          {copied && <span role="status" className="text-center text-[11px] font-bold text-cyan">Comment copied: paste it under the Short.</span>}
+          {copied && <span role="status" className="text-center text-[11px] font-bold text-cyan">Copied! On YouTube, open the comments, press and hold the box, then tap Paste.</span>}
         </form>
       )}
     </div>
