@@ -27,7 +27,7 @@ const STEPS = [
 /* `initialCourseId` opens straight on a course (its own address,
    /openings/<slug>); `onCourseChange` hears which course is open (or null),
    so the address can follow. */
-export default function OpeningTrainer({ sweetheart, pieceSetId, back = null, onLibrary = null, initialCourseId = null, onCourseChange = null }) {
+export default function OpeningTrainer({ sweetheart, pieceSetId, back = null, onLibrary = null, initialCourseId = null, onCourseChange = null, backStepRef = null }) {
   const T = getUiTheme(sweetheart);
   const pieceImgSrc = (type, isWhite) => getPieceSet(pieceSetId).svgUrl(type, isWhite);
   const colors = getBoardColor(loadSetting("boardColor", "default"));
@@ -47,6 +47,14 @@ export default function OpeningTrainer({ sweetheart, pieceSetId, back = null, on
   const due = dueReviews(reviews);
 
   useEffect(() => { onCourseChange?.(courseId); }, [courseId, onCourseChange]);
+  /* The phone's Back, one level at a time (LessonsPage asks): a quiz or
+     practice back to its opening, an opening back to the list. It used to
+     close the whole trainer from anywhere. */
+  if (backStepRef) backStepRef.current = () => {
+    if (session) { setSession(null); refresh(); return courseId ? { left: "session", courseId } : { left: "course" }; }
+    if (courseId) { setCourseId(null); return { left: "course" }; }
+    return null;
+  };
 
   useEffect(() => {
     if (!courseId) return;

@@ -27,7 +27,10 @@ export async function signInWithProvider(provider) {
   await supabase.auth.signInWithOAuth({
     provider,
     options: {
-      redirectTo: isIosHomeScreenApp() ? beginHandoff(window.location.origin) : window.location.origin,
+      /* Back to the page they logged in from (the lobby, their profile,
+         History...), not Home. An address Supabase doesn't allow falls back
+         to Home, which is where it always went before. */
+      redirectTo: isIosHomeScreenApp() ? beginHandoff(window.location.origin) : window.location.origin + window.location.pathname,
     },
   });
 }
@@ -48,7 +51,13 @@ export function signInMethods() {
   if (!url || !key) return Promise.resolve({});
   methods ??= fetch(`${url.replace(/\/$/, "")}/auth/v1/settings`, { headers: { apikey: key } })
     .then((r) => r.json())
-    .then((j) => ({ google: !!j.external?.google, discord: !!j.external?.discord, email: !!j.external?.email }))
+    .then((j) => {
+      const m = { google: !!j.external?.google, discord: !!j.external?.discord, email: !!j.external?.email };
+      /* An error reply (too many requests...) reads as "nothing on": that
+         would leave the sign-in sheet empty, so treat it as unreachable. */
+      if (!m.google && !m.discord && !m.email) throw new Error("no sign-in methods");
+      return m;
+    })
     /* Unreachable: offer the long-standing ones and ask again next time. */
     .catch(() => { methods = null; return { discord: true, email: true }; });
   return methods;

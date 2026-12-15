@@ -55,6 +55,8 @@ export default function LessonsPage({ onOpenings, onBlind, onRegisterBack, sweet
   /* The phone's Back steps out one level at a time (a chapter, then its
      course; the Opening Trainer) back to Learn, then on to Home. */
   const levelRef = useRef(null);
+  /* The Opening Trainer's own levels (a session, an opening), stepped first. */
+  const trainerStepRef = useRef(null);
   levelRef.current = { chapter: chapterNumber != null, lesson: lessonId != null, trainer: trainerOpen };
   useEffect(() => {
     onRegisterBack?.(() => {
@@ -64,7 +66,14 @@ export default function LessonsPage({ onOpenings, onBlind, onRegisterBack, sweet
       /* Not closeTrainer(): during Back the current history entry is the
          one being returned to (Home), and its address must not be rewritten;
          App puts /lessons back on top itself. */
-      if (l.trainer) { setTrainerOpen(false); document.title = titleFor("lessons"); return "stay"; }
+      if (l.trainer) {
+        const step = trainerStepRef.current?.();
+        /* Back from a quiz or practice lands on its opening, at that
+           opening's own address. */
+        if (step?.left === "session") { history.pushState({ subPage: true }, "", coursePath(step.courseId)); return "moved"; }
+        if (step?.left === "course") return "stay";
+        setTrainerOpen(false); document.title = titleFor("lessons"); return "stay";
+      }
       return null;
     });
     return () => onRegisterBack?.(null);
@@ -116,7 +125,7 @@ export default function LessonsPage({ onOpenings, onBlind, onRegisterBack, sweet
       <div className="root">
         <StarField sweetheart={sweetheart} />
         <Suspense fallback={null}>
-          <OpeningTrainer sweetheart={sweetheart} pieceSetId={pieceSetId} back={backLink("Learn", closeTrainer)} onLibrary={onOpenings} initialCourseId={startCourse} onCourseChange={onCourseChange} />
+          <OpeningTrainer sweetheart={sweetheart} pieceSetId={pieceSetId} back={backLink("Learn", closeTrainer)} onLibrary={onOpenings} initialCourseId={startCourse} onCourseChange={onCourseChange} backStepRef={trainerStepRef} />
         </Suspense>
       </div>
     );

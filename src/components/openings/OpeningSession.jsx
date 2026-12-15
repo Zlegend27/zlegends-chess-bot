@@ -235,13 +235,18 @@ export default function OpeningSession({ mode, course: startCourse, line: startL
     if (!playerNode(nodes, next)) return finishPractice(next);
     setWaiting(true);
   };
-  const finishPractice = (cur) => {
+  /* `left`: why the practice ended early, off the course. That isn't a
+     clean run (it used to count as one and earn the level's tick), and the
+     reason is shown on the card itself, since the card covers the coach. */
+  const finishPractice = (cur, { left = null } = {}) => {
     setWaiting(false);
     const { mistakes } = stats.current;
-    if (!mistakes) saveProgress(course.id, line.id, (p) => ({ practice: { ...(p.practice ?? {}), [level]: true } }));
+    if (!mistakes && !left) saveProgress(course.id, line.id, (p) => ({ practice: { ...(p.practice ?? {}), [level]: true } }));
     setDone({
-      title: mistakes ? "Opening over" : "Opening played cleanly",
-      text: `${movesText(cur, root.length)}\n\nThat's where the opening ends. ${notes.plan ?? "From here, finish developing and follow the plans from the idea."}`,
+      title: left ? "You left the course" : mistakes ? "Opening over" : "Opening played cleanly",
+      text: left
+        ? `${left}\n\n${movesText(cur, root.length)}\n\nTry again and follow the course line to tick this level.`
+        : `${movesText(cur, root.length)}\n\nThat's where the opening ends. ${notes.plan ?? "From here, finish developing and follow the plans from the idea."}`,
     });
   };
 
@@ -304,9 +309,11 @@ export default function OpeningSession({ mode, course: startCourse, line: startL
       setBusy(true);
       const loss = await lossOf(before, san, node);
       setBusy(false);
+      /* null: the engine couldn't check it (offline). Not counted as clean. */
+      if (loss == null) return finishPractice(after, { left: `${san} leaves the course (the engine couldn't check it just now). The course plays ${answer}.` });
       if (loss < 60) {
         setCoach({ text: `${san} is playable, but it leaves the course. The course plays ${answer}.`, tag: <Tag kind="note">Off the book</Tag> });
-        return finishPractice(after);
+        return finishPractice(after, { left: `${san} is playable, but it leaves the course. The course plays ${answer}.` });
       }
       stats.current.mistakes++;
       setMissed({ before, played: san, answer });
@@ -365,7 +372,7 @@ export default function OpeningSession({ mode, course: startCourse, line: startL
         course = best.lines[0]?.score ?? after;
       }
       return course - after;
-    } catch { return 0; }
+    } catch { return null; }
   };
 
   /* Plays out Stockfish's best answer to the wrong move. */

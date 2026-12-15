@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import StarField from "./StarField";
 import SubPage from "./SubPage";
 import LessonBoard from "./LessonBoard";
@@ -167,6 +167,13 @@ function SelfBoard({ pieceSetId, boardVars, sweetheart, onBack }) {
     keep([...moves, san]);
   };
 
+  /* Escape cancels the promotion picker, like tapping beside it. */
+  useEffect(() => {
+    if (!promo) return undefined;
+    const onKey = (e) => { if (e.key === "Escape") { setPromo(null); clearPick(); } };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [promo]);
   /* In a set-up position nobody has moved yet, so either side may start:
      touching the other side's piece first makes it their turn. */
   const takeFirstMove = (piece) => {
@@ -207,7 +214,9 @@ function SelfBoard({ pieceSetId, boardVars, sweetheart, onBack }) {
     if (setup || promo || e.button > 0) return;
     const sq = squareAt(e.clientX, e.clientY);
     const p = sq >= 0 ? eng.pieceAt(sq) : 0;
-    takeFirstMove(p);
+    /* Only with nothing picked up: pressing the enemy piece your rook is
+       about to take used to hand the first move to the other side. */
+    if (selected < 0) takeFirstMove(p);
     if (gameResult(eng)) return;
     if (p === 0 || Math.sign(p) !== eng.getSide()) return;
     setDrag({ from: sq, x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, moved: false });
@@ -339,7 +348,8 @@ function SelfBoard({ pieceSetId, boardVars, sweetheart, onBack }) {
             );
           })()}
           {promo && (
-            <div className="promoOv">
+            /* Tapping beside the pieces (or Escape) puts the pawn back. */
+            <div className="promoOv" onClick={(e) => { if (e.target === e.currentTarget) { setPromo(null); clearPick(); } }}>
               <div className="promoBox pieceBox" role="dialog" aria-label="Promote to">
                 {[QUEEN, 4, 3, 2].map((t) => (
                   <button key={t} type="button" onClick={() => promote(t)} aria-label={["", "", "Knight", "Bishop", "Rook", "Queen"][t]}>

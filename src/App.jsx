@@ -465,14 +465,23 @@ export default function ZlegendsBot() {
     const saved = setDisplayName(name);
     setDisplayNameState(saved);
     saveAccountName(saved);
+    /* Picked signed out: the person at this device chose it, not the last account. */
+    saveSetting("nameOwner", session?.user?.id ?? null);
   };
   /* The name picked on the profile follows the account: logging in on a new
      device brings it along, and a name picked before logging in is kept. */
   const accountName = baseProfile?.chosenName;
+  /* "nameOwner" is the account the device's name came from. A name left by
+     another account that signed in here before isn't carried onto this one
+     (on a shared device it used to be). */
   useEffect(() => {
-    if (!session?.user?.id) return;
-    if (accountName && accountName !== displayNameRef.current) setDisplayNameState(setDisplayName(accountName));
-    else if (!accountName && displayNameRef.current) saveAccountName(displayNameRef.current);
+    const uid = session?.user?.id;
+    if (!uid) return;
+    const nameOwner = loadSetting("nameOwner", null);
+    if (accountName) { if (accountName !== displayNameRef.current) setDisplayNameState(setDisplayName(accountName)); }
+    else if (displayNameRef.current && (nameOwner == null || nameOwner === uid)) saveAccountName(displayNameRef.current);
+    else if (displayNameRef.current) setDisplayNameState(setDisplayName(""));
+    saveSetting("nameOwner", uid);
   }, [session?.user?.id, accountName]);
   const profile = baseProfile && { ...baseProfile, name: displayName || baseProfile.name };
   /* The pencil on the game screen: the same save as the profile, so a
@@ -566,7 +575,11 @@ export default function ZlegendsBot() {
     const owner = loadSetting("ratingOwner", null);
     const someoneElses = owner != null && owner !== signedInAs;
     saveSetting("ratingOwner", signedInAs);
-    if (someoneElses || (savedRating && savedRatingAt > ratingAt)) {
+    /* The first sign-in on a device: an account that already has a rating
+       keeps it. A few guest games here used to replace it outright, being
+       "newer". */
+    const firstHere = owner == null && !!savedRating;
+    if (someoneElses || firstHere || (savedRating && savedRatingAt > ratingAt)) {
       const theirs = savedRating ?? { assessed: null, change: 0, games: 0, at: 0 };
       setRankBotAssessedElo(theirs.assessed);
       saveSetting("rankBotAssessedElo", theirs.assessed);
