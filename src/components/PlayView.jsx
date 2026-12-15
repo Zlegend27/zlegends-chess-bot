@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useSwipeHint } from "../hooks/useSwipeHint";
 import { useNoZoom } from "../hooks/useNoZoom";
 import { WN, WB, WR, WQ, WK, mPromo } from "../engine/chessEngine";
 import PixelAvatar, { ZPAL, ZPIX } from "../components/PixelAvatar";
@@ -84,6 +85,8 @@ export default function PlayView({ rankMode, rank, rankDone, rankLoading, rankSt
   /* No zoom on the game screen at all (useNoZoom): pinching beside the
      board used to zoom the page mid-game and push the board off screen. */
   useNoZoom();
+  /* Swiping on the board can't scroll the page: say so after a few tries. */
+  const swipeHint = useSwipeHint(boardRef);
   const liveGame = mode === "play" && !result && moveList.length > 0;
   /* What a puzzle asks, or how it went. It sits on the right of the
      puzzle's top bar, where there was nothing. */
@@ -213,6 +216,7 @@ export default function PlayView({ rankMode, rank, rankDone, rankLoading, rankSt
               </div>
             )}
             <div style={{ position: "relative", flex: 1 }}>
+              {swipeHint && <div className="boardSwipeHint" role="status">To scroll, swipe outside the board</div>}
               <div className={"board" + (mateFxProps && !mateFxProps.done ? " mateJolt" : "") + (result && !analyzing && !practice && !sketch.pen ? " boardIdle" : "")} role="grid" aria-label="Chess board" ref={boardRef}>
                 {rows}
                 {mateFxProps && <KingShatter {...mateFxProps} />}

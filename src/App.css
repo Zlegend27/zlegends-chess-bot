@@ -1263,3 +1263,14 @@ html.noZoom, html.noZoom body, html.noZoom .tactica{ touch-action:pan-x pan-y; }
 .boardGrade.inline{ position:static; flex:none; }
 :root[data-theme="sweetheart"] .reviewCoach{ background:#FFF6E9; border-color:#F06BAE4D; }
 :root[data-theme="sweetheart"] .reviewCoachWhy{ color:#5A3A4A; }
+
+/* The send button beside the TV's comment box (YouTubeTv). */
+.btn.tvSend{ flex:none; min-width:44px; min-height:44px; padding:0 10px; display:inline-flex; align-items:center; justify-content:center; }
+
+/* "To scroll, swipe outside the board" (hooks/useSwipeHint.js). */
+.boardSwipeHint{ position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); z-index:20; pointer-events:none;
+  max-width:86%; padding:10px 16px; border-radius:var(--r-pill); background:#0E0620E6; border:1px solid #3EE7F566;
+  color:var(--white); font-size:14px; font-weight:700; text-align:center; box-shadow:0 6px 20px #00000088;
+  animation:swipeHintIn .2s ease-out; }
+@keyframes swipeHintIn{ from{ opacity:0; transform:translate(-50%,-40%); } }
+@media (prefers-reduced-motion: reduce){ .boardSwipeHint{ animation:none; } }

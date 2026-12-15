@@ -9,6 +9,7 @@
    this off. */
 
 import { useEffect, useRef, useState } from "react";
+import { useSwipeHint } from "../hooks/useSwipeHint";
 import { useNoZoom } from "../hooks/useNoZoom";
 import { M64TO120, M120TO64 } from "../engine/chessEngine";
 import { getPieceSet } from "../utils/pieceSets";
@@ -31,11 +32,13 @@ export default function LessonBoard({ eng, orientation, selected, targets, lastM
   const flipped = orientation === "black";
   /* No zooming while a board is on screen (hooks/useNoZoom.js). */
   useNoZoom();
+  /* Swiping on the board can't scroll the page: say so after a few tries. */
+  const boardRef = useRef(null);
+  const swipeHint = useSwipeHint(boardRef);
   /* Dragging: a press on a piece becomes a drag once it moves 6 px. The
      piece is picked up through onSquare (as a tap would), and dropped with
      onSquare on the square under the finger. Only a piece the board then
      shows as selected is carried, so the other side's pieces stay put. */
-  const boardRef = useRef(null);
   const pressRef = useRef(null); // { from, sx, sy, lifted }
   const selectedRef = useRef(selected); selectedRef.current = selected;
   const [dragging, setDragging] = useState(null); // { from, x, y }
@@ -133,6 +136,7 @@ export default function LessonBoard({ eng, orientation, selected, targets, lastM
     <div ref={boardRef} className={"board" + (mateFx && !mateFx.done ? " mateJolt" : "")} role="grid" aria-label="Lesson board"
       onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={cancelDrag}>
       {rows}
+      {swipeHint && <div className="boardSwipeHint" role="status">To scroll, swipe outside the board</div>}
       {carried && (() => {
         const el = boardRef.current, r = el.getBoundingClientRect(), size = el.clientWidth / 8, piece = eng.pieceAt(carried.from);
         return piece ? (

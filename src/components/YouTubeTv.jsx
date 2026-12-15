@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { fetchLatestShort } from "../utils/latestShort";
-import BotBubble from "./BotBubble";
+import { track } from "../utils/track";
 
 /* The TV on Home plays your newest Short while it sits near the middle of
    the screen, and pauses when it's scrolled away. Browsers only let a video
@@ -78,6 +78,18 @@ export default function YouTubeTv() {
   const soundRef = useRef(false);
   const playingRef = useRef(false);
   const [isPlaying, setIsPlaying] = useState(false);
+  /* The comment box under the TV. YouTube can't take a comment from another
+     site, or open a video with one typed in, so Send copies it and opens
+     the Short (the YouTube app on a phone) for them to paste. */
+  const [comment, setComment] = useState("");
+  const [copied, setCopied] = useState(false);
+  const sendComment = (e) => {
+    e.preventDefault();
+    const text = comment.trim();
+    if (text) navigator.clipboard?.writeText(text).then(() => setCopied(true), () => {});
+    track("short_comment", { typed: !!text });
+    window.open(`https://www.youtube.com/shorts/${video.id}`, "_blank", "noopener,noreferrer");
+  };
   const wantRef = useRef("pause");
   const applyRef = useRef(null);
 
@@ -200,7 +212,7 @@ export default function YouTubeTv() {
 
   return (
     <div className="flex flex-col items-center gap-2">
-      <div ref={boxRef} className="group relative w-[170px] sm:w-[280px] max-w-[88vw] transition hover:-translate-y-0.5">
+      <div ref={boxRef} className="group relative w-[200px] sm:w-[280px] max-w-[88vw] transition hover:-translate-y-0.5">
         <TvBody />
         <div className="absolute overflow-hidden bg-black" style={{ ...SCREEN_PCT, containerType: "size" }}>
           {video ? (
@@ -248,13 +260,18 @@ export default function YouTubeTv() {
         </div>
       </div>
       {video && (
-        <div className="flex max-w-[300px] flex-col items-center gap-1">
-          <a href={`https://www.youtube.com/shorts/${video.id}`} target="_blank" rel="noopener noreferrer" aria-label="Watch this Short on YouTube" className="inline-flex min-h-11 items-center gap-1.5 rounded-lg px-3 text-[13px] font-extrabold tracking-wide no-underline" style={{ background: "#FF0000", color: "#FFFFFF" }}>
-            <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z" /></svg>
-            Z27Tube
-          </a>
-          <BotBubble line={video.title} muted avatarSize={40} />
-        </div>
+        <form onSubmit={sendComment} className="flex w-[300px] max-w-[88vw] flex-col items-stretch gap-1">
+          <span className="flex gap-2">
+            <label htmlFor="tvComment" className="sr-only">Comment on this Short</label>
+            <input id="tvComment" value={comment} onChange={(e) => { setComment(e.target.value); setCopied(false); }}
+              placeholder="Add a comment…" maxLength={500} autoComplete="off" enterKeyHint="send"
+              className="modalInput" style={{ flex: 1, minWidth: 0, fontSize: 16 }} />
+            <button type="submit" className="btn ghost tvSend" aria-label={comment.trim() ? "Copy my comment and open the Short on YouTube" : "Open the Short on YouTube"}>
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M2.01 21 23 12 2.01 3 2 10l15 2-15 2z" /></svg>
+            </button>
+          </span>
+          {copied && <span role="status" className="text-center text-[11px] font-bold text-cyan">Comment copied: paste it under the Short.</span>}
+        </form>
       )}
     </div>
   );
