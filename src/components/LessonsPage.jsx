@@ -4,6 +4,7 @@ import { lazyPage, loadOpeningTrainer } from "../pageLoaders";
 import { courseById } from "../data/openingCourses";
 import { titleFor } from "../utils/routes";
 import StarField from "./StarField";
+import BackLink from "./BackLink";
 import LessonPlayer from "./LessonPlayer";
 /* Lazy: the Opening Trainer and its move trees load only when opened. */
 const OpeningTrainer = lazyPage(loadOpeningTrainer);
@@ -11,6 +12,8 @@ import { LESSONS } from "../data/lessons";
 import { PUBLISHED_GUIDES } from "../data/guides";
 import PixelAvatar, { ZBLINDFOLD, ZBLINDFOLD_PAL } from "./PixelAvatar";
 import PageGuide from "./PageGuide";
+
+const COUNT_WORDS = { 3: "Three", 4: "Four", 5: "Five", 6: "Six", 7: "Seven", 8: "Eight", 9: "Nine", 10: "Ten" };
 
 /* The Opening Trainer's icon: a pawn stepping through an open door. */
 function OpeningDoorIcon() {
@@ -110,19 +113,11 @@ export default function LessonsPage({ onOpenings, onBlind, onRegisterBack, sweet
   const lesson = LESSONS.find(l => l.id === lessonId) || null;
   const chapter = lesson?.chapters.find(c => c.number === chapterNumber && !c.comingSoon) || null;
 
-  const backLink = (label, onClick) => (
-    <button
-      onClick={onClick}
-      className={`mb-2 inline-flex items-center gap-1.5 self-start border-0 bg-transparent text-sm font-bold ${T.dimText} transition-colors ${T.hoverInk} focus-visible:outline-none focus-visible:ring-2 ${T.ring}`}
-    >
-      <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20z" /></svg>
-      {label}
-    </button>
-  );
+  const backLink = (label, onClick) => <BackLink onClick={onClick} sweetheart={sweetheart} className="mb-2">{label}</BackLink>;
 
   if (trainerOpen) {
     return (
-      <div className="root">
+      <div className="root overStars">
         <StarField sweetheart={sweetheart} />
         <Suspense fallback={null}>
           <OpeningTrainer sweetheart={sweetheart} pieceSetId={pieceSetId} back={backLink("Learn", closeTrainer)} onLibrary={onOpenings} initialCourseId={startCourse} onCourseChange={onCourseChange} backStepRef={trainerStepRef} />
@@ -133,7 +128,7 @@ export default function LessonsPage({ onOpenings, onBlind, onRegisterBack, sweet
 
   if (lesson && chapter) {
     return (
-      <div className="root">
+      <div className="root overStars">
         <StarField sweetheart={sweetheart} />
         {backLink(lesson.title, () => setChapterNumber(null))}
         {/* The beginner course keeps the board up top: its chapter name sits
@@ -188,7 +183,7 @@ export default function LessonsPage({ onOpenings, onBlind, onRegisterBack, sweet
         className={`flex ${l.id === "how-to-play" ? "" : tall} items-center gap-3 rounded-2xl border ${T.cardBorder} ${T.panelBg} px-4 py-3 text-left backdrop-blur-sm transition hover:-translate-y-0.5 ${cardHoverBorder} focus-visible:outline-none focus-visible:ring-2 ${T.ring}`}
       >
         {l.cover && (
-          <img src={l.cover} alt="" className={`h-14 w-14 flex-none rounded-xl border ${T.cardBorder} object-cover`} />
+          <img src={l.cover} alt="" className={`size-11 flex-none rounded-xl border ${T.cardBorder} object-cover`} />
         )}
         <div className={"min-w-0 flex-1 font-bold " + T.ink}>{l.title}</div>
         <div className={"shrink-0 text-right text-[11px] font-bold uppercase tracking-[0.14em] " + T.interactiveText}>
@@ -259,7 +254,7 @@ export default function LessonsPage({ onOpenings, onBlind, onRegisterBack, sweet
               const nextUp = lesson.chapters.find((c) => !done[lesson.id]?.includes(c.number));
               return (
                 <div className="flex flex-col gap-2">
-                  <p className={"m-0 text-sm " + T.dimText}>{finished === 0 ? "Ten short chapters, about two minutes each. Each one is something to try on the board." : `${finished} of ${lesson.chapters.length} chapters done.`}</p>
+                  <p className={"m-0 text-sm " + T.dimText}>{finished === 0 ? `${COUNT_WORDS[lesson.chapters.length] ?? lesson.chapters.length} short chapters. Each one is something to try on the board.` : `${finished} of ${lesson.chapters.length} chapters done.`}</p>
                   {nextUp && (
                     <button type="button" className="btn gold" onClick={() => setChapterNumber(nextUp.number)}>
                       {finished === 0 ? "Start chapter 1" : `Continue: chapter ${nextUp.number}`}

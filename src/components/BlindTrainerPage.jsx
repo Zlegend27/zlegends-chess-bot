@@ -6,6 +6,7 @@
    voice game (BlindMode) is one of the choices. */
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import StarField from "./StarField";
+import BackLink from "./BackLink";
 import TapBoard from "./TapBoard";
 import { getUiTheme } from "../utils/uiTheme";
 import { getBoardColor } from "../utils/boardColors";
@@ -261,12 +262,7 @@ export default function BlindTrainerPage({ onBack, onRegisterBack, sweetheart, p
   const open = openStages(training.path);
   const current = nextStage(training.path);
   const card = `rounded-2xl border ${T.cardBorder} ${T.panelBg} backdrop-blur-sm`;
-  const back = (label, go) => (
-    <button type="button" onClick={go} className={`mb-1 inline-flex h-11 items-center gap-1.5 self-start border-0 bg-transparent text-sm font-bold ${T.dimText} ${T.hoverInk} ${focus}`}>
-      <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z" /></svg>
-      {label}
-    </button>
-  );
+  const back = (label, go) => <BackLink onClick={go} sweetheart={sweetheart}>{label}</BackLink>;
   const stageName = (id) => STAGES.find((s) => s.id === id).name;
 
   /* ---------------- a question ---------------- */
@@ -357,7 +353,7 @@ export default function BlindTrainerPage({ onBack, onRegisterBack, sweetheart, p
     <>
       {back("Learn", onBack)}
       <section className={card + " flex flex-col gap-3 p-4"}>
-        <h1 className="boxHead m-0">Blind Chess Trainer</h1>
+        <h1 className="pageTitle">Blind Chess Trainer</h1>
         <p className={`m-0 text-sm leading-relaxed ${T.dimText}`}>
           Learn to see the board in your head. Each stage starts with a board to tap on, then an empty board, then no board at all. Get them right and you move on faster; miss some and you get more practice.
         </p>
@@ -439,7 +435,7 @@ export default function BlindTrainerPage({ onBack, onRegisterBack, sweetheart, p
           <>
             {back("Blind Chess Trainer", () => setScreen("home"))}
             <div className={card + " p-4"}>
-              <h1 className="boxHead m-0 mb-2">Play a full game by voice</h1>
+              <h1 className="pageTitle mb-2">Play a full game by voice</h1>
               <Suspense fallback={<p className={"m-0 text-sm " + T.dimText}>Loading…</p>}>
                 <BlindMode onClose={() => setScreen("home")} />
               </Suspense>
@@ -454,7 +450,7 @@ export default function BlindTrainerPage({ onBack, onRegisterBack, sweetheart, p
           <>
             {back("Blind Chess Trainer", () => setScreen("home"))}
             <section className={card + " flex flex-col gap-3 p-4"} role="status">
-              <h1 className="boxHead m-0">{stageName(run.stageId)}</h1>
+              <h1 className="pageTitle">{stageName(run.stageId)}</h1>
               <div className="qDots" aria-hidden="true">{results.map((r, i) => <span key={i} className={r ? "right" : "wrong"} />)}</div>
               <p className={`m-0 text-3xl font-bold ${T.ink}`}>{outcome.right} of {outcome.of} right</p>
               <p className={`m-0 text-base font-bold ${outcome.change === "down" || outcome.change === "same" ? T.ink : "blindRight"}`}>{CHANGE_TEXT[outcome.change]}</p>

@@ -28,8 +28,8 @@ export default function PuzzlesHomePage({ onBack, onDaily, onRanked, onRush, onT
   const streak = currentStreak(dailyStreak, utcDay());
   const modes = [
     { id: "ranked", name: "Puzzle Rank", desc: rankLoading ? "Finding a puzzle at your level…" : rankRating != null ? `Your puzzle rating: ${rankRating}` : "Start easy and climb. Fast solves earn more.", onClick: onRanked },
-    { id: "rush", name: "Puzzle Rush", desc: "Solve as many as you can on the clock", onClick: onRush, needsPuzzles: true },
-    { id: "tactica", name: "Chess Tactica Rush", desc: "A puzzle rush in the 3D bin", onClick: onTactica },
+    { id: "rush", name: "Puzzle Rush", desc: "Solve as many as you can on the clock.", onClick: onRush, needsPuzzles: true },
+    { id: "tactica", name: "Chess Tactica Rush", desc: "A puzzle rush in the 3D bin.", onClick: onTactica },
   ];
 
   return (

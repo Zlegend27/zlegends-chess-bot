@@ -147,12 +147,12 @@ export default function BlindMode({ onClose }) {
         } else if (err === "not-allowed" || err === "service-not-allowed") {
           micGrantedRef.current = false;
           vibrate([15, 60, 15]);
-          announce("I can't access the microphone — it's blocked for this site. Allow microphone access in your browser settings, then tap the mic again.");
+          announce("I can't access the microphone: it's blocked for this site. Allow microphone access in your browser settings, then tap the mic again.");
         } else if (err === "no-speech") {
           /* Common and not really an error -- just tell them plainly
              instead of the mic silently seeming to "not pick up." */
           vibrate([15, 60, 15]);
-          pushLog("bot", "(Didn't catch that — tap the mic and try again.)");
+          pushLog("bot", "(Didn't catch that. Tap the mic and try again.)");
         } else {
           pushLog("bot", `(Mic error: ${err})`);
         }
@@ -227,7 +227,7 @@ export default function BlindMode({ onClose }) {
 
   const finishGame = (over, spoken) => {
     setPhase("over"); phaseRef.current = "over";
-    setResultText(`${over.text} — ${over.reason}`);
+    setResultText(`${over.text}: ${over.reason}`);
     clearSavedGame();
     recRef.current?.stop();
     announce(spoken);
@@ -245,8 +245,8 @@ export default function BlindMode({ onClose }) {
   const describeGameOver = (over) => {
     if (over.reason === "Checkmate") {
       return over.winner === playerColorRef.current
-        ? "Checkmate — you win! Well played."
-        : "Checkmate — the bot wins. Good game.";
+        ? "Checkmate, you win! Well played."
+        : "Checkmate: the bot wins. Good game.";
     }
     return `Draw by ${over.reason.toLowerCase()}. Good game.`;
   };
@@ -258,7 +258,7 @@ export default function BlindMode({ onClose }) {
       setBotThinking(false); botThinkingRef.current = false;
       if (phaseRef.current !== "playing") return;
       const m = uci && eng.moveFromUci(uci);
-      if (!m) { announce("The bot has no move. Something went wrong — say new game to restart."); return; }
+      if (!m) { announce("The bot has no move. Something went wrong. Say new game to restart."); return; }
       const san = eng.sanOf(m);
       eng.make(m);
       moveListRef.current = [...moveListRef.current, san];
@@ -291,7 +291,7 @@ export default function BlindMode({ onClose }) {
   const askDisambiguation = (matches) => {
     const piece = PIECE_SPOKEN[matches[0].piece];
     const origins = matches.map(x => sqName(x.from64)).join(" or ");
-    const q = `I found ${matches.length} legal ${piece} moves there. Which one — ${origins}?`;
+    const q = `I found ${matches.length} legal ${piece} moves there. Which one: ${origins}?`;
     pendingRef.current = { type: "disambiguate", matches, question: q };
     announce(q);
   };
@@ -344,8 +344,8 @@ export default function BlindMode({ onClose }) {
           finishGame({ text: "½–½", reason: "Draw agreed" }, "Draw accepted. Good game.");
         } else {
           announce(cpBot > 30
-            ? "The bot declines — it likes its position."
-            : "The bot declines — it wants to play on a little longer.");
+            ? "The bot declines. It likes its position."
+            : "The bot declines. It wants to play on a little longer.");
         }
         break;
       }
@@ -405,9 +405,9 @@ export default function BlindMode({ onClose }) {
       announce("I didn't understand that. Say help to hear what I can do, or say a move like knight to f3.");
       return;
     }
-    if (eng.getSide() !== playerColorRef.current) { announce("Hold on — it's not your move yet."); return; }
+    if (eng.getSide() !== playerColorRef.current) { announce("Hold on, it's not your move yet."); return; }
     if (parsed.kind === "promotion") {
-      pendingRef.current = { type: "promotion", matches: parsed.matches, question: "Promote to which piece — queen, rook, bishop, or knight?" };
+      pendingRef.current = { type: "promotion", matches: parsed.matches, question: "Promote to which piece: queen, rook, bishop, or knight?" };
       announce(pendingRef.current.question);
       return;
     }
@@ -433,7 +433,7 @@ export default function BlindMode({ onClose }) {
   const handleUtterance = (text, confidence = 1) => {
     if (!text.trim() || phaseRef.current !== "playing") return;
     pushLog("you", text.trim());
-    if (botThinkingRef.current) { announce("One moment — the bot is thinking."); return; }
+    if (botThinkingRef.current) { announce("One moment, the bot is thinking."); return; }
     if (pendingRef.current) { handlePending(text); return; }
     handleParsed(parseUtterance(eng, text), confidence);
   };

@@ -34,19 +34,12 @@ export const pathForView = (view) => VIEW_PATHS[view] ?? "/";
 export const ALL_PATHS = Object.values(VIEW_PATHS);
 
 /* A heading for the pages that don't show one of their own, read out by
-   screen readers (the others carry a visible h1: Puzzles, Leaderboard,
-   Game Review, Lessons, Privacy, Terms). */
+   screen readers (the others carry their own h1). */
 const HIDDEN_HEADINGS = {
   home: "Zlegend2700",
   playHub: "Play",
   play: "Chess board",
-  openings: "Openings",
   daily: "Daily puzzle",
-  watch: "Watch bots play",
-  ranked: "Puzzle Rank",
-  rush: "Puzzle Rush",
-  profile: "Your profile",
-  lobby: "1v1 lobby",
 };
 export const hiddenHeadingFor = (view) => HIDDEN_HEADINGS[view] ?? null;
 

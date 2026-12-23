@@ -6,8 +6,8 @@
  *  solved with unlimited time" isn't a comparable leaderboard stat
  *  anyway), so LeaderboardPage.jsx never needs to render a tab for it. */
 export const RUSH_DURATIONS = [
-  { seconds: 60, label: "1 Minute" },
-  { seconds: 180, label: "3 Minutes" },
-  { seconds: 300, label: "5 Minutes" },
-  { seconds: null, label: "No Timer" },
+  { seconds: 60, label: "1 min" },
+  { seconds: 180, label: "3 min" },
+  { seconds: 300, label: "5 min" },
+  { seconds: null, label: "No clock" },
 ];

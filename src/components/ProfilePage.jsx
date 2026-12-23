@@ -39,7 +39,7 @@ export default function ProfilePage({ puzzleRank, onPuzzleRank, profile, account
     <button
       type="button" role="radio" aria-checked={kind === id} onClick={() => choose(id)}
       className={"flex flex-1 cursor-pointer flex-col items-center gap-2 rounded-2xl border bg-transparent p-3 focus-visible:outline-none focus-visible:ring-2 " + T.ring + " "
-        + (kind === id ? "border-cyan bg-cyan/10" : "border-violet/60")}
+        + (kind === id ? "border-[var(--cyan)] bg-[var(--cyan)]/10" : "border-[var(--violet)]/60")}
     >
       {picture}
       <span className={"text-sm font-bold " + (kind === id ? T.ink : T.dimText)}>{title}</span>
@@ -48,13 +48,13 @@ export default function ProfilePage({ puzzleRank, onPuzzleRank, profile, account
 
   return (
     <SubPage onBack={onBack} sweetheart={sweetheart}>
-      <div className="boxHead" style={{ display: "flex", alignItems: "center", gap: 12 }}>
+      <h1 className="pageTitle" style={{ display: "flex", alignItems: "center", gap: 12 }}>
         <AccountAvatar profile={profile} avatar={shown} size={56} />
         <span className="flex min-w-0 flex-col gap-1">
           <span className="truncate">{profile ? profile.name : displayName || "Challenger"}</span>
           {account?.email && <span className={"truncate text-xs font-normal normal-case tracking-normal " + T.dimText}>{account.email}</span>}
         </span>
-      </div>
+      </h1>
 
       <div className="flex flex-col gap-2">
         <label htmlFor="profile-name" className={label}>Your name</label>

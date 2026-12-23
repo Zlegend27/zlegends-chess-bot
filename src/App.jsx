@@ -1929,7 +1929,7 @@ export default function ZlegendsBot() {
     const expectedSan = quizOpening.moves[idx];
     const attemptedSan = eng.sanOf(m);
     if (attemptedSan !== expectedSan) {
-      setQuizFeedback("Not quite — try again!");
+      setQuizFeedback("Not quite. Try again!");
       setSelected(-1); setTargets([]);
       setTimeout(() => setQuizFeedback(null), 1400);
       return;
@@ -2382,11 +2382,11 @@ export default function ZlegendsBot() {
         setRushBandIdx(rushBandIdxRef.current);
         if (rushMistakesRef.current >= 3) {
           track("puzzle", { kind: "rush", solved: false, rating: activePuzzle.rating });
-          setPuzzleFeedback("Wrong — that's 3 misses!");
+          setPuzzleFeedback("Wrong: that's 3 misses!");
           finishRush("mistakes");
         } else {
           track("puzzle", { kind: "rush", solved: false, rating: activePuzzle.rating });
-          setPuzzleFeedback("Not quite — next puzzle!");
+          setPuzzleFeedback("Not quite. Next puzzle!");
           puzzleTimeoutRef.current = setTimeout(() => nextRushPuzzle(), 700);
         }
         return;
@@ -2398,7 +2398,7 @@ export default function ZlegendsBot() {
         puzzleFailTrackedRef.current = activePuzzle.id;
         track("puzzle", { kind: puzzleBand ? "ranked" : "daily", solved: false, rating: activePuzzle.rating });
       }
-      setPuzzleFeedback("Not quite — try again!");
+      setPuzzleFeedback("Not quite. Try again!");
       setTimeout(() => setPuzzleFeedback(null), 1400);
       return;
     }
@@ -2705,7 +2705,7 @@ export default function ZlegendsBot() {
     }
     try {
       await navigator.clipboard.writeText(url);
-      setShareToast("Link copied — send it to a viewer!");
+      setShareToast("Link copied. Send it to a viewer!");
       setTimeout(() => setShareToast(null), 2500);
     } catch {
       setShareLinkFallback(url);
@@ -2858,12 +2858,12 @@ export default function ZlegendsBot() {
   const replayLabel = activeOpening ? activeOpening.name : "Shared game";
   const status = spectateMode
     ? (result ? `${result.reason} · ${result.text}`
-        : spectatePaused ? `Paused — ${DIFFICULTIES[spectateWhiteIdx].label} vs ${DIFFICULTIES[spectateBlackIdx].label}`
-        : `${DIFFICULTIES[spectateWhiteIdx].label} vs ${DIFFICULTIES[spectateBlackIdx].label} — ${eng.getSide() === 1 ? "White" : "Black"} to move`)
+        : spectatePaused ? `Paused: ${DIFFICULTIES[spectateWhiteIdx].label} vs ${DIFFICULTIES[spectateBlackIdx].label}`
+        : `${DIFFICULTIES[spectateWhiteIdx].label} vs ${DIFFICULTIES[spectateBlackIdx].label}, ${eng.getSide() === 1 ? "White" : "Black"} to move`)
     : mode === "replay"
-    ? (replayIndex === 0 ? `${replayLabel} — starting position` : replayIndex === replayFull.length ? `${replayLabel} — final position` : `${replayLabel} — move ${fullMoves(replayIndex)}`)
+    ? (replayIndex === 0 ? `${replayLabel}: starting position` : replayIndex === replayFull.length ? `${replayLabel}: final position` : `${replayLabel}, move ${fullMoves(replayIndex)}`)
     : quizOpening
-    ? `Quiz: ${quizOpening.name} — move ${fullMoves(Math.min(moveList.length + 1, quizOpening.moves.length))} of ${fullMoves(quizOpening.moves.length)}`
+    ? `Quiz: ${quizOpening.name}, move ${fullMoves(Math.min(moveList.length + 1, quizOpening.moves.length))} of ${fullMoves(quizOpening.moves.length)}`
     /* Puzzles have no bot: say what the puzzle needs, and that it is done. */
     : activePuzzle
     ? (puzzleSolved ? (eng.inCheckNow() && eng.legalMoves().length === 0 ? "Checkmate. Puzzle done" : "Puzzle done") : eng.getSide() === playerColor ? "Your move" : "Their move")

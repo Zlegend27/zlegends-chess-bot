@@ -41,7 +41,7 @@ function Faces({ label, names, field, draft, onPick, T }) {
         <button key={name} type="button" role="radio" aria-checked={draft[field] === i} aria-label={`${label}: ${name}`} title={name}
           onClick={() => onPick(i)}
           className={"flex cursor-pointer flex-col items-center gap-1 rounded-xl border bg-transparent p-1.5 focus-visible:outline-none focus-visible:ring-2 " + T.ring + " "
-            + (draft[field] === i ? "border-cyan bg-cyan/10" : "border-transparent")}>
+            + (draft[field] === i ? "border-[var(--cyan)] bg-[var(--cyan)]/10" : "border-transparent")}>
           <FaceAvatar avatar={{ ...draft, [field]: i }} size={44} />
           <span className={"text-[10px] font-bold " + (draft[field] === i ? T.ink : T.dimText)}>{name}</span>
         </button>
@@ -81,7 +81,7 @@ export default function AvatarBuilderPage({ avatar, signedIn, onSave, onBack, on
 
   return (
     <SubPage onBack={onBack} sweetheart={sweetheart}>
-      <h1 className="boxHead m-0">Your avatar</h1>
+      <h1 className="pageTitle">Your avatar</h1>
 
       <div className="flex items-center justify-center gap-6">
         <FaceAvatar avatar={draft} size={104} />

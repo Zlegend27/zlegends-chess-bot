@@ -1,6 +1,5 @@
 import { useState } from "react";
 import SubPage from "./SubPage";
-import PixelAvatar, { BPAL, BPIX } from "./PixelAvatar";
 
 import { DIFFICULTIES, LEVELS_BY_STRENGTH } from "../utils/difficulties";
 import { RUSH_DURATIONS } from "../utils/rushDurations";
@@ -22,11 +21,8 @@ export default function ModePages({ rank, rankLoading, startRankPuzzle, siteView
        what every move is for, then a quiz. Same cards as the rest of the
        site (it used to be a plain monospace list). */
     return (
-      <SubPage onBack={() => setSiteView("lessons")} sweetheart={sweetheart} liveGame={onResumeGame}>
-        <h1 className="boxHead m-0" style={{ display: "flex", alignItems: "center", gap: 8 }}>
-          <PixelAvatar rows={BPIX} pal={BPAL} size={18} />
-          Openings Library
-        </h1>
+      <SubPage onBack={() => setSiteView("lessons")} boxClass="bare" sweetheart={sweetheart} liveGame={onResumeGame}>
+        <h1 className="pageTitle">Openings Library</h1>
         <p className="rushIntro">Pick an opening to watch it played move by move, with what each move is for, then try it yourself.</p>
         <div className="flex flex-col gap-2">
           {OPENINGS.map((op) => (
@@ -47,11 +43,9 @@ export default function ModePages({ rank, rankLoading, startRankPuzzle, siteView
   if (siteView === "watch") {
     return (
       <SubPage onBack={() => setSiteView("playHub")} sweetheart={sweetheart} liveGame={onResumeGame}>
-            <div className="boxHead" style={{ display: "flex", alignItems: "center", gap: 8 }}>
-              Watch Bots
-            </div>
-            <p className="rushIntro">Pick a bot for each side and watch them play each other. No clicking required.</p>
-            <div style={{ display: "flex", flexDirection: "column", gap: 10, padding: "4px 2px", fontWeight: 700 }}>
+            <h1 className="pageTitle">Watch Bots</h1>
+            <p className="rushIntro">Pick a bot for each side and watch them play.</p>
+            <div style={{ display: "flex", flexDirection: "column", gap: 10, fontWeight: 700 }}>
               <label style={{ display: "flex", flexDirection: "column", gap: 4, fontSize: 12 }}>
                 White
                 <select value={spectateWhiteIdx} onChange={e => setSpectateWhiteIdx(Number(e.target.value))}>
@@ -91,14 +85,14 @@ export default function ModePages({ rank, rankLoading, startRankPuzzle, siteView
                 </div>
               </div>
             </div>
-            <button className="btn gold" style={{ fontSize: 12, padding: "8px 12px" }}
+            <button className="btn gold"
               onClick={() => {
                 if (spectateOpeningId !== PASTE) { startSpectate(spectateWhiteIdx, spectateBlackIdx, spectateOpeningId); return; }
                 const checked = checkFen(spectateFen);
                 if (checked.error) { setFenError(checked.error); return; }
                 setSpectateFen(checked.fen);
                 startSpectate(spectateWhiteIdx, spectateBlackIdx, "", checked.fen);
-              }}>Start Spectating</button>
+              }}>Start watching</button>
       </SubPage>
     );
   }
@@ -117,7 +111,7 @@ function PuzzleRankStart({ setSiteView, rank, rankLoading, startRankPuzzle, swee
   const pct = rank.played ? Math.round((100 * rank.solved) / rank.played) : 0;
   return (
     <SubPage onBack={() => setSiteView("puzzlesHome")} sweetheart={sweetheart} liveGame={onResumeGame}>
-      <h1 className="boxHead m-0">Puzzle Rank</h1>
+      <h1 className="pageTitle">Puzzle Rank</h1>
       <div className="rankStats">
         <div><span className="rankStatBig">{rank.rating}</span><span className="rankStatLabel">{rank.played ? "Your rating" : "Starting rating"}</span></div>
         <div><span className="rankStatBig">{rank.best}</span><span className="rankStatLabel">Best</span></div>
@@ -137,7 +131,6 @@ function PuzzleRankStart({ setSiteView, rank, rankLoading, startRankPuzzle, swee
 /* Puzzle Rush's start: pick a time (each shows your best), then Start.
    The leaderboard is a quiet link. Same look as the rest of the site
    (2026-11-24 redesign: the shattered-heart theme is gone). */
-const SHORT = { 60: "1 min", 180: "3 min", 300: "5 min", null: "No clock" };
 function RushStart({ setSiteView, startRush, openLeaderboard, rushBestMap = {}, sweetheart, onResumeGame = null }) {
   const [pick, setPick] = useState(() => {
     const saved = loadSetting("rushLastDuration", 60);
@@ -146,15 +139,15 @@ function RushStart({ setSiteView, startRush, openLeaderboard, rushBestMap = {}, 
   const choose = (seconds) => { setPick(seconds); saveSetting("rushLastDuration", seconds); };
   return (
     <SubPage onBack={() => setSiteView("puzzlesHome")} sweetheart={sweetheart} liveGame={onResumeGame}>
-      <h1 className="boxHead m-0">Puzzle Rush</h1>
-      <p className="rushIntro">Solve as many puzzles as you can before the clock runs out. They get harder as you go, and three misses ends the run.</p>
+      <h1 className="pageTitle">Puzzle Rush</h1>
+      <p className="rushIntro">Solve as many puzzles as you can before the clock runs out. They get harder as you go, and three misses end the run.</p>
       <div className="rushPick" role="radiogroup" aria-label="Time">
         {RUSH_DURATIONS.map((d) => {
           const best = rushBestMap[d.seconds == null ? "none" : String(d.seconds)] || 0;
           return (
             <button key={d.label} type="button" role="radio" aria-checked={pick === d.seconds}
               className={"rushPickOption" + (pick === d.seconds ? " on" : "")} onClick={() => choose(d.seconds)}>
-              <span className="rushPickTime">{SHORT[d.seconds]}</span>
+              <span className="rushPickTime">{d.label}</span>
               <span className="rushPickBest">{best ? `Best ${best}` : "No score yet"}</span>
             </button>
           );

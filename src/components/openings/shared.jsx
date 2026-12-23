@@ -55,9 +55,9 @@ export function Coach({ children, T, tag = null, size = 44 }) {
 /** A small rounded tag: "good" (cyan), "bad" (red) or "note" (gold). */
 export function Tag({ kind = "note", children }) {
   const styles = {
-    good: "border-cyan/40 bg-cyan/10 text-cyan",
-    bad: "border-[#ff4c5b]/45 bg-[#ff4c5b]/12 text-[#ff9aa3]",
-    note: "border-yellow/40 bg-yellow/10 text-yellow",
+    good: "border-[var(--cyan)]/40 bg-[var(--cyan)]/10 text-[var(--cyan)]",
+    bad: "border-[#ff4c5b]/45 bg-[#ff4c5b]/12 blindWrong",
+    note: "border-[var(--yellow)]/40 bg-[var(--yellow)]/10 text-[var(--yellow)]",
   };
   return <span className={`mt-2 inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-bold ${styles[kind]}`}>{children}</span>;
 }
@@ -92,10 +92,10 @@ export function Ring({ value, size = 34 }) {
   return (
     <span
       className="grid place-items-center rounded-full"
-      style={{ width: size, height: size, background: `conic-gradient(var(--color-cyan) ${value * 3.6}deg, rgba(255,255,255,.15) 0)` }}
+      style={{ width: size, height: size, background: `conic-gradient(var(--cyan) ${value * 3.6}deg, color-mix(in srgb, var(--white) 25%, var(--panel)) 0)` }}
       aria-label={`${value}% done`}
     >
-      <span className="grid place-items-center rounded-full bg-void text-[10px] font-bold text-paper" style={{ width: size - 8, height: size - 8 }}>{value}%</span>
+      <span className="grid place-items-center rounded-full bg-[var(--panel)] text-[10px] font-bold text-[var(--white)]" style={{ width: size - 8, height: size - 8 }}>{value}%</span>
     </span>
   );
 }

@@ -58,7 +58,7 @@ export default function LobbyPage({ session, profile, displayName, avatar, piece
   if (!me) {
     return (
       <SubPage onBack={onBack} sweetheart={sweetheart}>
-        <div className="boxHead">Play a real person</div>
+        <h1 className="pageTitle">Play a real person</h1>
         <p className={"m-0 text-sm " + T.ink}>
           {arrivedByInvite
             ? "A friend invited you to play. Log in and you'll be seated at their table."
@@ -92,9 +92,9 @@ export default function LobbyPage({ session, profile, displayName, avatar, piece
   const busy = !!seat; // waiting, or at a friend's table
 
   return (
-    <SubPage onBack={onBack} sweetheart={sweetheart}>
+    <SubPage onBack={onBack} boxClass="bare" sweetheart={sweetheart}>
       <div className="flex items-center justify-between gap-3">
-        <h1 className="boxHead m-0">Play a person</h1>
+        <h1 className="pageTitle">Play a real person</h1>
         <span className={"inline-flex items-center gap-1.5 text-xs font-bold " + T.dimText} role="status">
           <i className="block size-2 rounded-full" style={{ background: connected ? "#6FCF97" : "var(--dim)" }} aria-hidden="true" />
           {connected ? `${players.length} online` : stuck ? "Not connected" : "Connecting…"}

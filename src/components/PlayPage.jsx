@@ -86,7 +86,7 @@ export default function PlayPage({ levels, hasLiveGame, onPick, onResume, onQuit
             type="button"
             aria-expanded={open}
             onClick={() => setOpen((o) => !o)}
-            className={`${row} rounded-2xl bg-transparent ${focus}`}
+            className={`${row} cursor-pointer rounded-2xl border-0 bg-transparent ${focus}`}
           >
             <PixelAvatar rows={ZPIX} pal={ZPAL} size={40} />
             {label("Play vs Bot")}
@@ -134,7 +134,7 @@ export default function PlayPage({ levels, hasLiveGame, onPick, onResume, onQuit
             <svg width="18" height="18" viewBox="0 0 24 24" className={"-mx-0.5 " + T.accentText} fill="currentColor">
               <path d="M3 3l7.5 7.5-1.4 1.4-1.6-1.6L5 12.8 3.6 11.4l2.5-2.5L3 5.8zm18 0v2.8l-9.3 9.3 1.6 1.6-1.4 1.4-1.6-1.6-2.5 2.5-1.4-1.4 2.5-2.5-1.6-1.6 1.4-1.4 1.6 1.6L18.2 3zM6.1 16.1l1.4 1.4L5 20H3v-2z" />
             </svg>
-            <img src={cburnettPieceSvgUrl(1, false)} alt="" width="36" height="36" style={{ transform: "scaleX(-1)" }} />
+            <img src={cburnettPieceSvgUrl(1, false)} alt="" width="36" height="36" className={sweetheart ? "" : "pawnEdge"} style={{ transform: "scaleX(-1)" }} />
           </span>
           {label("1v1", "Play a real person, or invite a friend.")}
         </button>

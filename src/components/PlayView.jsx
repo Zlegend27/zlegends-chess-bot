@@ -12,7 +12,7 @@ import AccountAvatar from "../components/AccountAvatar";
 import GamePanel from "../components/GamePanel";
 import BotBubble from "../components/BotBubble";
 import MoodImg from "./MoodImg";
-import { GRADE_COLOR } from "../utils/grades";
+import { gradeInk } from "../utils/grades";
 import GradeMark from "./GradeMark";
 import { explainMove, GRADE_WORD } from "../utils/explainMove";
 import { DIFFICULTIES, LEVELS_BY_STRENGTH } from "../utils/difficulties";
@@ -336,7 +336,7 @@ export default function PlayView({ rankMode, rank, rankDone, rankLoading, rankSt
               {/* The player's one rating (Rank Bot and ranked 1v1 only). */}
               {pastedGame ? null : !spectateMode && !activePuzzle && !rushMode && difficultyRef.current.id === "rank" && rankBotAssessedElo == null ? (
                 <div className="trayEmpty" style={{ color: "var(--cyan)" }}>
-                  {`Calibrating Elo — game ${(rankBotGames % RANK_BOT_ASSESSMENT_EVERY) + 1}/${RANK_BOT_ASSESSMENT_EVERY}`}
+                  {`Calibrating Elo: game ${(rankBotGames % RANK_BOT_ASSESSMENT_EVERY) + 1}/${RANK_BOT_ASSESSMENT_EVERY}`}
                 </div>
               ) : (
                 !spectateMode && playerRating != null && (
@@ -389,7 +389,7 @@ export default function PlayView({ rankMode, rank, rankDone, rankLoading, rankSt
                media query keys its flex `order` off it. Every plain
                button needs an explicit bg-* (no Tailwind preflight in
                this build; without one they render native gray). */
-            const stepBtn = `flex h-9 w-9 items-center justify-center bg-transparent ${uiT.mutedLabel} transition-colors ${uiT.hoverInk} disabled:opacity-30 disabled:hover:${uiT.mutedLabel} focus-visible:outline-none focus-visible:ring-2 ${uiT.ring}`;
+            const stepBtn = `flex h-9 w-9 items-center justify-center border-0 bg-transparent p-0 ${uiT.mutedLabel} transition-colors ${uiT.hoverInk} disabled:opacity-30 disabled:hover:${uiT.mutedLabel} focus-visible:outline-none focus-visible:ring-2 ${uiT.ring}`;
             const chev = (d) => <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d={d} /></svg>;
             /* Jump between the moves that decided the game instead of
                stepping through every quiet ply -- grades[i] belongs to
@@ -481,7 +481,7 @@ export default function PlayView({ rankMode, rank, rankDone, rankLoading, rankSt
               <div className={`reviewCtrls mt-1.5 flex flex-wrap items-center justify-center gap-2 rounded-xl border px-3 py-2 text-[12px] backdrop-blur-sm ${uiT.accentBorder} ${uiT.panelBg} ${uiT.ink}`} style={{ maxWidth: 420 }}>
                 {practice.done ? (
                   <>
-                    <span>🎉 That's all {practice.queue.length} — nice work!</span>
+                    <span>🎉 That's all {practice.queue.length}. Nice work!</span>
                     <button className={btn} onClick={exitPractice}>Done</button>
                   </>
                 ) : practice.feedback === "correct" ? (
@@ -500,7 +500,7 @@ export default function PlayView({ rankMode, rank, rankDone, rankLoading, rankSt
                   <>
                     <span>
                       <b className={uiT.accentText}>{practice.idx + 1}/{practice.queue.length}</b> · Find the better move for {sideName}
-                      {practice.feedback === "wrong" && <b className={sweetheart ? "text-sh-red" : "text-[#F05348]"}> — not quite, try again</b>}
+                      {practice.feedback === "wrong" && <b className={sweetheart ? "text-sh-red" : "text-[#F05348]"}>: not quite, try again</b>}
                     </span>
                     {!practice.revealed && <button className={btn} onClick={practiceReveal}>Show answer</button>}
                     <button className={btn} onClick={practiceNext}>Skip</button>
@@ -533,7 +533,7 @@ export default function PlayView({ rankMode, rank, rankDone, rankLoading, rankSt
             const why = explainMove({ fen: gradeDetail.fens[i], san: played, bestSan: gradeDetail.bestSans?.[i], grade: g, before: gradeDetail.scores?.[i], after: gradeDetail.scores?.[i + 1] });
             return (
               <div className="reviewCoach" aria-live="polite">
-                <div className="reviewCoachHead" style={{ color: GRADE_COLOR[g] }}>
+                <div className="reviewCoachHead" style={{ color: gradeInk(g, sweetheart) }}>
                   <span className={"boardGrade inline " + g}><GradeMark grade={g} size={15} /></span>
                   <b>{played} is {GRADE_WORD[g]}</b>
                 </div>
@@ -638,7 +638,7 @@ export default function PlayView({ rankMode, rank, rankDone, rankLoading, rankSt
           )}
           {spectateMode && spectatePaused && analyzing && (
             <div className="status analyzeHint" style={{ fontSize: 11, opacity: 0.8 }}>
-              Move any piece to explore — Resume discards exploratory moves and lets the bots continue
+              Move any piece to explore. Resume discards exploratory moves and lets the bots continue
             </div>
           )}
 
@@ -663,7 +663,7 @@ export default function PlayView({ rankMode, rank, rankDone, rankLoading, rankSt
             <div className="ctrls puzzleCtrls">
               <button className="btn ghost" onClick={() => startPuzzle(activePuzzle)}>Retry</button>
               {/* After the Daily Puzzle, more puzzles means Puzzle Rank (rated, at your level). */}
-              <button className="btn gold" onClick={startRankPuzzle} disabled={rankLoading}>{rankLoading ? "Finding one…" : "Puzzle Rank"}</button>
+              <button className={"btn " + (puzzleSolved ? "gold" : "ghost")} onClick={startRankPuzzle} disabled={rankLoading}>{rankLoading ? "Finding one…" : "Puzzle Rank"}</button>
               <button className="btn ghost" onClick={() => { exitPuzzle(); setSiteView("puzzlesHome"); }}>Back</button>
             </div>
           )}
@@ -766,7 +766,7 @@ export default function PlayView({ rankMode, rank, rankDone, rankLoading, rankSt
               Share This Game
             </div>
             <div className="pv" style={{ fontSize: 12, opacity: 0.85 }}>
-              Couldn't copy automatically — tap the link below to select it, or hit Copy.
+              Couldn't copy automatically. Tap the link below to select it, or hit Copy.
             </div>
             <input
               type="text" readOnly value={shareLinkFallback || ""}
@@ -777,7 +777,7 @@ export default function PlayView({ rankMode, rank, rankDone, rankLoading, rankSt
               try {
                 await navigator.clipboard.writeText(shareLinkFallback);
                 setShareLinkFallback(null);
-                setShareToast("Link copied — send it to a viewer!");
+                setShareToast("Link copied. Send it to a viewer!");
                 setTimeout(() => setShareToast(null), 2500);
               } catch { /* still selectable in the input above */ }
             }}>Copy</button>

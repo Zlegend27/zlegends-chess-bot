@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import PageGuide from "./PageGuide";
 import StarField from "./StarField";
+import BackLink from "./BackLink";
 import { fetchLeaderboard, fetchRunLeaderboard, LOAD_FAILED, TACTICA_RUSH_SECONDS } from "../utils/leaderboard";
 import { RUSH_DURATIONS } from "../utils/rushDurations";
 import { getUiTheme } from "../utils/uiTheme";
@@ -55,13 +56,9 @@ export default function LeaderboardPage({ initialDuration = 60, initialBoard = "
     <div className="root hub">
       <StarField sweetheart={sweetheart} />
 
-      <button
-        onClick={onBack}
-        className={`mb-2 inline-flex h-11 items-center gap-1.5 self-start border-0 bg-transparent text-sm font-bold ${T.dimText} transition-colors ${T.hoverInk} focus-visible:outline-none focus-visible:ring-2 ${T.ring}`}
-      >
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20z" /></svg>
-        Back
-      </button>
+      <div className="flex w-full max-w-md flex-col">
+        <BackLink onClick={onBack} sweetheart={sweetheart} className="mb-2" />
+      </div>
       <PageGuide page="leaderboard" className="mb-3" />
 
       <div className="hdr">
