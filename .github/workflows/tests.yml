@@ -1,0 +1,54 @@
+# Runs the code checks, the tests and both builds (the chess site and
+# Kinnda) on every pull request and every push to main. When a run fails,
+# GitHub emails whoever pushed.
+#
+# A failed run doesn't hold back the live site by itself: Vercel deploys
+# main separately. To make it wait, each Vercel project has to require the
+# "Tests and builds" check (Settings > Deployment Checks). That goes by the
+# job's name, so renaming the job below means choosing it again there.
+name: Tests
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+# A newer push to a pull request replaces its older run. Every push to main
+# is checked to the end.
+concurrency:
+  group: tests-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  tests:
+    name: Tests and builds
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - name: Install
+        id: install
+        run: npm ci
+      # Each check below runs even if an earlier one failed, so one run
+      # shows everything that's broken.
+      - name: Lint
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: npm run lint
+      - name: Tests
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: npm test
+      - name: Build the chess site
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: npm run build
+      - name: Build Kinnda
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: npm run build:kindle
