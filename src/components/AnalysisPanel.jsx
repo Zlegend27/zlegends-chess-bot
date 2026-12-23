@@ -35,7 +35,7 @@ export default function AnalysisPanel({ siteAccuracy, activePuzzle, missedAttemp
     const whiteIsYou = ownGame && playerColor === 1;
     const blackIsYou = ownGame && playerColor === -1;
     const tally = (parity) => {
-      const counts = { brilliant: 0, great: 0, best: 0, excellent: 0, good: 0, book: 0, inaccuracy: 0, miss: 0, mistake: 0, blunder: 0 };
+      const counts = { brilliant: 0, great: 0, best: 0, excellent: 0, good: 0, book: 0, forced: 0, inaccuracy: 0, miss: 0, mistake: 0, blunder: 0 };
       moveGrades.forEach((g, i) => { if (g && i % 2 === parity) counts[g] += 1; });
       return counts;
     };

@@ -6,7 +6,9 @@
    To retune, see scripts/review-lab (variants.mjs compares the ways of
    combining moves into one score). One curve serves every rating: a
    rating-aware version scored no better, and this one also works on games
-   with no ratings. The label cutoffs are Chess.com's published ones. */
+   with no ratings.
+
+   Labels use a second, rating-aware curve (see labelPoints below). */
 const EXPECTED_POINTS_K = 0.00240772;
 const ACCURACY_B = 0.0699261;
 const ACCURACY_G = 1.09872;
@@ -18,13 +20,9 @@ const SHORTFALL_STRETCH = 1.84085;
 /** Mate scores become this eval, so they sit at the end of the curve. */
 export const MATE_EVAL = 2000;
 
-/** Points lost that still count as nearly the engine's choice. */
-export const NEAR_BEST_LOSS = 2;
-/** Points a move must lose to get a deeper look, since a search this size can
- *  misjudge a position by 30cp or more, which is enough to change a label. */
-export const RECHECK_LOSS = 3;
-/** Points lost that count as a blunder. */
-export const BLUNDER_LOSS = 20;
+/** Points a move must lose, on the label curve, to get a deeper look: a
+ *  search this size can misjudge a position enough to change a label. */
+export const RECHECK_LOSS = 1;
 
 export const expectedPoints = (cp) => 100 / (1 + Math.exp(-EXPECTED_POINTS_K * cp));
 
@@ -33,11 +31,51 @@ export const pointsLost = (before, after) => Math.max(0, expectedPoints(before) 
 
 export const moveAccuracy = (loss) => 100 * Math.exp(-ACCURACY_B * loss ** ACCURACY_G);
 
+/* The label curve. Fitted to published Chess.com reviews that show its own
+   evaluations beside its labels, where these two steps explain about 95% of
+   the plain labels (excellent, good, inaccuracy).
+
+   First, our Stockfish's eval becomes the number Chess.com's engine shows
+   for the same position. They agree near zero, but Chess.com's climbs much
+   faster: our +2.3 is its +4.5. */
+const OUR_CP = [0, 15, 37, 52, 70, 89, 114, 143, 178, 225, 277, 333, 391, 469, 576, 732, 964, 1525, 3000];
+const THEIR_CP = [0, 11, 33, 54, 83, 115, 160, 239, 337, 455, 624, 746, 812, 916, 1006, 1055, 1151, 1300, 1800];
+/* Then a win/draw/loss curve turns that into expected points. */
+const WIN_AT_CP = 120;
+const WIN_SPREAD_CP = 100;
+/* The same slip costs a beginner less, since their games turn around more.
+   Evals are divided by this before the curve. Ratings above 2200 are all
+   treated alike, as Chess.com does. */
+const RATINGS = [400, 800, 2200];
+const RATING_SCALE = [3.2, 2.6, 1.1];
+const UNRATED = 1500;
+
+function interpolate(x, xs, ys) {
+  if (x <= xs[0]) return ys[0];
+  for (let i = 1; i < xs.length; i++) {
+    if (x <= xs[i]) return ys[i - 1] + ((x - xs[i - 1]) / (xs[i] - xs[i - 1])) * (ys[i] - ys[i - 1]);
+  }
+  return ys[ys.length - 1];
+}
+const logistic = (z) => 1 / (1 + Math.exp(-z));
+
+/** Expected points (0 to 100) for labelling a move by a player of this
+ *  rating. `cp` is the mover's eval, or +-Infinity for a forced mate. */
+export function labelPoints(cp, elo) {
+  if (!Number.isFinite(cp)) return cp > 0 ? 100 : 0;
+  const theirs = Math.sign(cp) * interpolate(Math.abs(cp), OUR_CP, THEIR_CP);
+  const x = theirs / interpolate(elo || UNRATED, RATINGS, RATING_SCALE);
+  const win = logistic((x - WIN_AT_CP) / WIN_SPREAD_CP);
+  const loss = logistic((-x - WIN_AT_CP) / WIN_SPREAD_CP);
+  return 50 * (1 + win - loss);
+}
+
+/** The plain label for points lost: Chess.com's published cutoffs. */
 export function gradeFromLoss(loss) {
-  if (loss >= BLUNDER_LOSS) return "blunder";
+  if (loss >= 20) return "blunder";
   if (loss >= 10) return "mistake";
   if (loss >= 5) return "inaccuracy";
-  return loss >= NEAR_BEST_LOSS ? "good" : "excellent";
+  return loss >= 2 ? "good" : "excellent";
 }
 
 /** A side's game accuracy: the average of its moves, with the distance from

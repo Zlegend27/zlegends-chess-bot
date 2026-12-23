@@ -6,13 +6,13 @@
    Usage: node scripts/review-lab/features.mjs [nodesPerMove] */
 import { readFileSync, writeFileSync } from "node:fs";
 import { createEngine, MATE } from "../../src/engine/chessEngine.js";
-import { theoryPlyCount } from "../../src/utils/ecoOpenings.js";
+import { bookPlyCount, fensOf, readBook } from "../../src/utils/bookMoves.js";
 import { bandFor } from "./bands.mjs";
 
 const NODES = Number(process.argv[2]) || 100000;
 const DATA = new URL("./data/", import.meta.url);
 const readJsonl = (name) => readFileSync(new URL(name, DATA), "utf8").split("\n").filter(Boolean).map((l) => JSON.parse(l));
-const eco = JSON.parse(readFileSync(new URL("../../src/utils/ecoOpenings.json", import.meta.url), "utf8"));
+const book = readBook(JSON.parse(readFileSync(new URL("../../src/utils/bookPositions.json", import.meta.url), "utf8")));
 const evals = new Map(readJsonl(`evals-${NODES}.jsonl`).map((e) => [e.id, e.plies]));
 
 /* Mate scores become a large fixed eval, so they sit at the end of the curve. */
@@ -23,7 +23,7 @@ const sides = [];
 for (const game of readJsonl("games.jsonl")) {
   const plies = evals.get(game.id);
   if (!plies) continue;
-  const theory = theoryPlyCount(game.moves, eco);
+  const theory = bookPlyCount(fensOf(createEngine(), game.moves), book);
   const eng = createEngine();
   const white = [];
   const black = [];

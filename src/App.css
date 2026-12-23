@@ -400,7 +400,7 @@
 .moveGrade.best{ color:#6FCF97; }
 .moveGrade.excellent{ color:#8FD9A8; }
 .moveGrade.good{ color:var(--liliac); }
-.moveGrade.book{ color:var(--dim); }
+.moveGrade.book, .moveGrade.forced{ color:var(--dim); }
 .moveGrade.inaccuracy{ color:var(--yellow); }
 .moveGrade.miss{ color:#FF8A5C; }
 .moveGrade.mistake{ color:#F0A548; }
@@ -418,7 +418,7 @@
 .boardGrade.best{ color:#6FCF97; box-shadow:0 0 6px #6FCF9788; }
 .boardGrade.excellent{ color:#8FD9A8; }
 .boardGrade.good{ color:var(--liliac); }
-.boardGrade.book{ color:var(--dim); }
+.boardGrade.book, .boardGrade.forced{ color:var(--dim); }
 .boardGrade.inaccuracy{ color:var(--yellow); box-shadow:0 0 6px #F5D93E88; }
 .boardGrade.miss{ color:#FF8A5C; box-shadow:0 0 6px #FF8A5C88; }
 .boardGrade.mistake{ color:#F0A548; box-shadow:0 0 6px #F0A54888; }

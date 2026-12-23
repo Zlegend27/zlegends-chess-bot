@@ -34,7 +34,7 @@ import { BALANCED, randomStyle, byStyle, pickPersonality } from "./utils/persona
 import { detectOpening } from "./utils/openingDetect";
 import { todayKey, dailyPuzzle, loadDailyPuzzle } from "./utils/dailyPuzzle";
 import { materialState } from "./utils/material";
-import { RECHECK_LOSS, pointsLost, gameAccuracies, accuracyParam, readAccuracyParam } from "./utils/reviewScoring";
+import { RECHECK_LOSS, gameAccuracies, accuracyParam, readAccuracyParam } from "./utils/reviewScoring";
 import { readRankBotTest } from "./utils/rankBotTest";
 import { judgePuzzleMove } from "./utils/puzzleSession";
 import { clearLiveGame, isResumable, loadLiveGame, saveLiveGame } from "./utils/liveGame";
@@ -75,7 +75,8 @@ import AnalysisPanel from "./components/AnalysisPanel";
 import useMusic from "./hooks/useMusic";
 import { avatarFromSession, saveAvatar } from "./utils/avatar";
 import { arrowGeometry as arrowGeometryFor, arrowPoint as arrowPointAt } from "./utils/arrowGeometry";
-import { loadEcoOpenings, detectEcoOpening, theoryPlyCount } from "./utils/ecoOpenings";
+import { loadEcoOpenings, detectEcoOpening } from "./utils/ecoOpenings";
+import { loadBook, bookPlyCount, fensOf } from "./utils/bookMoves";
 import { stockfishBestMove, stockfishAnalyze, warmUpStockfish, isStockfishWarm } from "./engine/stockfishEngine";
 import "./tokens.css";
 import "./App.css";
@@ -1096,7 +1097,9 @@ export default function ZlegendsBot() {
     }
   }
 
-  const gradeMoves = async () => {
+  /* `elo` is each side's rating when the game carries them: Chess.com judges
+     the same slip more gently for a beginner than for a master. */
+  const gradeMoves = async (elo = pastedGame ? reviewInfo?.elo : null) => {
     /* No "already grading" check here. A new run replaces any older one
        through gradeRunIdRef below, and `grading` in this closure can be
        stale, which used to make a second game's grading silently never
@@ -1106,32 +1109,25 @@ export default function ZlegendsBot() {
     const myRunId = ++gradeRunIdRef.current;
     setGrading(true);
     setGradeProgress(0);
-    /* A game opened straight from the Game Review page can get here before
-       the play view's own fetch of the ECO book has landed. */
-    const eco = ecoData || await loadEcoOpenings().catch(() => null);
+    const book = await loadBook().catch(() => null);
     if (gradeRunIdRef.current !== myRunId) return;
     /* FENs are cheap to build (just replaying moves, no search) -- do
        that up front so every grading search below is a single Stockfish
        call against a known position instead of re-deriving it. */
-    const fenEng = createEngine();
-    const fens = [fenEng.fen()];
-    for (const san of list) {
-      const mv = fenEng.legalMoves().find(m => fenEng.sanOf(m) === san);
-      if (mv) fenEng.make(mv);
-      fens.push(fenEng.fen());
-    }
+    const fens = fensOf(createEngine(), list);
     /* Plies still inside known opening theory get tagged "book" instead
        of an engine grade -- shallow probes "grading" memorized theory
-       was pure noise. Falls back to 0 (no book tags) if the ECO data
-       chunk hasn't streamed in yet. */
+       was pure noise. Falls back to 0 (no book tags) if the book file
+       couldn't be fetched. */
     /* The opening data names some traps, like Fool's Mate. A game that ends
        inside theory still needs its final blunder graded. */
-    const theoryPlies = eco ? Math.min(theoryPlyCount(list, eco), Math.max(0, list.length - 2)) : 0;
+    const theoryPlies = book ? Math.min(bookPlyCount(fens, book), Math.max(0, list.length - 2)) : 0;
     const bookBoundary = Math.min(theoryPlies, list.length);
     const scores = new Array(list.length + 1);
     const secondScores = new Array(list.length + 1);
     const scoreOk = new Array(list.length + 1).fill(true);
     const bestSans = new Array(list.length);
+    const bestLines = new Array(list.length + 1);
     const storeSearch = (k, res) => {
       /* A rejected search (worker error, dropped connection) is not the
          same as "the engine found nothing" -- defaulting that to a score
@@ -1143,6 +1139,7 @@ export default function ZlegendsBot() {
       const lines = res?.lines || [];
       scores[k] = lines[0] ? lines[0].score : 0;
       secondScores[k] = lines[1] ? lines[1].score : null;
+      bestLines[k] = lines[0]?.pv;
       if (k < list.length && res?.uci) {
         try {
           const probe = createEngine();
@@ -1164,7 +1161,8 @@ export default function ZlegendsBot() {
       setGradeProgress(k + 1);
     }
     scoreBookRange(bookBoundary, scores, scoreOk);
-    const { grades, plyScores } = gradeGame({ list, scores, secondScores, bestSans, scoreOk, theoryPlies });
+    const grade = () => gradeGame({ list, scores, secondScores, bestSans, lines: bestLines, scoreOk, theoryPlies, elo });
+    const { grades, plyScores, losses } = grade();
     setMoveGrades(grades);
     setGradeDetail({ scores, bestSans, scoreOk, plyScores, fens });
     setGrading(false);
@@ -1173,7 +1171,7 @@ export default function ZlegendsBot() {
     /* The report is usable now, so the close calls get their deeper look in
        the background and labels firm up as a second step. Accuracy stays on
        the first pass, since its curves were fitted at that search size. */
-    const unsure = plyScores.flatMap((p, i) => (p && !p.book && !p.isBest && pointsLost(p.before, p.after) >= RECHECK_LOSS ? [i, i + 1] : []));
+    const unsure = plyScores.flatMap((p, i) => (p && !p.book && !p.isBest && losses[i] >= RECHECK_LOSS ? [i, i + 1] : []));
     if (!unsure.length) return;
     setRechecking(true);
     for (const k of new Set(unsure)) {
@@ -1181,7 +1179,7 @@ export default function ZlegendsBot() {
       if (gradeRunIdRef.current !== myRunId) { setRechecking(false); return; }
       if (res) storeSearch(k, res);
     }
-    setMoveGrades(gradeGame({ list, scores, secondScores, bestSans, scoreOk, theoryPlies }).grades);
+    setMoveGrades(grade().grades);
     setGradeDetail((d) => d && { ...d, scores: [...scores], bestSans: [...bestSans] });
     setRechecking(false);
   };
@@ -2583,7 +2581,8 @@ export default function ZlegendsBot() {
     /* Kept apart from playerColor, which the flip button changes. */
     const you = side ?? exporterSide(headers);
     setPlayerColor(you ?? 1);
-    setReviewInfo({ ...(info || reviewInfoFromHeaders(headers)), you, ...extra });
+    const elo = { white: Number(headers.WhiteElo) || null, black: Number(headers.BlackElo) || null };
+    setReviewInfo({ ...(info || reviewInfoFromHeaders(headers)), you, elo, ...extra });
     setActiveOpening(null); setQuizOpening(null); setActivePuzzle(null); setRankMode(false); setRankDone(null);
     setSpectateMode(false); spectateModeRef.current = false;
     setSelected(-1); setTargets([]); setPromo(null); setHintMove(null); setInfo(null);
@@ -2597,7 +2596,7 @@ export default function ZlegendsBot() {
     setMode("play");
     setReviewIndex(sans.length);
     setAnalyzing(true);
-    gradeMoves();
+    gradeMoves(elo);
     rerender();
     const games = countPgnGames(text);
     const note = applied.length < tokens.length
