@@ -11,6 +11,7 @@ import ConfirmModal from "../components/ConfirmModal";
 import AccountAvatar from "../components/AccountAvatar";
 import GamePanel from "../components/GamePanel";
 import BotBubble from "../components/BotBubble";
+import { usePhoneLayout } from "../hooks/usePhoneLayout";
 import MoodImg from "./MoodImg";
 import { gradeInk } from "../utils/grades";
 import GradeMark from "./GradeMark";
@@ -93,6 +94,11 @@ export default function PlayView({ dailyStreak, rankMode, rank, rankDone, rankLo
   const liveGame = mode === "play" && !result && moveList.length > 0;
   /* Puzzle Rank's Back, before the puzzle is answered: it counts as a miss. */
   const [leaveRank, setLeaveRank] = useState(false);
+  /* On a phone there's no room in view under the board, so Rank Bot's lines
+     go in his card above it. */
+  const phoneLayout = usePhoneLayout();
+  const spokenLine = mode === "play" && !spectateMode && !activePuzzle && !rushMode ? botLine : null;
+  const talksInCard = phoneLayout && !!spokenLine;
   /* What a puzzle asks, or how it went. It sits on the right of the
      puzzle's top bar, where there was nothing. */
   const toFind = `Find ${eng.getSide() === 1 ? "White" : "Black"}'s best move`;
@@ -174,7 +180,8 @@ export default function PlayView({ dailyStreak, rankMode, rank, rankDone, rankLo
                   </>
                 )}
               </div>
-              <div className="cardMeta">
+              <div className={"cardMeta" + (talksInCard ? " talking" : "")}>
+                {talksInCard && <BotBubble line={spokenLine} avatar={false} className="cardBubble" onDismiss={() => setBotLine(null)} />}
                 <div className="cardName bot">{pastedGame && reviewInfo ? (botColor === 1 ? reviewInfo.white : reviewInfo.black) : spectateMode ? `${DIFFICULTIES[botColor === 1 ? spectateWhiteIdx : spectateBlackIdx].label} (${botColor === 1 ? "White" : "Black"})` : "Zlegend2700"}</div>
                 <div className="cardSub">
                 {!pastedGame && <div className="trayEmpty styleTag">{gameStyle.label} today</div>}
@@ -348,8 +355,8 @@ export default function PlayView({ dailyStreak, rankMode, rank, rankDone, rankLo
           {/* Rank Bot's lines sit below the board, never above it: a bubble
              appearing there at checkmate (or leaving after the opening)
              pushed the whole board up or down mid-game. */}
-          {botLine && mode === "play" && !spectateMode && !activePuzzle && !rushMode && (
-            <BotBubble line={botLine} avatarSize={32} className="playBubble" onDismiss={() => setBotLine(null)} />
+          {spokenLine && !phoneLayout && (
+            <BotBubble line={spokenLine} avatarSize={32} className="playBubble" onDismiss={() => setBotLine(null)} />
           )}
 
           <div className="statusRow">
