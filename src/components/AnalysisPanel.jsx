@@ -4,7 +4,7 @@
    so everything arrives as a prop under the same name it had there. */
 import { gameAccuracies } from "../utils/reviewScoring";
 import { fullMoves } from "../utils/moveNumber";
-import { GRADE_COLOR, GRADE_MEANING } from "../utils/grades";
+import { gradeInk, GRADE_MEANING } from "../utils/grades";
 import GradeMark from "./GradeMark";
 import EvalGraph from "./EvalGraph";
 import BoltIcon from "./BoltIcon";
@@ -160,7 +160,7 @@ export default function AnalysisPanel({ siteAccuracy, activePuzzle, missedAttemp
                   {Object.entries(col.counts).map(([g, n]) => (
                     <div key={g} className="flex items-center justify-between gap-1 text-[11px]">
                       <span className={"flex items-center gap-1 capitalize " + uiT.mutedLabel} title={GRADE_MEANING[g]}>
-                        <b style={{ color: GRADE_COLOR[g], minWidth: 14, display: "inline-flex", justifyContent: "center" }}><GradeMark grade={g} size={12} /></b>{g}
+                        <b style={{ color: gradeInk(g, sweetheart), minWidth: 14, display: "inline-flex", justifyContent: "center" }}><GradeMark grade={g} size={12} /></b>{g}
                       </span>
                       <span className={n > 0 ? "font-bold " + uiT.ink : uiT.dimText}>{n}</span>
                     </div>
@@ -175,7 +175,7 @@ export default function AnalysisPanel({ siteAccuracy, activePuzzle, missedAttemp
             <dl className="mt-1.5 grid grid-cols-[auto_1fr] gap-x-2 gap-y-1 text-[11px]">
               {Object.keys(GRADE_MEANING).map((g) => (
                 <div key={g} className="contents">
-                  <dt className="flex items-center gap-1 font-bold capitalize" style={{ color: GRADE_COLOR[g] }}><GradeMark grade={g} size={12} />{g}</dt>
+                  <dt className="flex items-center gap-1 font-bold capitalize" style={{ color: gradeInk(g, sweetheart) }}><GradeMark grade={g} size={12} />{g}</dt>
                   <dd className={"m-0 " + uiT.mutedLabel}>{GRADE_MEANING[g]}</dd>
                 </div>
               ))}
@@ -206,7 +206,7 @@ export default function AnalysisPanel({ siteAccuracy, activePuzzle, missedAttemp
       info.book ? (
         <div className="flex flex-col gap-2.5">
           {analysisChip("Opening book", "cyan")}
-          {analysisHint("The bot is playing known theory — analysis starts once it's out of book.")}
+          {analysisHint("The bot is playing known theory. Analysis starts once it's out of book.")}
         </div>
       ) : (
         <div className="flex flex-col gap-3">

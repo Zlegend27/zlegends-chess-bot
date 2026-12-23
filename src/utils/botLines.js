@@ -9,8 +9,8 @@
 const pick = (arr) => arr[(Math.random() * arr.length) | 0];
 
 const WELCOME_FIRST_TIME = [
-  "New challenger. I'm ZLEGEND2700 — pick a mode, I'll be ready whenever you are.",
-  "Never seen you before. Bot, puzzle, whatever you want first — I'm not picky about how I win.",
+  "New challenger. I'm ZLEGEND2700. Pick a mode, I'll be ready whenever you are.",
+  "Never seen you before. Bot, puzzle, whatever you want first. I'm not picky about how I win.",
   "Fresh face! Fair warning: I don't go easy just because it's your first time.",
 ];
 
@@ -19,13 +19,13 @@ const WELCOME_FIRST_TIME = [
 const welcomeBack = (rankElo, games) => {
   if (rankElo == null || games < 1) {
     return pick([
-      "Back again? Good — the board missed you. Well, I didn't, but the board did.",
+      "Back again? Good. The board missed you. Well, I didn't, but the board did.",
       "You're back. Let's find something to lose at today.",
     ]);
   }
   if (rankElo >= 1800) {
     return pick([
-      `You again. ${rankElo} rated and still coming back for more — respect. Let's go.`,
+      `You again. ${rankElo} rated and still coming back for more. Respect. Let's go.`,
       `Rank Bot has you at ${rankElo} now. That's actually a little annoying. Rematch.`,
     ]);
   }
@@ -36,7 +36,7 @@ const welcomeBack = (rankElo, games) => {
     ]);
   }
   return pick([
-    `Welcome back. ${rankElo} and climbing — let's see if that holds up today.`,
+    `Welcome back. ${rankElo} and climbing. Let's see if that holds up today.`,
     `${games} games in and you're still showing up. I like that. Let's make it ${games + 1}.`,
   ]);
 };
@@ -70,7 +70,7 @@ export function pickPostGameLine({ result, playerWon, isDraw, youDiff, styleLabe
   if (!result) return null;
   if (isDraw) {
     return pick([
-      "A draw. Fine. I'll allow it — this time.",
+      "A draw. Fine. I'll allow it, this time.",
       `Split the point. Not the ending I wanted, but ${difficultyLabel ? "against " + difficultyLabel + " you'll" : "you"} take it.`,
     ]);
   }

@@ -13,6 +13,7 @@
   display:flex; flex-direction:column; align-items:center;
   padding:16px calc(14px + env(safe-area-inset-right)) calc(44px + env(safe-area-inset-bottom)) calc(14px + env(safe-area-inset-left));
   position:relative; overflow-x:hidden;
+  overflow-x:clip; /* unlike hidden, lets a bar inside the page stay in view (.avatarStage) */
 }
 /* The app frame around every page: the sticky header, then the page. On a
    phone the page also has to clear the fixed bottom bar. */
@@ -39,6 +40,10 @@
    an SVG element instead of a plain circle so the shapes are recognizable
    at a glance rather than just colored dots. */
 .sparkle{ position:absolute; animation-name:twinkle; animation-timing-function:ease-in-out; animation-iteration-count:infinite; }
+/* The stars and hearts stay behind the page: a card or button without its
+   own layer had them twinkling on top of its words. (These pages are flex
+   columns, so z-index works without a position.) */
+.root.hub > :not(.starField), .root.overStars > :not(.starField){ z-index:1; }
 .hdr{ text-align:center; margin-bottom:16px; z-index:1; }
 /* Not scoped under .hdr -- SocialBanner.jsx renders this same markup at
    the bottom of Home, outside any .hdr wrapper, so the rule needs to stand
@@ -104,6 +109,8 @@
   drop-shadow(-1px 0 0 #C9C2E8)
   drop-shadow(0 1px 0 #C9C2E8)
   drop-shadow(0 -1px 0 #C9C2E8); }
+/* The same outline for a black piece drawn on a dark card (Play's 1v1 row). */
+.pawnEdge{ filter:drop-shadow(1px 0 0 #C9C2E8) drop-shadow(-1px 0 0 #C9C2E8) drop-shadow(0 1px 0 #C9C2E8) drop-shadow(0 -1px 0 #C9C2E8); }
 .trayEmpty{ font-size:11px; color:var(--dim); font-style:italic; }
 .trayEmpty.openingTag{ color:var(--cyan); font-style:normal; font-weight:700;
   white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
@@ -153,6 +160,7 @@
 :root[data-theme="sweetheart"] .btn.ghost{ border-color:#F06BAEB3; }
 :root[data-theme="sweetheart"] .btn.ghost:hover:not(:disabled){ background:#F06BAE1A; }
 :root[data-theme="sweetheart"] .status{ color:var(--dim); }
+:root[data-theme="sweetheart"] .statusRow .bang{ color:#3EE7F5; }
 :root[data-theme="sweetheart"] .status.over{ color:var(--sh-red); text-shadow:none; }
 :root[data-theme="sweetheart"] .evalbar{ background:var(--sh-panel2); border-color:#F06BAE55; }
 :root[data-theme="sweetheart"] .promoBox .modalCloseX{ border-color:#F06BAE66; background:#FFF6E9; }
@@ -169,6 +177,12 @@
 :root[data-theme="sweetheart"] .lessonBubble{ background:#FFF6E9; border-color:#F06BAE4D; }
 :root[data-theme="sweetheart"] .botBubble{ background:#FFF6E9FA; border-color:#F06BAEA6; }
 :root[data-theme="sweetheart"] .botBubbleClose:hover{ background:#F06BAE22; }
+/* The big slanted titles: white fading to magenta with a hard black edge is
+   made for the dark page. On paper: rose to red, no edge. */
+:root[data-theme="sweetheart"] .hdr h1{ background-image:linear-gradient(180deg,#F06BAE 10%, var(--sh-red) 90%); filter:none; }
+:root[data-theme="sweetheart"] .hdr .sub{ text-shadow:none; }
+/* A switch that's off: a light track, not a black one. */
+:root[data-theme="sweetheart"] .toggleSwitch:not(.on){ background:#F3DCE4; border-color:#F06BAE8C; }
 :root[data-theme="sweetheart"] .box{ background:#FFF6E9E6; border-color:#F06BAE66; }
 
 /* Puzzle Rush HUD -- replaces the bot avatar card while a rush is live
@@ -470,8 +484,8 @@
 .jbBtn:active:not(:disabled){ transform:scale(.92); }
 .jbBtn:disabled{ opacity:.4; cursor:default; }
 .jbBtn.active{ color:var(--cyan); border-color:var(--cyan); }
-.jbBtn.jbPlay{ width:64px; height:64px; border:none; background:var(--cyan); color:#10082A; }
-.jbBtn.jbPlay:hover:not(:disabled){ color:#10082A; filter:brightness(1.1); }
+.jbBtn.jbPlay{ width:64px; height:64px; border:none; background:var(--cyan); color:var(--void); }
+.jbBtn.jbPlay:hover:not(:disabled){ color:var(--void); filter:brightness(1.1); }
 .trackRow{ display:flex; align-items:center; gap:8px; }
 .trackName{ font-family:var(--font-mono); font-size:12px; color:var(--yellow);
   text-shadow:0 0 8px #F5D93E44; flex:1 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
@@ -689,7 +703,9 @@ select:hover{ border-color:var(--cyan); }
    post-game one-liner). Same typewriter/tap-to-skip idea as .lessonBubble
    but standalone -- this shows up next to plain page content, not inside
    a .lessonBox card. */
-.botBubbleRow{ display:flex; align-items:flex-start; gap:10px; width:min(94vw,440px); }
+.botBubbleRow{ display:flex; align-items:flex-start; gap:10px; width:100%; max-width:28rem; }
+/* Beside the board on a wide screen, the column takes its width from what's in it. */
+@media (min-width:701px){ .botBubbleRow.playBubble{ width:min(94vw,440px); } }
 .botBubble{ position:relative; flex:1; min-width:0; background:#1D1038F2; border:1px solid #8B2FC9B3;
   border-radius:var(--r-md) var(--r-md) var(--r-md) var(--r-2xs); padding:10px 30px 10px 14px;
   font-size:13.5px; color:var(--liliac); line-height:1.5; cursor:pointer; backdrop-blur:8px; }
@@ -698,7 +714,7 @@ select:hover{ border-color:var(--cyan); }
 .botBubbleText{ display:grid; }
 .botBubbleText > *{ grid-area:1 / 1; }
 .botBubbleGhost{ visibility:hidden; }
-.botBubbleClose{ position:absolute; top:2px; right:2px; width:44px; height:44px; display:flex; align-items:center; justify-content:center; font-size:22px; font-weight:700; line-height:1; border-radius:50%; color:var(--white); border:none; background:#8B2FC92E;
+.botBubbleClose{ position:absolute; top:2px; right:2px; width:44px; height:44px; display:flex; align-items:center; justify-content:center; font-size:16px; font-weight:700; line-height:1; border-radius:50%; color:var(--liliac); border:none; background:transparent;
   cursor:pointer; transition:color .15s ease, background .15s ease; }
 .botBubbleClose:hover{ color:var(--white); background:#8B2FC933; }
 /* Keeps the words clear of the close button. */
@@ -722,18 +738,23 @@ select:hover{ border-color:var(--cyan); }
   .layout{ flex-direction:column; align-items:center; }
   .boardCol, .panel{ display:contents; }
   .botCard, .rushHud, .puzzleHud{ order:1; }
-  .boardWrap, .sketchBar{ order:2; }
-  .youCard, .playBubble{ order:3; }
-  .statusRow{ order:4; }
-  .replayCtrls, .reviewCtrls, .analyzeHint{ order:5; }
-  .playCtrls, .puzzleCtrls{ order:6; }
+  .boardWrap{ order:2; }
+  .youCard{ order:3; }
+  /* The buttons come right after the board and your card, so a whole game
+     fits on the screen; whose move it is, Draw and Rank Bot's line follow. */
+  .replayCtrls, .reviewCtrls, .playCtrls, .puzzleCtrls{ order:4; }
+  /* Rank Bot's question and the log-in offer after a game: they had no
+     place of their own and landed above everything. */
+  .panel > .newGameConfirm, .panel > .toast{ order:4; }
+  .statusRow{ order:5; }
+  .analyzeHint, .playBubble{ order:6; }
   /* GamePanel (React) replaced the old separate .scoreBox/.analysisBox
      divs with one component -- .gamePanelSlot is the wrapper div App.jsx
      puts around it purely so this order rule still has something to
      target. ExploreDock's own .iconRow-era order rule is gone too, but
      that component is hidden entirely on mobile (BottomNav, fixed/out of
      flow, covers this breakpoint instead), so it never needed one. */
-  .gamePanelSlot{ order:7; }
+  .gamePanelSlot{ order:7; align-self:stretch; }
   /* Without the eval bar the board runs edge to edge, like the big chess
      sites on a phone: no frame, no side gap, every square as large as the
      screen allows. The negative margins pull it out past the column's side
@@ -741,6 +762,29 @@ select:hover{ border-color:var(--cyan); }
   /* The player cards fill the column exactly (they were 96vw, wider than
      the padded column, so they ran into the right edge). */
   .root.noEval .card{ align-self:stretch; width:auto; }
+  /* Slim player cards: the name and captured pieces on one line, the rest
+     on a second one that never wraps, so the board can't be pushed down. */
+  .root:has(> .layout){ padding-top:8px; }
+  .layout{ gap:8px; }
+  .botCard, .youCard{ padding-top:4px; padding-bottom:4px; min-height:48px; }
+  .botCard .avatarBox:not(.reactionBox) svg{ width:32px; height:32px; }
+  .botCard .avatarBox, .youCard .avatarBox{ padding:2px; }
+  /* His angry or happy picture comes and goes mid-game: small, so the
+     card (and the board under it) keeps its place. */
+  .botCard .reactionImg{ width:58px; height:36px; object-fit:contain; }
+  .botCard .cardMeta, .youCard .cardMeta{ display:grid; grid-template-columns:auto minmax(0,1fr); align-items:center; column-gap:8px; }
+  .cardMeta .tray{ margin-top:0; justify-content:flex-end; }
+  .cardMeta .noCaptures{ display:none; }
+  .cardSub{ grid-column:1 / -1; grid-row:2; display:flex; gap:8px; min-width:0; white-space:nowrap; }
+  .cardSub > *{ flex:none; }
+  .cardSub > .openingTag:last-child{ flex:0 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; }
+  .cardSub:has(> .openingTag + .openingTag) > .styleTag{ display:none; }
+  .playCtrls{ align-self:stretch; justify-content:center; }
+  .playCtrls > .btn{ flex:1 1 auto; padding-inline:8px; }
+  .playCtrls > select{ flex:2 1 110px; min-width:96px; }
+  .statusRow{ align-self:stretch; min-height:36px; justify-content:flex-start; flex-wrap:nowrap; }
+  .statusRow .status{ text-align:left; }
+  .statusRow .sketchBar{ margin:0 0 0 auto; align-self:center; }
 }
 /* Edge to edge only on a phone held upright: held sideways, a full-width
    board would be far taller than the screen. */
@@ -877,8 +921,19 @@ html.noZoom, html.noZoom body, html.noZoom .tactica{ touch-action:pan-x pan-y; }
   .evalbar .pfill{ transition:none; }
 }
 
-/* A .promoBox used as a page rather than a popup: no pop-in, and full width. */
-.promoBox.subPageBox{ flex-direction:column; gap:12px; width:100%; box-sizing:border-box; animation:none; }
+/* A .promoBox used as a page rather than a popup: no pop-in, and full width.
+   It wears the site's plain card (same border, corners and padding as Home,
+   Play and Puzzles), not the popup's glowing cyan frame. `bare` is for pages
+   that are a list of cards already: no frame, so no box inside a box. */
+.promoBox.subPageBox{ flex-direction:column; gap:12px; width:100%; box-sizing:border-box; animation:none; padding:16px;
+  border-color:color-mix(in srgb, var(--violet) 70%, transparent); border-radius:var(--r-lg); box-shadow:none; }
+.promoBox.subPageBox.bare{ padding:0; border:0; border-radius:0; background:none; }
+/* The avatar and its buttons, in view while the choices scroll under them.
+   The negative margins cover the card's padding, edge to edge. */
+.avatarStage{ position:sticky; top:var(--headerH); z-index:5; display:flex; align-items:center; gap:12px; margin:0 -16px; padding:10px 16px;
+  background:var(--panel); border-bottom:1px solid color-mix(in srgb, var(--violet) 45%, transparent); }
+/* The name at the top of a page below a section. */
+.pageTitle{ margin:0; font-family:var(--font-body); font-size:20px; font-weight:700; line-height:1.25; color:var(--white); }
 
 /* 1v1: the player strips above and below the board, and the little board
    drawn on each lobby table. */
@@ -977,7 +1032,7 @@ html.noZoom, html.noZoom body, html.noZoom .tactica{ touch-action:pan-x pan-y; }
 .pathDot{ flex:none; display:grid; place-items:center; width:36px; height:36px; border-radius:50%; font-weight:900; font-size:15px;
   background:color-mix(in srgb, var(--violet) 30%, transparent); color:var(--white); }
 .pathStage.doneStage .pathDot{ background:#3FBF7F; color:#0B2A18; }
-.pathStage.current .pathDot{ background:var(--cyan); color:#06232A; }
+.pathStage.current .pathDot{ background:var(--cyan); color:var(--void); }
 .pathBar{ height:6px; border-radius:var(--r-pill); background:color-mix(in srgb, var(--violet) 25%, transparent); overflow:hidden; margin-top:6px; }
 .pathBar > span{ display:block; height:100%; border-radius:inherit; background:linear-gradient(90deg, var(--violet), var(--cyan)); }
 .qDots{ display:flex; gap:6px; }
@@ -1018,10 +1073,12 @@ html.noZoom, html.noZoom body, html.noZoom .tactica{ touch-action:pan-x pan-y; }
 .trainerLayout > .tHead{ grid-area:head; }
 .trainerLayout > .tBoard{ grid-area:board; min-width:0; display:flex; flex-direction:column; gap:8px; }
 .trainerLayout > .tBody{ grid-area:body; }
+/* The board fills its column (it stopped short, leaving a strip of its frame). */
+.trainerLayout > .tBoard .board{ width:100%; box-sizing:border-box; }
 @media (min-width:900px) and (min-aspect-ratio:5/4){
   .trainerPage.wide{ --tb:min(900px, calc(100dvh - var(--headerH) - 182px), calc(100vw - 470px)); max-width:calc(var(--tb) + 28px + 400px); }
   .trainerPage.wide .trainerLayout{ grid-template-columns:var(--tb) minmax(280px, 400px); grid-template-areas:"board head" "board body"; grid-template-rows:auto 1fr; column-gap:28px; align-items:start; }
-  .trainerPage.wide .tBoard .board, .trainerPage.wide .tBoard .tapBoard{ width:100%; }
+  .trainerPage.wide .tBoard .tapBoard{ width:100%; }
 }
 
 /* Home's board button: Zlegend2700's laser and the zapped piece's burst
@@ -1077,21 +1134,15 @@ html.noZoom, html.noZoom body, html.noZoom .tactica{ touch-action:pan-x pan-y; }
   .sketchBar:not(:has(.sketchBtn:not(.sketchPen))){ display:none; }
 }
 
-/* Puzzles home: the Daily Puzzle as a calendar page (PuzzlesHomePage.jsx).
-   A coloured top with two binder rings, the words on the page. */
-.dailyCal{ cursor:pointer; }
-.dailyCalPage{ position:relative; display:flex; flex-direction:column; align-items:center; justify-content:center;
-  width:112px; height:104px; padding-top:22px; box-sizing:border-box; border-radius:14px; overflow:visible;
-  background:#F4EFFF; box-shadow:0 6px 18px #00000055; }
-.dailyCalTop{ position:absolute; left:0; right:0; top:0; height:24px; border-radius:14px 14px 0 0; background:var(--violet, #8B2FC9); }
-.dailyCalRings{ position:absolute; top:-7px; left:0; right:0; display:flex; justify-content:space-around; padding:0 24px; z-index:1; }
-.dailyCalRings i{ display:block; width:8px; height:18px; border-radius:4px; background:#2A1A40; box-shadow:0 0 0 2px #F4EFFF; }
-.dailyCalWords{ position:relative; font-family:var(--font-display); font-style:italic; text-transform:uppercase; text-align:center;
-  font-size:17px; line-height:1.05; color:#2A1A40; letter-spacing:.02em; }
-.dailyCalDone{ position:absolute; right:-8px; bottom:-8px; display:flex; align-items:center; justify-content:center;
-  width:28px; height:28px; border-radius:50%; background:#3FAE5A; color:#fff; font-weight:800; font-size:16px; box-shadow:0 2px 6px #00000055; }
-:root[data-theme="sweetheart"] .dailyCalTop{ background:#F06BAE; }
-:root[data-theme="sweetheart"] .dailyCalPage{ background:#FFFFFF; }
+/* The cards on Play, Learn and Puzzles: one column on a phone, two across
+   on a computer. A card can take the whole row (.hubWide). */
+.hubList{ display:grid; gap:12px; width:100%; max-width:28rem; }
+.hubLevels{ display:grid; gap:8px; }
+@media (min-width:768px){
+  .hubList{ grid-template-columns:repeat(2, minmax(0,1fr)); max-width:56rem; }
+  .hubLevels{ grid-template-columns:repeat(2, minmax(0,1fr)); }
+  .hubWide{ grid-column:1 / -1; }
+}
 
 /* Puzzle Rank's line in the puzzle header: rating, then the clock or the change. */
 .rankMeta{ display:flex; align-items:center; gap:6px; flex-wrap:wrap; font-style:normal; }
@@ -1117,8 +1168,8 @@ html.noZoom, html.noZoom body, html.noZoom .tactica{ touch-action:pan-x pan-y; }
 
 /* The Openings Library's rows (ModePages.jsx): body font, a tag for the side
    the opening is played from. */
-.libraryRow{ display:flex; flex-direction:column; gap:2px; width:100%; text-align:left; cursor:pointer; padding:10px 12px;
-  border-radius:var(--r-md); border:1px solid #8B2FC94D; background:#00000026; color:var(--white); font-family:var(--font-body);
+.libraryRow{ display:flex; flex-direction:column; gap:2px; width:100%; text-align:left; cursor:pointer; padding:12px 16px;
+  border-radius:var(--r-lg); border:1px solid #8B2FC9B3; background:color-mix(in srgb, var(--panel) 95%, transparent); color:var(--white); font-family:var(--font-body);
   transition:border-color .15s ease, transform .15s ease; }
 .libraryRow:hover{ border-color:var(--cyan); transform:translateY(-1px); }
 .libraryRow:focus-visible{ outline:2px solid var(--cyan); outline-offset:2px; }
@@ -1128,7 +1179,8 @@ html.noZoom, html.noZoom body, html.noZoom .tactica{ touch-action:pan-x pan-y; }
 .librarySide.white{ background:#F4EFFF; color:#2A1A40; } .librarySide.black{ background:#120A26; color:#F4EFFF; border:1px solid #F4EFFF55; }
 .librarySummary{ font-size:13px; line-height:1.4; color:var(--liliac); }
 .libraryMeta{ font-size:11px; font-weight:700; color:var(--dim); }
-:root[data-theme="sweetheart"] .libraryRow{ border-color:#F06BAE59; background:#F06BAE0D; color:var(--sh-link); }
+:root[data-theme="sweetheart"] .libraryRow{ border-color:#F06BAEB3; }
+:root[data-theme="sweetheart"] .librarySide.white{ background:#FFFFFF; border:1px solid #F06BAE8C; }
 :root[data-theme="sweetheart"] .librarySummary{ color:var(--sh-link); }
 
 /* Game Review's stats card (GameReviewPage.jsx StatsCard). */

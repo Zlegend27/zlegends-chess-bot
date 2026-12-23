@@ -12,7 +12,7 @@ import AccountAvatar from "../components/AccountAvatar";
 import GamePanel from "../components/GamePanel";
 import BotBubble from "../components/BotBubble";
 import MoodImg from "./MoodImg";
-import { GRADE_COLOR } from "../utils/grades";
+import { gradeInk } from "../utils/grades";
 import GradeMark from "./GradeMark";
 import { explainMove, GRADE_WORD } from "../utils/explainMove";
 import { DIFFICULTIES, LEVELS_BY_STRENGTH } from "../utils/difficulties";
@@ -176,7 +176,8 @@ export default function PlayView({ dailyStreak, rankMode, rank, rankDone, rankLo
               </div>
               <div className="cardMeta">
                 <div className="cardName bot">{pastedGame && reviewInfo ? (botColor === 1 ? reviewInfo.white : reviewInfo.black) : spectateMode ? `${DIFFICULTIES[botColor === 1 ? spectateWhiteIdx : spectateBlackIdx].label} (${botColor === 1 ? "White" : "Black"})` : "Zlegend2700"}</div>
-                {!pastedGame && <div className="trayEmpty">{gameStyle.label} today</div>}
+                <div className="cardSub">
+                {!pastedGame && <div className="trayEmpty styleTag">{gameStyle.label} today</div>}
                 {!spectateMode && !pastedGame && difficultyRef.current.id === "rank" && (
                   /* He plays relative to the player, so this names their level
                      rather than a strength of his own. It's the checkpointed
@@ -195,6 +196,7 @@ export default function PlayView({ dailyStreak, rankMode, rank, rankDone, rankLo
                     {liveOpening ? `${liveOpening.name} · ${liveOpening.eco}` : " "}
                   </div>
                 )}
+                </div>
                 <Tray pieces={botTaken} colorClass={playerColor === 1 ? "wpc" : "bpc"} />
               </div>
               {youDiff < 0 && <div className="lead">+{-youDiff}</div>}
@@ -304,17 +306,6 @@ export default function PlayView({ dailyStreak, rankMode, rank, rankDone, rankLo
             </div>
           </div>
 
-          {/* Draw arrows and circles to think a move through (right-click on a
-              computer; the pen on a phone). */}
-          <div className="sketchBar">
-            {sketched && <button type="button" className="sketchBtn" onClick={sketch.clear}>Clear</button>}
-            <button type="button" className={"sketchBtn sketchPen" + (sketch.pen ? " on" : "")} aria-pressed={sketch.pen}
-              title="Draw arrows and circles without moving pieces (on a computer: right-click and drag)"
-              onClick={() => sketch.setPen((p) => !p)}>
-              <PenIcon /> {sketch.pen ? "Drawing: drag for arrows, tap to circle" : "Draw"}
-            </button>
-          </div>
-
           {rankTestNote && (
             <div className="text-center font-mono text-xs" style={{ color: "var(--dim)" }}>
               Test mode{rankTestNote.step != null && <> · lead {(rankTestNote.lead / 100).toFixed(1)} · step {(rankTestNote.step / 100).toFixed(1)} · you ~{rankTestNote.playerElo} (up to {rankTestNote.potential}) · {rankTestNote.mode} · {(rankTestNote.totalMs / 1000).toFixed(1)}s</>}
@@ -337,15 +328,17 @@ export default function PlayView({ dailyStreak, rankMode, rank, rankDone, rankLo
                 )}
               </div>
               {/* The player's one rating (Rank Bot and ranked 1v1 only). */}
+              <div className="cardSub">
               {pastedGame ? null : !spectateMode && !activePuzzle && !rushMode && difficultyRef.current.id === "rank" && rankBotAssessedElo == null ? (
                 <div className="trayEmpty" style={{ color: "var(--cyan)" }}>
-                  {`Calibrating Elo — game ${(rankBotGames % RANK_BOT_ASSESSMENT_EVERY) + 1}/${RANK_BOT_ASSESSMENT_EVERY}`}
+                  {`Calibrating Elo: game ${(rankBotGames % RANK_BOT_ASSESSMENT_EVERY) + 1}/${RANK_BOT_ASSESSMENT_EVERY}`}
                 </div>
               ) : (
                 !spectateMode && playerRating != null && (
                   <div className="trayEmpty" style={{ color: "var(--cyan)" }}>~{playerRating} Elo</div>
                 )
               )}
+              </div>
               {/* A puzzle's prompt is in the top bar (puzzlePrompt). */}
               {!activePuzzle && <Tray pieces={youTaken} colorClass={playerColor === 1 ? "bpc" : "wpc"} />}
             </div>
@@ -360,10 +353,20 @@ export default function PlayView({ dailyStreak, rankMode, rank, rankDone, rankLo
           )}
 
           <div className="statusRow">
-            <span className={"status" + (result ? " over" : "")} aria-live="polite">{status}</span>
+            <span className={"status" + (result ? " over" : "")} aria-live="polite">{sketch.pen ? "Drag for arrows, tap to circle" : status}</span>
             {inChk && <span className="bang">!!</span>}
             {mode === "replay" && <span className="replayBadge">{activeOpening ? "Opening" : "Replay"}</span>}
             {reviewing && <span className="replayBadge">Move {moveCounter(reviewIndex, moveList.length)}</span>}
+            {/* Draw arrows and circles to think a move through (right-click on a
+                computer; the pen on a phone). */}
+            <div className="sketchBar">
+              {sketched && <button type="button" className="sketchBtn" onClick={sketch.clear}>Clear</button>}
+              <button type="button" className={"sketchBtn sketchPen" + (sketch.pen ? " on" : "")} aria-pressed={sketch.pen}
+                title="Draw arrows and circles without moving pieces (on a computer: right-click and drag)"
+                onClick={() => sketch.setPen((p) => !p)}>
+                <PenIcon /> {sketch.pen ? "Done" : "Draw"}
+              </button>
+            </div>
           </div>
 
           {mode === "replay" && (
@@ -379,7 +382,7 @@ export default function PlayView({ dailyStreak, rankMode, rank, rankDone, rankLo
                 {analyzing ? (analysisBusy ? "Analyzing…" : "Analyzing") : "Analyze"}
               </button>
               {activeOpening && <button className="btn gold" onClick={() => startQuiz(activeOpening)}>Try the Opening</button>}
-              <button className="btn gold" onClick={exitReplay}>Start your own game</button>
+              <button className={"btn " + (activeOpening ? "ghost" : "gold")} onClick={exitReplay}>Start your own game</button>
               {/* An opening from the Openings Library: the way back to it (on a
                   phone the bottom bar is hidden here). */}
               {activeOpening && <button className="btn ghost" onClick={() => { newGame(1); setSiteView("openings"); }}>Back</button>}
@@ -392,7 +395,7 @@ export default function PlayView({ dailyStreak, rankMode, rank, rankDone, rankLo
                media query keys its flex `order` off it. Every plain
                button needs an explicit bg-* (no Tailwind preflight in
                this build; without one they render native gray). */
-            const stepBtn = `flex h-9 w-9 items-center justify-center bg-transparent ${uiT.mutedLabel} transition-colors ${uiT.hoverInk} disabled:opacity-30 disabled:hover:${uiT.mutedLabel} focus-visible:outline-none focus-visible:ring-2 ${uiT.ring}`;
+            const stepBtn = `flex h-9 w-9 items-center justify-center border-0 bg-transparent p-0 ${uiT.mutedLabel} transition-colors ${uiT.hoverInk} disabled:opacity-30 disabled:hover:${uiT.mutedLabel} focus-visible:outline-none focus-visible:ring-2 ${uiT.ring}`;
             const chev = (d) => <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d={d} /></svg>;
             /* Jump between the moves that decided the game instead of
                stepping through every quiet ply -- grades[i] belongs to
@@ -484,7 +487,7 @@ export default function PlayView({ dailyStreak, rankMode, rank, rankDone, rankLo
               <div className={`reviewCtrls mt-1.5 flex flex-wrap items-center justify-center gap-2 rounded-xl border px-3 py-2 text-[12px] backdrop-blur-sm ${uiT.accentBorder} ${uiT.panelBg} ${uiT.ink}`} style={{ maxWidth: 420 }}>
                 {practice.done ? (
                   <>
-                    <span>🎉 That's all {practice.queue.length} — nice work!</span>
+                    <span>🎉 That's all {practice.queue.length}. Nice work!</span>
                     <button className={btn} onClick={exitPractice}>Done</button>
                   </>
                 ) : practice.feedback === "correct" ? (
@@ -503,7 +506,7 @@ export default function PlayView({ dailyStreak, rankMode, rank, rankDone, rankLo
                   <>
                     <span>
                       <b className={uiT.accentText}>{practice.idx + 1}/{practice.queue.length}</b> · Find the better move for {sideName}
-                      {practice.feedback === "wrong" && <b className={sweetheart ? "text-sh-red" : "text-[#F05348]"}> — not quite, try again</b>}
+                      {practice.feedback === "wrong" && <b className={sweetheart ? "text-sh-red" : "text-[#F05348]"}>: not quite, try again</b>}
                     </span>
                     {!practice.revealed && <button className={btn} onClick={practiceReveal}>Show answer</button>}
                     <button className={btn} onClick={practiceNext}>Skip</button>
@@ -536,7 +539,7 @@ export default function PlayView({ dailyStreak, rankMode, rank, rankDone, rankLo
             const why = explainMove({ fen: gradeDetail.fens[i], san: played, bestSan: gradeDetail.bestSans?.[i], grade: g, before: gradeDetail.scores?.[i], after: gradeDetail.scores?.[i + 1] });
             return (
               <div className="reviewCoach" aria-live="polite">
-                <div className="reviewCoachHead" style={{ color: GRADE_COLOR[g] }}>
+                <div className="reviewCoachHead" style={{ color: gradeInk(g, sweetheart) }}>
                   <span className={"boardGrade inline " + g}><GradeMark grade={g} size={15} /></span>
                   <b>{played} is {GRADE_WORD[g]}</b>
                 </div>
@@ -573,11 +576,15 @@ export default function PlayView({ dailyStreak, rankMode, rank, rankDone, rankLo
                 if (!result && eng.plyCount() > 4) setNewGameConfirm("new");
                 else { setPromo(null); setColorPick(true); }
               }}>New</button>
-              <button className="btn" onClick={undo} disabled={thinking || !!result || eng.plyCount() === 0}>Undo</button>
-              <button className="btn ghost" onClick={onHint}
-                disabled={thinking || hinting || !!result || !!promo || !!quizOpening || eng.getSide() !== playerColor}>
-                {hinting ? "Thinking…" : "Best Move"}
-              </button>
+              {!result && (
+                <>
+                  {moveList.length > 0 && <button className="btn" onClick={undo} disabled={thinking || eng.plyCount() === 0}>Undo</button>}
+                  <button className="btn ghost" onClick={onHint}
+                    disabled={thinking || hinting || !!promo || !!quizOpening || eng.getSide() !== playerColor}>
+                    {hinting ? "Thinking…" : "Best Move"}
+                  </button>
+                </>
+              )}
               {(moveList.length === 0 || !!result) && (
                 <select aria-label="Bot level" value={difficultyIdx} onChange={e => onDifficultyChange(Number(e.target.value))}>
                   {LEVELS_BY_STRENGTH.map((i) => { const d = DIFFICULTIES[i]; return <option key={i} value={i}>{d.adaptive ? d.label : "Level: " + d.label}</option>; })}
@@ -641,7 +648,7 @@ export default function PlayView({ dailyStreak, rankMode, rank, rankDone, rankLo
           )}
           {spectateMode && spectatePaused && analyzing && (
             <div className="status analyzeHint" style={{ fontSize: 11, opacity: 0.8 }}>
-              Move any piece to explore — Resume discards exploratory moves and lets the bots continue
+              Move any piece to explore. Resume discards exploratory moves and lets the bots continue
             </div>
           )}
 
@@ -672,7 +679,7 @@ export default function PlayView({ dailyStreak, rankMode, rank, rankDone, rankLo
                 <button className="btn ghost" onClick={() => startPuzzle(activePuzzle)}>Retry</button>
               )}
               {/* After the Daily Puzzle, more puzzles means Puzzle Rank (rated, at your level). */}
-              <button className="btn gold" onClick={startRankPuzzle} disabled={rankLoading}>{rankLoading ? "Finding one…" : "Puzzle Rank"}</button>
+              <button className={"btn " + (puzzleSolved ? "gold" : "ghost")} onClick={startRankPuzzle} disabled={rankLoading}>{rankLoading ? "Finding one…" : "Puzzle Rank"}</button>
               <button className="btn ghost" onClick={() => { exitPuzzle(); setSiteView("puzzlesHome"); }}>Back</button>
             </div>
           )}
@@ -778,7 +785,7 @@ export default function PlayView({ dailyStreak, rankMode, rank, rankDone, rankLo
               Share
             </div>
             <div className="pv" style={{ fontSize: 12, opacity: 0.85 }}>
-              Couldn't copy automatically — tap the link below to select it, or hit Copy.
+              Couldn't copy automatically. Tap the link below to select it, or hit Copy.
             </div>
             <input
               type="text" readOnly value={shareLinkFallback || ""}
@@ -789,7 +796,7 @@ export default function PlayView({ dailyStreak, rankMode, rank, rankDone, rankLo
               try {
                 await navigator.clipboard.writeText(shareLinkFallback);
                 setShareLinkFallback(null);
-                setShareToast("Link copied — send it to a viewer!");
+                setShareToast("Link copied. Send it to a viewer!");
                 setTimeout(() => setShareToast(null), 2500);
               } catch { /* still selectable in the input above */ }
             }}>Copy</button>

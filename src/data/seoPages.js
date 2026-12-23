@@ -48,7 +48,7 @@ export const SEO_PAGES = [
     description: "Play chess against a bot that plays like a person at your level, or up to full engine strength. Free, in your browser, no account needed.",
     heading: "Play chess",
     intro: [
-      "Play a bot that plays like a person at your level and adjusts as you improve, or pick a fixed level up to full engine strength. You can also play a real person online, move both sides yourself, play a whole game by voice with Blind Chess, or watch two bots battle.",
+      "Play a bot that plays like a person at your level and adjusts as you improve, or pick a fixed level up to full engine strength. You can also play a real person online, move both sides yourself, play a whole game by voice with Daredevil Chess, or watch two bots battle.",
     ],
     links: ["/lobby", "/tactica", "/watch", "/review"],
   },
@@ -177,7 +177,7 @@ export const SEO_PAGES = [
     title: "Accessibility",
     description: "How Zlegend2700 works with a keyboard, screen readers and voice, what doesn't work yet, and how to tell us.",
     heading: "Accessibility",
-    intro: ["The whole site works with a keyboard and screen readers, Blind Chess is a full game played by voice, and here is what doesn't work yet and how to tell us."],
+    intro: ["The whole site works with a keyboard and screen readers, Daredevil Chess is a full game played by voice, and here is what doesn't work yet and how to tell us."],
     links: ["/privacy", "/terms"],
   },
   {

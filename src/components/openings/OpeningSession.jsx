@@ -9,6 +9,7 @@
    A wrong move can show its punishment: Stockfish's best answer, played
    out on the board. */
 import { useEffect, useRef, useState } from "react";
+import BackLink from "../BackLink";
 import LessonBoard from "../LessonBoard";
 import { mFrom, mTo, mPromo, M120TO64, M64TO120 } from "../../engine/chessEngine";
 import { stockfishAnalyze } from "../../engine/stockfishEngine";
@@ -424,14 +425,14 @@ export default function OpeningSession({ mode, course: startCourse, line: startL
   return (
     <div className="trainerPage wide"><div className="trainerLayout">
       <div className="tHead">
-      <button onClick={onExit} className={`self-start border-0 bg-transparent p-0 text-sm font-bold ${T.dimText} ${focus}`}>← {course.name}</button>
+      <BackLink onClick={onExit} sweetheart={sweetheart} className="-my-2">{course.name}</BackLink>
       <div className="flex items-center justify-between gap-3">
         <h2 className={`m-0 text-[17px] ${T.ink}`} style={{ fontFamily: "var(--font-display)" }}>
           {TITLES[mode]}{total > 0 && mode !== "practice" ? ` · ${Math.min(step + 1, total)} of ${total}` : ""}
         </h2>
         {dots > 0 && mode !== "practice" && (
           <div className="flex gap-1" aria-hidden="true">
-            {Array.from({ length: dots }, (_, i) => <i key={i} className={`h-1.5 w-4 rounded-full ${i < step ? "bg-cyan" : i === step ? "bg-yellow" : "bg-white/15"}`} />)}
+            {Array.from({ length: dots }, (_, i) => <i key={i} className={`h-1.5 w-4 rounded-full ${i < step ? "bg-[var(--cyan)]" : i === step ? "bg-[var(--yellow)]" : "bg-[var(--white)]/15"}`} />)}
           </div>
         )}
       </div>
@@ -459,8 +460,8 @@ export default function OpeningSession({ mode, course: startCourse, line: startL
 
       {missed && !done && (
         <div className="grid grid-cols-2 gap-2">
-          <button onClick={showPunishment} disabled={busy} className={`rounded-xl border border-[#ff4c5b]/50 bg-black/25 px-3 py-2.5 text-sm font-bold text-[#ffb3ba] disabled:opacity-50 ${focus}`}>Show the punishment</button>
-          <button onClick={tryAgain} disabled={busy} className={`rounded-xl border px-3 py-2.5 text-sm font-bold ${T.cardBorder} bg-black/25 ${T.ink} disabled:opacity-50 ${focus}`}>Try again</button>
+          <button onClick={showPunishment} disabled={busy} className={`rounded-xl border border-[#ff4c5b]/50 ${T.well} px-3 py-2.5 text-sm font-bold blindWrong disabled:opacity-50 ${focus}`}>Show the punishment</button>
+          <button onClick={tryAgain} disabled={busy} className={`rounded-xl border px-3 py-2.5 text-sm font-bold ${T.cardBorder} ${T.well} ${T.ink} disabled:opacity-50 ${focus}`}>Try again</button>
         </div>
       )}
       {showNext && (

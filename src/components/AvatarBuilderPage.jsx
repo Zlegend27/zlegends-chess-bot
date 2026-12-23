@@ -41,7 +41,7 @@ function Faces({ label, names, field, draft, onPick, T }) {
         <button key={name} type="button" role="radio" aria-checked={draft[field] === i} aria-label={`${label}: ${name}`} title={name}
           onClick={() => onPick(i)}
           className={"flex cursor-pointer flex-col items-center gap-1 rounded-xl border bg-transparent p-1.5 focus-visible:outline-none focus-visible:ring-2 " + T.ring + " "
-            + (draft[field] === i ? "border-cyan bg-cyan/10" : "border-transparent")}>
+            + (draft[field] === i ? "border-[var(--cyan)] bg-[var(--cyan)]/10" : "border-transparent")}>
           <FaceAvatar avatar={{ ...draft, [field]: i }} size={44} />
           <span className={"text-[10px] font-bold " + (draft[field] === i ? T.ink : T.dimText)}>{name}</span>
         </button>
@@ -81,14 +81,21 @@ export default function AvatarBuilderPage({ avatar, signedIn, onSave, onBack, on
 
   return (
     <SubPage onBack={onBack} sweetheart={sweetheart}>
-      <h1 className="boxHead m-0">Your avatar</h1>
+      <h1 className="pageTitle">Your avatar</h1>
 
-      <div className="flex items-center justify-center gap-6">
-        <FaceAvatar avatar={draft} size={104} />
-        <PlayerSprite avatar={draft} size={104} />
+      <p className={"m-0 text-xs " + T.dimText}>The face is your profile picture. The whole character is you in the 1v1 lobby.</p>
+
+      {/* Stays on screen while you scroll the choices, so every tap shows. */}
+      <div className="avatarStage">
+        <FaceAvatar avatar={draft} size={72} />
+        <PlayerSprite avatar={draft} size={72} />
+        <div className="ml-auto flex min-w-32 flex-col gap-2">
+          <button type="button" className="btn ghost" onClick={() => apply(randomAvatar())}>Surprise me</button>
+          {signedIn
+            ? <p className={"m-0 text-center text-xs " + T.dimText} role="status">{status || "Changes save on their own."}</p>
+            : <button type="button" className="btn gold" onClick={onSignIn}>Log in to keep</button>}
+        </div>
       </div>
-      <p className={"m-0 text-center text-xs " + T.dimText}>The face is your profile picture. The whole character is you in the 1v1 lobby.</p>
-      <button type="button" className="btn ghost" style={{ width: "100%" }} onClick={() => apply(randomAvatar())}>Surprise me</button>
 
       <Swatches label="Skin" colors={SKINS} value={draft.skin} onPick={(skin) => change({ skin })} T={T} />
       <Faces label="Hair" names={HAIR_STYLES} field="hairStyle" draft={draft} onPick={(hairStyle) => change({ hairStyle })} T={T} />
@@ -100,15 +107,6 @@ export default function AvatarBuilderPage({ avatar, signedIn, onSave, onBack, on
       <Swatches label="Shirt" colors={SHIRTS} value={draft.shirt} onPick={(shirt) => change({ shirt })} T={T} />
       <Swatches label="Trousers" colors={PANTS} value={draft.pants} onPick={(pants) => change({ pants })} T={T} />
       <Swatches label="Picture background" colors={BACKDROPS} value={draft.bg} onPick={(bg) => change({ bg })} T={T} />
-
-      {signedIn ? (
-        <p className={"m-0 text-xs " + T.dimText} role="status">{status || "Changes save on their own."}</p>
-      ) : (
-        <div className="flex flex-col gap-2">
-          <p className={"m-0 text-sm " + T.ink}>Log in to keep this avatar and use it as your picture.</p>
-          <button type="button" className="btn gold" style={{ width: "100%" }} onClick={onSignIn}>Log in</button>
-        </div>
-      )}
     </SubPage>
   );
 }

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import StarField from "./StarField";
 import SubPage from "./SubPage";
+import BackLink from "./BackLink";
 import LessonBoard from "./LessonBoard";
 import PixelAvatar, { TPAL, TPIX } from "./PixelAvatar";
 import { createEngine, mFrom, mTo, mPromo, M64TO120, M120TO64 } from "../engine/chessEngine";
@@ -86,9 +87,9 @@ export default function SelfPlayPage({ pieceSetId, boardVars, sweetheart, onBack
   if (board) return <SelfBoard pieceSetId={pieceSetId} boardVars={boardVars} sweetheart={sweetheart} onBack={() => setBoard(false)} />;
 
   return (
-    <SubPage onBack={onBack} sweetheart={sweetheart}>
+    <SubPage onBack={onBack} boxClass="bare" sweetheart={sweetheart}>
       <div className="flex flex-col gap-3">
-        <h1 className={"m-0 text-xl font-bold " + T.ink}>Play with yourself</h1>
+        <h1 className="pageTitle">Play with yourself</h1>
         <p className={"m-0 text-sm leading-relaxed " + T.dimText}>Move both sides and try out your own ideas. Turn on Analysis any time to see the engine&apos;s best move.</p>
         <button type="button" onClick={() => setBoard(true)} className={`${card} flex w-full cursor-pointer items-center gap-3 p-4 text-left transition hover:-translate-y-0.5 ${focus}`}>
           <img src={getPieceSet(pieceSetId).svgUrl(2, true)} alt="" width="40" height="40" />
@@ -323,14 +324,7 @@ function SelfBoard({ pieceSetId, boardVars, sweetheart, onBack }) {
           screen's height allows, and everything else beside it (App.css). */}
       <div className="selfPlayLayout relative z-10">
         <div className="spHead flex flex-col gap-3">
-        <button
-          type="button"
-          onClick={onBack}
-          className={`inline-flex h-11 items-center gap-1.5 self-start border-0 bg-transparent text-sm font-bold ${T.dimText} ${T.hoverInk} focus-visible:outline-none focus-visible:ring-2 ${T.ring}`}
-        >
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z" /></svg>
-          Back
-        </button>
+        <BackLink onClick={onBack} sweetheart={sweetheart} />
         <div className="flex items-baseline justify-between gap-2">
           <span className={"text-base font-bold " + T.ink} aria-live="polite">{status}</span>
           {analysisLine && <span className={"text-sm font-bold " + T.interactiveText} aria-live="polite">{analysisLine}</span>}
