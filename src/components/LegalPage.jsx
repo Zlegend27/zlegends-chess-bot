@@ -29,7 +29,7 @@ function Privacy({ T }) {
           <li>finished games against the bots (the moves and the result)</li>
           <li>moves played against Rank Bot, to tune its play</li>
           <li>Puzzle Rush scores, with the name you type, which is shown on the leaderboard</li>
-          <li>in Daredevil Chess, the text of spoken moves it couldn&apos;t understand, to improve it</li>
+          <li>in No-Look Chess, the text of spoken moves it couldn&apos;t understand, to improve it</li>
         </ul>
       </Section>
       <Section title="If you make an account" T={T}>
@@ -38,8 +38,8 @@ function Privacy({ T }) {
       <Section title="Playing other people" T={T}>
         <p className="m-0">In the 1v1 lobbies, other players see your name, your look and where you are sitting. Your moves are sent to your opponent as you play, and the game is saved to your history.</p>
       </Section>
-      <Section title="Voice in Daredevil Chess" T={T}>
-        <p className="m-0">Daredevil Chess uses your browser&apos;s own speech recognition. Depending on the browser, your voice may be processed by the browser&apos;s maker (for example Google, in Chrome). We never receive or keep recordings, only the text described above.</p>
+      <Section title="Voice in No-Look Chess" T={T}>
+        <p className="m-0">No-Look Chess uses your browser&apos;s own speech recognition. Depending on the browser, your voice may be processed by the browser&apos;s maker (for example Google, in Chrome). We never receive or keep recordings, only the text described above.</p>
       </Section>
       <Section title="Services we use" T={T}>
         <ul className="m-0 pl-5">
@@ -109,7 +109,7 @@ function Accessibility({ T }) {
         <ul className="m-0 pl-5">
           <li>The whole site works with a keyboard. On the board, Tab reaches every square and Enter or Space picks up and puts down a piece.</li>
           <li>Screen readers hear every square by name, the moves as they&apos;re played, and the result.</li>
-          <li>Daredevil Chess is a full game played by voice, with no board at all: moves are spoken and heard.</li>
+          <li>No-Look Chess is a full game played by voice, with no board at all: moves are spoken and heard.</li>
           <li>A &quot;Skip to content&quot; link is the first thing Tab reaches on every page.</li>
           <li>If your device asks for less motion, animations are cut down.</li>
           <li>You can pinch to zoom the page, except on the board itself.</li>

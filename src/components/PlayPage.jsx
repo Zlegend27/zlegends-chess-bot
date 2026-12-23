@@ -34,7 +34,7 @@ const FistPawn = () => (
 );
 
 const OTHER_MODES = [
-  { id: "blind", label: "Daredevil Chess", desc: "A full game by voice, with no board.", Icon: () => <PixelAvatar rows={ZREDMASK} pal={ZREDMASK_PAL} size={40} /> },
+  { id: "blind", label: "No-Look Chess", desc: "A full game by voice, with no board.", Icon: () => <PixelAvatar rows={ZREDMASK} pal={ZREDMASK_PAL} size={40} /> },
   { id: "spectate", label: "Watch Bots", desc: "Sit back and watch two bots battle.", Icon: TvIcon },
 ];
 
