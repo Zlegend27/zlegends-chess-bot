@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { believableResult, resultFor } from "./usePvpMatch.js";
+import { believableResult, missedMyMove, resultFor } from "./usePvpMatch.js";
 
 const FOOLS_MATE = ["f3", "e5", "g4", "Qh4#"];
 
@@ -34,5 +34,18 @@ describe("believableResult: what the other player may tell my browser", () => {
   it("ignores junk", () => {
     expect(believableResult(null, { moves: [], myColor: 1 })).toBe(false);
     expect(believableResult({ winner: "me" }, { moves: [], myColor: 1 })).toBe(false);
+  });
+});
+
+describe("missedMyMove: my last move was lost on the way", () => {
+  it("is true only when their game is mine without my own last move", () => {
+    expect(missedMyMove(["e4", "e5", "Nf3"], ["e4", "e5"], 1)).toBe(true);
+    expect(missedMyMove(["e4", "e5"], ["e4"], -1)).toBe(true);
+  });
+  it("is false when nothing is missing, the move is theirs, or the games differ", () => {
+    expect(missedMyMove(["e4", "e5"], ["e4", "e5"], -1)).toBe(false);
+    expect(missedMyMove(["e4", "e5"], ["e4"], 1)).toBe(false);
+    expect(missedMyMove(["e4", "e5", "Nf3"], ["d4", "e5"], 1)).toBe(false);
+    expect(missedMyMove(["e4"], undefined, 1)).toBe(false);
   });
 });

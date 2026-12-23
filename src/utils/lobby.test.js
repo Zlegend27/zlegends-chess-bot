@@ -76,6 +76,19 @@ describe("ranked tables", () => {
   });
 });
 
+import { ratedRematchOf, UNRATED_ELO } from "./lobby";
+describe("a ranked rematch", () => {
+  const match = { id: "t0-5-aaaaaaaa-bbbbbbbb", white: { id: "a", elo: 1500 }, black: { id: "b", elo: null }, ranked: true };
+  test("starts from the ratings the last game left, an unrated player's from the usual start", () => {
+    const next = ratedRematchOf(match, "a", -23);
+    expect(next.black).toEqual({ id: "a", elo: 1477 });
+    expect(next.white).toEqual({ id: "b", elo: UNRATED_ELO + 23 });
+  });
+  test("both players work out the same ratings", () => {
+    expect(ratedRematchOf(match, "a", -23)).toEqual(ratedRematchOf(match, "b", 23));
+  });
+});
+
 import { tableById, tableOfSeat, inviteTableId, newInviteCode, cleanInviteCode, isInviteTable } from "./lobby";
 describe("invite links", () => {
   const inv = inviteTableId("k3x9mnp2qr");

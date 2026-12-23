@@ -147,6 +147,16 @@ export function rematchOf(match) {
   return { ...match, id: `${base}-r${round}`, white: match.black, black: match.white };
 }
 
+/** The rematch after a ranked game that moved `meId`'s rating by `change`
+ *  (and the other player's by the opposite): both start from where this one
+ *  left them. Someone with no rating yet starts from UNRATED_ELO, the number
+ *  their first game was worked out from, not from zero. */
+export function ratedRematchOf(match, meId, change) {
+  const moved = (p) => ({ ...p, elo: (p.elo ?? UNRATED_ELO) + (p.id === meId ? change : -change) });
+  const next = rematchOf(match);
+  return { ...next, white: moved(next.white), black: moved(next.black) };
+}
+
 /** "4:05", or "0:09.3" under ten seconds; "–" without a clock. */
 export function clockText(ms) {
   if (ms == null) return "–";

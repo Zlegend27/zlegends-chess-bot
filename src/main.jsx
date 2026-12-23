@@ -21,6 +21,16 @@ import "./index.css";
    when a part of it fails to load. */
 registerSW({ immediate: true, onNeedReload() {} });
 
+/* The first visit's page was loaded before the service worker was running,
+   so it never went through its "pages" cache (vite.config.js), and going
+   offline after one visit gave the browser's error page. Save it once the
+   worker is ready; later pages save themselves. Never an address with
+   something in it (a sign-in or an invite). */
+if (import.meta.env.PROD && "serviceWorker" in navigator && !navigator.serviceWorker.controller && !window.location.search && !window.location.hash) {
+  const page = window.location.pathname;
+  navigator.serviceWorker.ready.then(() => caches.open("pages")).then((c) => c.add(page)).catch(() => { /* saved on the next visit */ });
+}
+
 /* A 1v1 invite link: kept before the app tidies the address (utils/invite.js). */
 rememberInviteFromUrl();
 

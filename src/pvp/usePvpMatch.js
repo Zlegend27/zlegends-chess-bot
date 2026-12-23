@@ -22,7 +22,7 @@ import { replayIntoEngine } from "../utils/share";
 import { loadSetting, saveSetting } from "../utils/storage";
 import { gameResult } from "../utils/gameResult";
 import { moveBySan } from "../utils/chessMoves";
-import { timeControl, eloChange, rematchOf } from "../utils/lobby";
+import { timeControl, eloChange, rematchOf, ratedRematchOf } from "../utils/lobby";
 import { track } from "../utils/track";
 import { saveGame } from "../utils/gameHistory";
 import { openChannel } from "./channel";
@@ -49,6 +49,11 @@ export function believableResult(res, { moves, myColor, offer = null, myTimeLeft
   const real = gameResult(probe);
   return !!real && real.reason === res.reason && (real.winner ?? 0) === (res.winner ?? 0);
 }
+
+/** Whether the other side's list is mine without my last move: it was lost
+ *  on the way (my connection dropped as I played it). */
+export const missedMyMove = (mine, theirs, myColor) => Array.isArray(theirs) && theirs.length === mine.length - 1
+  && theirs.every((m, i) => m === mine[i]) && (theirs.length % 2 === 0 ? 1 : -1) === myColor;
 
 export const resultFor = (winner, reason) => ({ text: winner === 1 ? "1–0" : winner === -1 ? "0–1" : "½–½", reason, winner });
 
@@ -86,6 +91,9 @@ export function usePvpMatch({ supabase, me, match, signedIn, storeKey = "pvpMatc
   const [now, setNow] = useState(() => Date.now());
   const channelRef = useRef(null);
   const live = useRef({});
+  /* The move I last sent again after it was lost, so it restarts the other
+     side's clock only once. */
+  const resentRef = useRef(null);
   live.current = { moves, clocks, result };
   /* How long this device has been away (app in the background), the
      longest stretch, so a fair "you left" claim against me is accepted. */
@@ -202,6 +210,13 @@ export function usePvpMatch({ supabase, me, match, signedIn, storeKey = "pvpMatc
           && theirs.slice(mine.length).every((_, k) => ((mine.length + k) % 2 === 0 ? 1 : -1) !== myColor);
         if (extends_) adopt(theirs, theirClocks(payload.clocks, Math.ceil((theirs.length - mine.length) / 2)), believableRef.current(payload.result, theirs) ? payload.result : null);
         else if (payload.result && believableRef.current(payload.result)) finish(payload.result, { announce: false });
+        else if (missedMyMove(mine, theirs, myColor)) {
+          /* My last move never reached them: send it again. Without this both
+             sides waited for each other until both won on time. Their clock
+             only starts now that they can see the move. */
+          if (!live.current.result && resentRef.current !== mine.length) { resentRef.current = mine.length; setTurnStart(Date.now()); }
+          send("sync", { moves: mine, clocks: live.current.clocks, result: live.current.result });
+        } else if (live.current.result && !payload.result) send("result", live.current.result);
       })
       .on("broadcast", { event: "result" }, ({ payload }) => { if (believableRef.current(payload)) finish(payload, { announce: false }); })
       .on("broadcast", { event: "draw-offer" }, () => setDrawOffer("received"))
@@ -253,13 +268,7 @@ export function usePvpMatch({ supabase, me, match, signedIn, storeKey = "pvpMatc
     if (!(rematch.mine && rematch.theirs && result)) return;
     /* The next game is rated from where this one left them, not from the
        ratings before it. */
-    const next = rematchOf(match);
-    if (match.ranked && ratingChange != null) {
-      const shift = (p) => (p.id === me.id ? { ...p, elo: p.elo + ratingChange } : { ...p, elo: p.elo - ratingChange });
-      next.white = shift(next.white);
-      next.black = shift(next.black);
-    }
-    callbacks.current.onRematch?.(next);
+    callbacks.current.onRematch?.(match.ranked && ratingChange != null ? ratedRematchOf(match, me.id, ratingChange) : rematchOf(match));
   }, [rematch, result, match, ratingChange, me.id]);
 
   const myTurn = sideToMove === myColor && !result;
