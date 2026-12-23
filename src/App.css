@@ -1099,7 +1099,7 @@ html.noZoom, html.noZoom body, html.noZoom .tactica{ touch-action:pan-x pan-y; }
 .rankClock{ font-family:var(--font-mono); color:var(--cyan); }
 .rankDelta{ font-weight:800; font-size:13px; animation:rankPop .5s cubic-bezier(.3,1.6,.5,1) both; }
 .rankDelta.up{ color:#4ADE80; } .rankDelta.down{ color:#FF7A85; }
-:root[data-theme="sweetheart"] .rankMeta b{ color:var(--sh-text); }
+:root[data-theme="sweetheart"] .rankMeta b{ color:var(--sh-link); }
 :root[data-theme="sweetheart"] .rankDelta.up{ color:#2E8B57; } :root[data-theme="sweetheart"] .rankDelta.down{ color:#C0303D; }
 @keyframes rankPop{ from{ transform:scale(.4); opacity:0; } to{ transform:none; opacity:1; } }
 @media (prefers-reduced-motion: reduce){ .rankDelta{ animation:none; } }
@@ -1128,7 +1128,7 @@ html.noZoom, html.noZoom body, html.noZoom .tactica{ touch-action:pan-x pan-y; }
 .librarySide.white{ background:#F4EFFF; color:#2A1A40; } .librarySide.black{ background:#120A26; color:#F4EFFF; border:1px solid #F4EFFF55; }
 .librarySummary{ font-size:13px; line-height:1.4; color:var(--liliac); }
 .libraryMeta{ font-size:11px; font-weight:700; color:var(--dim); }
-:root[data-theme="sweetheart"] .libraryRow{ border-color:#F06BAE59; background:#F06BAE0D; color:var(--sh-text); }
+:root[data-theme="sweetheart"] .libraryRow{ border-color:#F06BAE59; background:#F06BAE0D; color:var(--sh-link); }
 :root[data-theme="sweetheart"] .librarySummary{ color:var(--sh-link); }
 
 /* Game Review's stats card (GameReviewPage.jsx StatsCard). */
@@ -1144,7 +1144,7 @@ html.noZoom, html.noZoom body, html.noZoom .tactica{ touch-action:pan-x pan-y; }
 .statWin{ color:#7EE2A0; } .statLoss{ color:#FF9AA3; }
 :root[data-theme="sweetheart"] .statsCard{ background:#F06BAE0D; border-color:#F06BAE59; }
 :root[data-theme="sweetheart"] .statChip{ background:#F06BAE1F; color:var(--sh-link); }
-:root[data-theme="sweetheart"] .statChip b{ color:var(--sh-text); }
+:root[data-theme="sweetheart"] .statChip b{ color:var(--sh-link); }
 :root[data-theme="sweetheart"] .statWin{ color:#2E8B57; } :root[data-theme="sweetheart"] .statLoss{ color:#C0303D; }
 
 /* The lesson coach card never wider than its column: a long chapter name
@@ -1184,7 +1184,7 @@ html.noZoom, html.noZoom body, html.noZoom .tactica{ touch-action:pan-x pan-y; }
 .statFacts dd{ margin:0; font-size:14px; font-weight:800; color:var(--white); }
 :root[data-theme="sweetheart"] .statTabs button{ border-color:#F06BAE66; color:var(--sh-link); }
 :root[data-theme="sweetheart"] .statTabs button[aria-selected="true"]{ background:#0E7C861A; border-color:var(--sh-lteal); color:var(--sh-lteal); }
-:root[data-theme="sweetheart"] .statRating, :root[data-theme="sweetheart"] .statFacts dd{ color:var(--sh-text); }
+:root[data-theme="sweetheart"] .statRating, :root[data-theme="sweetheart"] .statFacts dd{ color:var(--sh-link); }
 :root[data-theme="sweetheart"] .statFacts div{ background:#F06BAE0D; }
 :root[data-theme="sweetheart"] .statsToggle{ color:var(--sh-lteal); }
 

@@ -40,7 +40,8 @@ export async function submitRushScore({ duration, solved, displayName, mode = "r
  *  Tactica has no scores. Names that aren't fit to show become "Player".
  *  Returns [] when there's no database set up, and LOAD_FAILED when the
  *  scores couldn't be fetched (offline, server trouble), so the page can
- *  say so instead of "no scores yet". */
+ *  say so instead of "no scores yet". The library's own retries are off:
+ *  they kept "Loading…" up for over 20 seconds before the Try again button. */
 export const LOAD_FAILED = "failed";
 export async function fetchLeaderboard(duration, limit = 10, mode = "rush") {
   const supabase = await getSupabase();
@@ -54,7 +55,8 @@ export async function fetchLeaderboard(duration, limit = 10, mode = "rush") {
       return (byMode ? q.eq("mode", mode) : q)
         .order("solved", { ascending: false })
         .order("created_at", { ascending: true })
-        .limit(limit * 10);
+        .limit(limit * 10)
+        .retry(false);
     };
     let key = "player_key";
     let { data, error } = await top("rush_leaderboard", key, true);
@@ -110,7 +112,8 @@ export async function fetchRunLeaderboard(limit = 10) {
       .order("score", { ascending: false })
       .order("floor", { ascending: false })
       .order("created_at", { ascending: true })
-      .limit(limit * 10);
+      .limit(limit * 10)
+      .retry(false);
     if (error || !data) return LOAD_FAILED;
     const seen = new Set();
     const best = [];
