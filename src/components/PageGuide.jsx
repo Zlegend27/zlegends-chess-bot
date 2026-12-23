@@ -14,7 +14,7 @@ const LINES = {
     "Pick your poison. Rank Bot if you want a real fight.",
     "Got a friend? 1v1. Got courage? Rank Bot.",
     "Chess Tactica's the 3D one. The pieces are alive in there. Don't ask.",
-    "Blind Chess is a full game with no board. Yes, really.",
+    "Daredevil Chess is a full game with no board. Yes, really.",
   ],
   review: [
     "Paste a game and I'll grade every move. Even the ones you'd rather forget.",
@@ -35,7 +35,7 @@ const LINES = {
   ],
   learn: [
     "Wanna learn something?",
-    "New to chess? How to play is ten short chapters, and you learn by doing. You've got this.",
+    "New to chess? How to play is a few short chapters, and you learn by doing. You've got this.",
     "The Opening Trainer teaches the ideas, not just the moves.",
     "Try the Blind Chess Trainer. It's harder than it looks.",
   ],

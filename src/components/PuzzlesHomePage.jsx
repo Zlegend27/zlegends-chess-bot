@@ -8,11 +8,12 @@ import { currentStreak, utcDay } from "../utils/dailyStreak";
 import PageGuide from "./PageGuide";
 
 /** The Puzzles tab. Sweetheart, whose corner this is, greets you in her
- *  speech bubble (PageGuide) instead of a title. Then the three ways to
- *  train, in the Play page's rows: Puzzle Rank (rated, Chess.com-style),
- *  Puzzle Rush, and Chess Tactica's rush in 3D. Below them the Daily Puzzle
- *  as a calendar page (no card around it), then the leaderboards. */
+ *  speech bubble (PageGuide) instead of a title. Then the ways to train, in
+ *  the Play page's cards: the Daily Puzzle, Puzzle Rank (rated,
+ *  Chess.com-style), Puzzle Rush, and Chess Tactica's rush in 3D. Below
+ *  them, the leaderboards. */
 const ICONS = {
+  daily: "M19 4h-1V2h-2v2H8V2H6v2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2zm0 16H5V10h14v10z",
   ranked: "M12 2 2 12l10 10 10-10L12 2z",
   rush: "M11 21h-1l1-7H7.5c-.58 0-.57-.32-.38-.66L13 3h1l-1 7h3.5c.49 0 .56.33.44.51C12.28 17.53 11 21 11 21z",
 };
@@ -27,20 +28,21 @@ export default function PuzzlesHomePage({ onBack, onDaily, onRanked, onRush, onT
   const T = getUiTheme(sweetheart);
   const streak = currentStreak(dailyStreak, utcDay());
   const modes = [
+    { id: "daily", name: "Daily Puzzle", desc: (dailySolved ? "Solved today. A new one comes tomorrow." : "One puzzle a day, the same for everyone.") + (streak > 1 ? ` ${streak} day streak.` : ""), onClick: onDaily, needsPuzzles: true },
     { id: "ranked", name: "Puzzle Rank", desc: rankLoading ? "Finding a puzzle at your level…" : rankRating != null ? `Your puzzle rating: ${rankRating}` : "Start easy and climb. Fast solves earn more.", onClick: onRanked },
-    { id: "rush", name: "Puzzle Rush", desc: "Solve as many as you can on the clock", onClick: onRush, needsPuzzles: true },
-    { id: "tactica", name: "Chess Tactica Rush", desc: "A puzzle rush in the 3D bin", onClick: onTactica },
+    { id: "rush", name: "Puzzle Rush", desc: "Solve as many as you can on the clock.", onClick: onRush, needsPuzzles: true },
+    { id: "tactica", name: "Chess Tactica Rush", desc: "A puzzle rush in the 3D bin.", onClick: onTactica },
   ];
 
   return (
     <div className="root hub">
       <StarField sweetheart={sweetheart} />
-      <div className="relative z-10 flex w-full max-w-md flex-col gap-3">
+      <div className="relative z-10 flex w-full max-w-md flex-col items-center gap-3 md:max-w-4xl">
         <h1 className="sr-only">Puzzles</h1>
         <PageGuide page="puzzles" />
         {onResumeGame && <LiveGameNote onResume={onResumeGame} sweetheart={sweetheart} />}
 
-        <div className="flex flex-col gap-3">
+        <div className="hubList">
           {modes.map((m) => (
             <button
               key={m.id}
@@ -61,24 +63,12 @@ export default function PuzzlesHomePage({ onBack, onDaily, onRanked, onRush, onT
                 <span className={"text-base font-bold " + T.ink}>{m.name}</span>
                 {m.desc && <span className={"mt-0.5 text-xs leading-relaxed " + T.dimText}>{m.desc}</span>}
               </span>
+              {m.id === "daily" && dailySolved && <span className={"shrink-0 text-xl font-bold " + T.interactiveText} aria-hidden="true">✓</span>}
             </button>
           ))}
         </div>
 
-        {/* The Daily Puzzle: a calendar page with its name on it. */}
-        <button type="button" onClick={onDaily} disabled={!puzzlesReady}
-          aria-label={`Daily puzzle${dailySolved ? ", solved today" : ""}${streak > 1 ? `, ${streak} day streak` : ""}`}
-          className={`dailyCal mt-2 self-center border-0 bg-transparent p-1 transition hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 ${T.ring} rounded-xl disabled:opacity-60`}>
-          <span className="dailyCalPage" aria-hidden="true">
-            <span className="dailyCalRings"><i /><i /></span>
-            <span className="dailyCalTop" />
-            <span className="dailyCalWords">Daily<br />puzzle</span>
-            {dailySolved && <span className="dailyCalDone">✓</span>}
-          </span>
-          {streak > 1 && <span className={"mt-1 block text-center text-xs font-bold " + T.accentText} aria-hidden="true">{streak} day streak</span>}
-        </button>
-
-        <button type="button" className="btn ghost" style={{ width: "100%" }} onClick={onLeaderboard}>Leaderboards</button>
+        <button type="button" className="btn ghost w-full md:w-auto md:min-w-64" onClick={onLeaderboard}>Leaderboards</button>
         {!puzzlesReady && <p className={"m-0 text-center text-xs " + T.dimText} role="status">Loading puzzles…</p>}
       </div>
     </div>

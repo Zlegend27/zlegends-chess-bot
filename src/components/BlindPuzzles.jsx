@@ -214,7 +214,7 @@ export default function BlindPuzzles({ sweetheart, pieceSetId = "standard" }) {
   return (
     <section className={`flex flex-col gap-3 rounded-2xl border ${T.cardBorder} ${T.panelBg} p-4 backdrop-blur-sm`}>
       <div className="flex items-center justify-between gap-2">
-        <h1 className="boxHead m-0">Text puzzles</h1>
+        <h1 className="pageTitle">Text puzzles</h1>
         <span className={`text-xs font-bold ${T.dimText}`}>Rating {rating}{streak > 1 ? ` · ${streak} in a row` : ""}</span>
       </div>
 

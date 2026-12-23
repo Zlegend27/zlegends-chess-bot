@@ -69,7 +69,7 @@ export default function SignInSheet() {
           <p className="m-0 text-sm" style={TEXT}>Keep your games on every device and play 1v1. New here? This makes your account.</p>
           {!methods && <p className="m-0 text-sm" style={TEXT} role="status">One moment…</p>}
           {methods?.google && <button type="button" className="btn gold" style={{ width: "100%" }} disabled={busy} onClick={() => provider("google")}>Continue with Google</button>}
-          {methods?.discord && <button type="button" className="btn gold" style={{ width: "100%" }} disabled={busy} onClick={() => provider("discord")}>Continue with Discord</button>}
+          {methods?.discord && <button type="button" className={"btn " + (methods.google ? "ghost" : "gold")} style={{ width: "100%" }} disabled={busy} onClick={() => provider("discord")}>Continue with Discord</button>}
           {methods?.email && <button type="button" className="btn ghost" style={{ width: "100%" }} disabled={busy} onClick={() => { setError(null); setStep("email"); }}>Continue with email</button>}
         </>
       )}
@@ -108,7 +108,7 @@ export default function SignInSheet() {
         </form>
       )}
 
-      <p className="m-0 text-xs" style={{ color: "var(--dim)" }}>
+      <p className="m-0 text-xs [&_a]:text-[var(--cyan)]" style={{ color: "var(--dim)" }}>
         By logging in you agree to the <a href="/terms" target="_blank" rel="noopener">Terms</a> and <a href="/privacy" target="_blank" rel="noopener">Privacy Policy</a>.
       </p>
       {error && <p className="m-0 text-sm" role="alert" style={{ color: "var(--magenta)" }}>{error}</p>}

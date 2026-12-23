@@ -117,7 +117,7 @@ export default function LessonPlayer({ chapter, orientation = "white", pieceSetI
      typewriter/voice always has a single source of truth. Reveals
      (think answer, branch note, puzzle explanation) replace the prompt. */
   const coachLine = analyzing
-    ? "Analysis board — move pieces for either side and try your own ideas."
+    ? "Analysis board: move pieces for either side and try your own ideas."
     : !beat ? ""
     : beat.type === "playthrough" || beat.type === "narration" ? beat.text
     : beat.type === "think" ? ((thinkTried || !beat.ideaMove) && thinkTried !== null ? beat.answer : beat.prompt)
@@ -349,7 +349,7 @@ export default function LessonPlayer({ chapter, orientation = "white", pieceSetI
     }
     const expected = beat.solution[puzzleProgress];
     if (san !== expected) {
-      setPuzzleFeedback(beginner ? "Not quite. Try again, or press Show me." : "Not quite — try again");
+      setPuzzleFeedback(beginner ? "Not quite. Try again, or press Show me." : "Not quite. Try again");
       setSelected(-1); setTargets([]);
       setTimeout(() => setPuzzleFeedback(null), 1200);
       return;
@@ -459,7 +459,7 @@ export default function LessonPlayer({ chapter, orientation = "white", pieceSetI
               <div className="lessonBeatCount">{analyzing ? "Analysis" : `Step ${beatIdx + 1} of ${chapter.beats.length}`}</div>
             </div>
             <button className="lessonVoiceBtn" onClick={cycleVoice}
-              aria-label={`Coach Bot voice: ${voiceMode === "blips" ? "chatter" : voiceMode === "speech" ? "spoken" : "muted"} — click to change`}
+              aria-label={`Coach Bot voice: ${voiceMode === "blips" ? "chatter" : voiceMode === "speech" ? "spoken" : "muted"}. Click to change`}
               title={voiceMode === "blips" ? "Voice: chatter blips" : voiceMode === "speech" ? "Voice: spoken" : "Voice: muted"}>
               <VoiceIcon mode={voiceMode} />
             </button>
@@ -536,7 +536,7 @@ export default function LessonPlayer({ chapter, orientation = "white", pieceSetI
                     <p className="lessonHint">Try a move on the board, or reveal the idea.</p>
                   ) : (
                     <p className={"lessonTriedFeedback" + (thinkTried.matched ? " good" : "")}>
-                      {thinkTried.matched ? `${thinkTried.san} — that's the idea!` : thinkTried.san ? `${thinkTried.san} — not quite what I had in mind. Here's the idea:` : ""}
+                      {thinkTried.matched ? `${thinkTried.san}, that's the idea!` : thinkTried.san ? `${thinkTried.san}, not quite what I had in mind. Here's the idea:` : ""}
                     </p>
                   )}
                   {!thinkTried && <button className="btn ghost" onClick={() => setThinkTried({ san: null, matched: false })}>Show the idea</button>}
