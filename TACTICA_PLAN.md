@@ -62,7 +62,8 @@ overturn them.
 - Rule: no new modes or features until Phases 1 and 2 are done.
 
 ### Phase 1: The first five minutes
-- Floor 1 is a sure win: easier puzzles (~400-500), generous or hidden
+- Floor 1 is a sure win: easier puzzles (~400-500; done 2026-12-23, the
+  bin now starts at 400 instead of 550), generous or hidden
   timer, one guided move, the first capture shown off.
 - The "wow" within 60 s of tapping Run, not after story cards.
 - Rethink the two-tap confirm: one tap plus a short undo window, or

@@ -47,9 +47,9 @@ describe("the Rogue Chess Run", () => {
 
   test("difficulty never drops, each world starts above the last, and it is capped", () => {
     const r = Array.from({ length: 40 }, (_, i) => ratingFor(i + 1, 0));
-    expect(r[0]).toBe(550);
+    expect(r[0]).toBe(400);
     for (let i = 1; i < r.length; i++) expect(r[i]).toBeGreaterThanOrEqual(r[i - 1]);
-    expect([r[8], r[9], r[10], r[20], r[30]]).toEqual([861, 950, 950, 1500, 1950]);
+    expect([r[8], r[9], r[10], r[20], r[30]]).toEqual([844, 950, 950, 1500, 1950]);
     /* The volcano is a real step: 150 above the icy lake's hardest normal floor. */
     expect(r[20] - r[18]).toBeGreaterThanOrEqual(150);
     expect(Math.max(...r)).toBeLessThanOrEqual(2400);

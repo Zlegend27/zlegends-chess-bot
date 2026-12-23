@@ -1,6 +1,7 @@
 import { describe, test, expect } from "vitest";
 import { existsSync, readFileSync } from "node:fs";
 import { BUCKETS, bucketOf, bucketsNear, lightRow, expandPuzzle } from "./puzzlePool";
+import { maxPliesFor, phasesForFloor, ratingFor } from "./binRun";
 import { createEngine } from "../engine/chessEngine";
 import { judgePuzzleMove } from "../utils/puzzleSession";
 
@@ -56,6 +57,24 @@ describe.runIf(existsSync(new URL("400.json", dir)))("the imported files", () =>
         /* Long puzzles barely exist under 700; boss floors start at 950. */
         if (bucket >= 700) expect(rows.filter((r) => r.side === side && r.plies >= 7).length).toBeGreaterThan(200);
       }
+    }
+  });
+
+  /* What a floor really serves: pickPuzzle takes any short enough puzzle
+     within 150 of the target, and the pool thins out towards 400. */
+  test("floor 1 serves easy puzzles, enough for both colours, and floors 2 to 5 climb gently", () => {
+    const rows = [400, 700].flatMap(load).map(lightRow);
+    const served = (floor, phase) => rows.filter((r) => r.plies <= maxPliesFor(floor) && Math.abs(r.rating - ratingFor(floor, phase)) <= 150);
+    const average = (floor) => {
+      const phases = Array.from({ length: phasesForFloor(floor) }, (_, phase) => served(floor, phase));
+      return phases.reduce((sum, list) => sum + list.reduce((s, r) => s + r.rating, 0) / list.length, 0) / phases.length;
+    };
+    for (const side of [1, -1]) expect(served(1, 0).filter((r) => r.side === side).length).toBeGreaterThanOrEqual(50);
+    const averages = [1, 2, 3, 4, 5].map(average);
+    expect(averages[0]).toBeLessThan(510);
+    for (let i = 1; i < averages.length; i++) {
+      expect(averages[i]).toBeGreaterThan(averages[i - 1]);
+      expect(averages[i] - averages[i - 1]).toBeLessThan(60);
     }
   });
 
