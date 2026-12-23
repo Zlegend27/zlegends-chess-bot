@@ -12,7 +12,7 @@ import TacticaLoading from "./tactica/TacticaLoading";
 import { nextStreak, utcDay } from "./utils/dailyStreak";
 import { historyStep, pathForView, sectionForView, viewForPath, hiddenHeadingFor, titleFor } from "./utils/routes";
 import { courseForPath } from "./data/openingPages";
-import { pickPostGameLine, pickOpeningLine } from "./utils/botLines";
+import { pickPostGameLine, pickOpeningLine, pickTurnLine } from "./utils/botLines";
 import { signOut, watchAuthState, accountProfile, accountInfo, saveAccountName, accountRating, saveAccountRating } from "./utils/auth";
 import { storedSession } from "./utils/restApi";
 import { syncTacticaAccount } from "./tactica/accountSync";
@@ -92,7 +92,8 @@ const PIECE_NAME = { 1: "pawn", 2: "knight", 3: "bishop", 4: "rook", 5: "queen",
    judgment); "miss" = the opponent just blundered and this move let the
    punishment slip -- chess.com's vocabulary, and the distinction players
    actually learn from: a miss is a found-nothing, not a played-badly. */
-const SHADOW_MIN_THINK_MS = 700;
+/* Rank Bot's remark on a turning point goes after this many plies. */
+const TURN_LINE_PLIES = 6;
 /* Rank Bot first: he's the one to suggest. */
 const PLAY_LEVELS = LEVELS_BY_STRENGTH
   .map((idx) => { const d = DIFFICULTIES[idx]; return d.id === "rank" ? { label: "Zlegend2700 (Rank Bot)", suggested: true, idx } : { label: d.label, idx }; })
@@ -516,6 +517,9 @@ export default function ZlegendsBot() {
   const [rankBotTest] = useState(readRankBotTest);
   const [rankTestNote, setRankTestNote] = useState(null);
   const shadowStateRef = useRef(null);
+  /* The move the player was winning on this game, and when Rank Bot last spoke up. */
+  const lostLeadRef = useRef(null);
+  const turnLinePlyRef = useRef(null);
   /* The latest estimate of this player, once it's based on enough moves. */
   const rankLevelRef = useRef(null);
 
@@ -1230,7 +1234,7 @@ export default function ZlegendsBot() {
 
   const shadowMove = useCallback(async () => {
     const started = Date.now();
-    const [{ chooseShadowMove }, { newGameState }] = await Promise.all([
+    const [{ chooseShadowMove }, { newGameState, lostLeadMove }] = await Promise.all([
       import("./engine/shadowBot"), import("./utils/rankBotShadow"),
     ]);
     shadowStateRef.current ??= newGameState(loadSetting("rankBotProfile", {}));
@@ -1242,6 +1246,7 @@ export default function ZlegendsBot() {
     const { recent, peakElo } = shadowStateRef.current;
     saveSetting("rankBotProfile", { recent, peakElo });
     setRankTestNote(res.note);
+    lostLeadRef.current = lostLeadMove(shadowStateRef.current);
     rankLevelRef.current = res.note.trusted ? res.note.playerElo : null;
     if (ply > RANK_BOT_OPENING_PLIES) rankBotTrackedRef.current += 1;
     logRankBotMove({
@@ -1249,10 +1254,11 @@ export default function ZlegendsBot() {
       eloBefore: res.note.playerElo, eloAfter: res.note.playerElo, detail: res.note,
     });
     const san = eng.sanOf(move);
-    /* Some searches finish so fast that the reply would feel inhuman. */
-    await new Promise((r) => setTimeout(r, Math.max(0, SHADOW_MIN_THINK_MS - (Date.now() - started))));
+    /* Some searches finish so fast that the reply would feel inhuman, and
+       people don't take the same time over every move. */
+    await new Promise((r) => setTimeout(r, Math.max(0, res.thinkMs - (Date.now() - started))));
     return {
-      move, san, score: res.score,
+      move, san, score: res.score, moment: res.moment,
       depth: res.info.depth, nodes: res.info.nodes, time: res.note.totalMs, pv: sanLine(fen, res.info.pv), book: false,
     };
   }, [eng]);
@@ -1311,6 +1317,7 @@ export default function ZlegendsBot() {
         setEvalCp(whiteScore);
         setInfo({ depth: res.depth, score: whiteScore, nodes: res.nodes, time: res.time, pv: res.pv, book: res.book });
         const over = checkGameOver();
+        if (res.moment && !over) { setBotLine(pickTurnLine(res.moment)); turnLinePlyRef.current = newMoveList.length; }
         setResult(over);
         if (over) {
           setReviewIndex(eng.plyCount());
@@ -2742,6 +2749,7 @@ export default function ZlegendsBot() {
       youDiff,
       styleLabel: gameStyle.label,
       difficultyLabel: difficultyRef.current.label,
+      lostLeadMove: difficultyRef.current.id === "rank" ? lostLeadRef.current : null,
     }));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [result]);
@@ -2750,7 +2758,7 @@ export default function ZlegendsBot() {
     if (mode !== "play" || result || spectateMode || activePuzzle || rushMode || pastedGame || quizOpening || analyzing) return;
     if (difficultyRef.current.id !== "rank") return;
     if (moveList.length === 0) setBotLine(pickOpeningLine({ rankElo: playerRating, games: rankBotGames }));
-    else if (moveList.length === 3) setBotLine(null);
+    else if (moveList.length === 3 || moveList.length === turnLinePlyRef.current + TURN_LINE_PLIES) setBotLine(null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [moveList.length, result, mode, spectateMode, activePuzzle, rushMode, pastedGame, difficultyIdx]);
   const liveOpening = (mode === "play" && !activePuzzle && !quizOpening)

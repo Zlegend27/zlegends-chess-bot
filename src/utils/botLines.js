@@ -57,6 +57,24 @@ export function pickOpeningLine({ rankElo, games }) {
   ]);
 }
 
+/* Rank Bot when the game turns: once when the player is clearly winning, and
+   once when he has won it back. */
+const TURN_LINES = {
+  ahead: [
+    "Hold on. That wasn't supposed to happen.",
+    "Okay, you're winning. Enjoy it.",
+    "I'd like that move back.",
+    "Fine, you're better here. Don't get comfortable.",
+  ],
+  turned: [
+    "You had it. You actually had it.",
+    "And there it goes.",
+    "That was your chance. I was getting worried, too.",
+    "I'm winning again. Funny how that works.",
+  ],
+};
+export const pickTurnLine = (moment) => (TURN_LINES[moment] ? pick(TURN_LINES[moment]) : null);
+
 export function pickWelcomeLine({ firstVisit, rankElo, games }) {
   return firstVisit ? pick(WELCOME_FIRST_TIME) : welcomeBack(rankElo, games);
 }
@@ -65,8 +83,9 @@ export function pickWelcomeLine({ firstVisit, rankElo, games }) {
    involved, that's a whole Stockfish pass now) -- just the final result,
    who won, the material count, and which "personality of the day" the
    bot was playing as (see gameStyle in App.jsx), all already sitting in
-   state by the time the game ends. */
-export function pickPostGameLine({ result, playerWon, isDraw, youDiff, styleLabel, difficultyLabel }) {
+   state by the time the game ends. `lostLeadMove` is the move the player
+   was winning on, if Rank Bot took the game back from them. */
+export function pickPostGameLine({ result, playerWon, isDraw, youDiff, styleLabel, difficultyLabel, lostLeadMove = null }) {
   if (!result) return null;
   if (isDraw) {
     return pick([
@@ -85,6 +104,13 @@ export function pickPostGameLine({ result, playerWon, isDraw, youDiff, styleLabe
       `Alright, that one's yours. ${styleLabel ? "I was playing " + styleLabel + " today, for what it's worth." : "Rematch?"}`,
       "Not bad. Don't get used to it.",
       "You got me. I'll be recalibrating before the next one.",
+    ]);
+  }
+  if (lostLeadMove) {
+    return pick([
+      `You were winning on move ${lostLeadMove}. What happened?`,
+      `Go and look at move ${lostLeadMove}. That game was yours.`,
+      "You had me beaten and still lost. Go again?",
     ]);
   }
   if (youDiff > 2) {
