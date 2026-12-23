@@ -163,7 +163,7 @@ export const ZBLINDFOLD = (() => {
   return rows.slice(3, 23).map((r) => r.slice(6, 26).join(""));
 })();
 
-/* Daredevil Chess's icon on Play: the same face with a plain red cloth
+/* No-Look Chess's icon on Play: the same face with a plain red cloth
    mask tied over his eyes. Our own mask, on purpose: no horns, no emblem,
    nothing taken from anyone's character. */
 export const ZREDMASK_PAL = { ...ZPAL, L: "#E23A4E", B: "#B01029", D: "#6E0A1C" };
