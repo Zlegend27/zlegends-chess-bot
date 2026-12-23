@@ -66,6 +66,7 @@ const CH1_GAME = [
 const HOW_TO_PLAY = {
   id: "how-to-play",
   title: "How to play chess",
+  short: "Never played? Start here.",
   desc: "Never played? Start here: the goal, how each piece moves, check and checkmate, special moves, and a first plan for your games.",
   orientation: "white",
   beginner: true,
@@ -394,6 +395,7 @@ export const LESSONS = [
   {
     id: "hyper-accelerated-dragon",
     title: "Hyper-Accelerated Dragon",
+    short: "A full plan for Black against 1.e4.",
     desc: "A Black repertoire against 1.e4 built around winning the fight for d5.",
     orientation: "black",
     cover: "/blueeyes.webp",

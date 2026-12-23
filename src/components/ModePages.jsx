@@ -1,5 +1,6 @@
 import { useState } from "react";
 import SubPage from "./SubPage";
+import OpeningTabs from "./openings/OpeningTabs";
 
 import { DIFFICULTIES, LEVELS_BY_STRENGTH } from "../utils/difficulties";
 import { RUSH_DURATIONS } from "../utils/rushDurations";
@@ -13,7 +14,7 @@ const PASTE = "__paste";
 /* The feature pages one level below a section: Openings, Watch Bots, Ranked
    and Puzzle Rush. Loaded only when one of them is showing (see App.jsx).
    Everything they read or do comes in as a prop. */
-export default function ModePages({ rank, rankLoading, startRankPuzzle, siteView, openLeaderboard, rushBestMap, spectateFen = "", setSpectateFen, spectateSpeed = "normal", setSpectateSpeed, setSiteView, setSpectateBlackIdx, setSpectateOpeningId, setSpectateWhiteIdx, spectateBlackIdx, spectateOpeningId, spectateWhiteIdx, startOpening, startRush, startSpectate, sweetheart, onResumeGame = null }) {
+export default function ModePages({ rank, rankLoading, startRankPuzzle, siteView, openLeaderboard, rushBestMap, spectateFen = "", setSpectateFen, spectateSpeed = "normal", setSpectateSpeed, setSiteView, setSpectateBlackIdx, setSpectateOpeningId, setSpectateWhiteIdx, spectateBlackIdx, spectateOpeningId, spectateWhiteIdx, startOpening, startRush, startSpectate, onCourses, sweetheart, onResumeGame = null }) {
   /* Watch Bots: a pasted position's error, shown under the box. */
   const [fenError, setFenError] = useState(null);
   if (siteView === "openings") {
@@ -22,7 +23,8 @@ export default function ModePages({ rank, rankLoading, startRankPuzzle, siteView
        site (it used to be a plain monospace list). */
     return (
       <SubPage onBack={() => setSiteView("lessons")} boxClass="bare" sweetheart={sweetheart} liveGame={onResumeGame}>
-        <h1 className="pageTitle">Openings Library</h1>
+        <h1 className="pageTitle">Opening Trainer</h1>
+        <OpeningTabs on="library" onCourses={onCourses} sweetheart={sweetheart} />
         <p className="rushIntro">Pick an opening to watch it played move by move, with what each move is for, then try it yourself.</p>
         <div className="flex flex-col gap-2">
           {OPENINGS.map((op) => (

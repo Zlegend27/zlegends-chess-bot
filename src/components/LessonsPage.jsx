@@ -18,7 +18,7 @@ const COUNT_WORDS = { 3: "Three", 4: "Four", 5: "Five", 6: "Six", 7: "Seven", 8:
 /* The Opening Trainer's icon: a pawn stepping through an open door. */
 function OpeningDoorIcon() {
   return (
-    <svg width="44" height="44" viewBox="0 0 24 24" aria-hidden="true" className="shrink-0">
+    <svg width="40" height="40" viewBox="0 0 24 24" aria-hidden="true" className="shrink-0">
       <rect x="7" y="2.5" width="12" height="19" rx="1" fill="#1D1038" stroke="#C9C2E8" strokeWidth="1.4" />
       <path d="M7 2.5 3 4.6v18.2l4-1.3z" fill="#8B2FC9" stroke="#C9C2E8" strokeWidth="1.2" strokeLinejoin="round" />
       <circle cx="4.9" cy="13.6" r="0.6" fill="#F5D93E" />
@@ -32,18 +32,21 @@ import { loadSetting, saveSetting } from "../utils/storage";
 import { warmUpStockfish } from "../engine/stockfishEngine";
 import { getUiTheme } from "../utils/uiTheme";
 import { track } from "../utils/track";
+import { cburnettPieceSvgUrl } from "../utils/cburnettPieceSvg";
 
 /** Lessons: pick a lesson -> pick a chapter (or the Theory Trainer) ->
  *  the player/trainer takes over the board. Same page-not-modal,
  *  own-page pattern as LeaderboardPage.jsx -- local state
  *  only, since nothing here touches the main Play board/engine. */
-export default function LessonsPage({ onOpenings, onBlind, onRegisterBack, sweetheart }) {
+export default function LessonsPage({ onOpenings, onBlind, onRegisterBack, startTrainer = false, onStarted, sweetheart }) {
   const [lessonId, setLessonId] = useState(null);
   const [chapterNumber, setChapterNumber] = useState(null);
   /* Arriving at an opening's own address (/openings/vienna-game) opens the
      trainer on that course. Read once, as the page opens. */
   const [startCourse] = useState(() => courseForPath(window.location.pathname)?.id ?? null);
-  const [trainerOpen, setTrainerOpen] = useState(!!startCourse);
+  const [trainerOpen, setTrainerOpen] = useState(!!startCourse || startTrainer);
+  /* "Courses" on the library opens the trainer here, once. */
+  useEffect(() => { onStarted?.(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   /* The address follows the open course, so it can be shared or refreshed;
      the library and the rest of Learn are /lessons. Replaced, not pushed:
      back still goes straight to Home (see historyStep in routes.js). */
@@ -86,10 +89,6 @@ export default function LessonsPage({ onOpenings, onBlind, onRegisterBack, sweet
   const T = getUiTheme(sweetheart);
   const cardHoverBorder = sweetheart ? "hover:border-sh-lteal/50" : "hover:border-cyan/40";
   const mutedLabel = T.mutedLabel;
-  const featureBorder = sweetheart ? "border-sh-lgold/40" : "border-yellow/30";
-  const featureBorderHover = sweetheart ? "hover:border-sh-lgold/70" : "hover:border-yellow/60";
-  const featureGradientFrom = sweetheart ? "from-sh-lcard/90" : "from-panel/80";
-  const featureGradientTo = sweetheart ? "to-[#FFF3D9]" : "to-[#2A1F0EE6]";
 
   /* The lesson player's "Analyze" and the Opening Trainer's punishments
      lean on the Stockfish worker -- start the WASM download the moment
@@ -120,7 +119,7 @@ export default function LessonsPage({ onOpenings, onBlind, onRegisterBack, sweet
       <div className="root overStars">
         <StarField sweetheart={sweetheart} />
         <Suspense fallback={null}>
-          <OpeningTrainer sweetheart={sweetheart} pieceSetId={pieceSetId} back={backLink("Learn", closeTrainer)} onLibrary={onOpenings} initialCourseId={startCourse} onCourseChange={onCourseChange} backStepRef={trainerStepRef} />
+          <OpeningTrainer sweetheart={sweetheart} pieceSetId={pieceSetId} back={<BackLink onClick={closeTrainer} sweetheart={sweetheart} className="-mb-1">Learn</BackLink>} onLibrary={onOpenings} initialCourseId={startCourse} onCourseChange={onCourseChange} backStepRef={trainerStepRef} />
         </Suspense>
       </div>
     );
@@ -136,10 +135,7 @@ export default function LessonsPage({ onOpenings, onBlind, onRegisterBack, sweet
         {lesson.beginner ? (
           <h1 className="sr-only">Chapter {chapter.number}: {chapter.title}</h1>
         ) : (
-          <div className="hdr" style={{ marginBottom: 12 }}>
-            <h1 style={{ fontSize: 26 }}>Chapter {chapter.number}</h1>
-            <div className="sub" style={{ fontSize: 12 }}>{chapter.title}</div>
-          </div>
+          <h1 className="pageTitle mb-3 w-full max-w-md">Chapter {chapter.number}: {chapter.title}</h1>
         )}
         {/* The chapter's video in the YouTube series, once it's out. */}
         {chapter.video && (
@@ -169,81 +165,42 @@ export default function LessonsPage({ onOpenings, onBlind, onRegisterBack, sweet
     );
   }
 
-  /* One course in the list: its picture if it has one, name, line, and how
-     much of it is ready. */
-  /* Every Learn card is the same height (76 px), except How to play, which
-     stays a slim first row. */
-  const tall = "h-[76px]";
-  const courseCard = (l) => {
-    const ready = l.chapters.filter(c => !c.comingSoon).length;
-    return (
-      <button
-        key={l.id}
-        onClick={() => setLessonId(l.id)}
-        className={`flex ${l.id === "how-to-play" ? "" : tall} items-center gap-3 rounded-2xl border ${T.cardBorder} ${T.panelBg} px-4 py-3 text-left backdrop-blur-sm transition hover:-translate-y-0.5 ${cardHoverBorder} focus-visible:outline-none focus-visible:ring-2 ${T.ring}`}
-      >
-        {l.cover && (
-          <img src={l.cover} alt="" className={`size-11 flex-none rounded-xl border ${T.cardBorder} object-cover`} />
-        )}
-        <div className={"min-w-0 flex-1 font-bold " + T.ink}>{l.title}</div>
-        <div className={"shrink-0 text-right text-[11px] font-bold uppercase tracking-[0.14em] " + T.interactiveText}>
-          {ready < l.chapters.length ? `${ready === 1 ? "1 chapter" : `${ready} chapters`} open` : ready === 1 ? "1 chapter" : `${ready} chapters`}
-        </div>
-      </button>
-    );
-  };
+  /* Every card on Learn reads like Play's: a picture, the name, one line. */
+  const learnCard = (key, picture, name, desc, onClick) => (
+    <button key={key} type="button" onClick={onClick}
+      className={`flex h-[76px] w-full cursor-pointer items-center gap-3 rounded-2xl border ${T.cardBorder} ${T.panelBg} px-4 text-left backdrop-blur-sm transition hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 ${T.ring}`}>
+      <span className="flex size-10 shrink-0 items-center justify-center" aria-hidden="true">{picture}</span>
+      <span className="flex min-w-0 flex-1 flex-col">
+        <span className={"text-base font-bold " + T.ink}>{name}</span>
+        <span className={"mt-0.5 text-xs leading-relaxed " + T.dimText}>{desc}</span>
+      </span>
+    </button>
+  );
+  const courseCard = (l) => learnCard(l.id,
+    l.cover ? <img src={l.cover} alt="" className={`size-10 rounded-xl border ${T.cardBorder} object-cover`} /> : <img src={cburnettPieceSvgUrl(1, true)} alt="" width="38" height="38" />,
+    l.title, l.short, () => setLessonId(l.id));
 
   return (
     <div className="root hub">
       <StarField sweetheart={sweetheart} />
 
-      {lesson && backLink("Back", () => setLessonId(null))}
+      {lesson && <div className="flex w-full max-w-md flex-col">{backLink("Back", () => setLessonId(null))}</div>}
 
       {!lesson && <h1 className="sr-only">Learn</h1>}
       {!lesson && <PageGuide page="learn" />}
-      {lesson && <div className="hdr">
-        <h1 style={{ fontSize: 34, display: "flex", alignItems: "center", justifyContent: "center", gap: 10, paddingRight: "0.2em", paddingBottom: "0.1em" }}>
-          {/* fill is an explicit color, not currentColor: .hdr h1 sets
-              color:transparent (a background-clip:text gradient-title
-              trick) -- currentColor would inherit that and render the
-              icon fully invisible. */}
-          <svg width="30" height="30" viewBox="0 0 24 24" fill="var(--cyan)" aria-hidden="true">
-            <path d="M12 3 1 9l11 6 9-4.91V17h2V9L12 3zm0 13.5L4.24 12.3 3 13l9 5 9-5-1.24-.7L12 16.5zM5 14.18v3.82c0 1.1 3.13 3 7 3s7-1.9 7-3v-3.82l-7 3.82-7-3.82z" />
-          </svg>
-          {lesson ? "Lessons" : "Learn"}
-        </h1>
-        {lesson && <div className="sub">{lesson.title}</div>}
-      </div>}
+      {lesson && <h1 className="pageTitle w-full max-w-md">{lesson.title}</h1>}
 
-      <div className="mt-4 flex w-full max-w-md flex-col gap-3">
+      <div className={"mt-4 " + (lesson ? "flex w-full max-w-md flex-col gap-3" : "hubList")}>
         {/* The beginner course leads: it's where someone new starts. */}
         {!lesson && LESSONS.filter((l) => l.id === "how-to-play").map((l) => courseCard(l))}
-        {!lesson && (
-          <button
-            onClick={() => setTrainerOpen(true)}
-            className={`${tall} rounded-2xl border ${featureBorder} bg-transparent bg-gradient-to-br ${featureGradientFrom} ${featureGradientTo} px-4 py-3 text-left backdrop-blur-sm transition hover:-translate-y-0.5 ${featureBorderHover} focus-visible:outline-none focus-visible:ring-2 ${T.ring}`}
-          >
-            <span className="flex items-center gap-3">
-              <OpeningDoorIcon />
-              <span className={"font-bold " + T.ink}>Opening Trainer</span>
-            </span>
-          </button>
-        )}
-        {!lesson && onBlind && (
-          <button type="button" onClick={onBlind}
-            className={`${tall} rounded-2xl border ${T.cardBorder} ${T.panelBg} px-4 py-3 text-left backdrop-blur-sm transition hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 ${T.ring}`}>
-            <span className="flex items-center gap-3">
-              <PixelAvatar rows={ZBLINDFOLD} pal={ZBLINDFOLD_PAL} size={44} className="shrink-0" />
-              <span className={"font-bold " + T.ink}>Blind Chess Trainer</span>
-            </span>
-          </button>
-        )}
+        {!lesson && learnCard("trainer", <OpeningDoorIcon />, "Opening Trainer", "Learn the ideas, then practice against the bot.", () => setTrainerOpen(true))}
+        {!lesson && onBlind && learnCard("blind", <PixelAvatar rows={ZBLINDFOLD} pal={ZBLINDFOLD_PAL} size={40} />, "Blind Chess Trainer", "Short drills to see the board in your head.", onBlind)}
         {!lesson ? (
           <>
             {LESSONS.filter((l) => l.id !== "how-to-play").map((l) => courseCard(l))}
             {/* Guides: a plain link, shown once one is published (drafts: dev only). */}
             {!lesson && (PUBLISHED_GUIDES.length > 0 || import.meta.env.DEV) && (
-              <a href="/guides" className={`self-center py-2 text-sm font-bold underline-offset-4 hover:underline ${T.interactiveText} focus-visible:outline-none focus-visible:ring-2 ${T.ring}`}>Guides</a>
+              <a href="/guides" className={`hubWide justify-self-center py-2 text-sm font-bold underline-offset-4 hover:underline ${T.interactiveText} focus-visible:outline-none focus-visible:ring-2 ${T.ring}`}>Guides</a>
             )}
           </>
         ) : (

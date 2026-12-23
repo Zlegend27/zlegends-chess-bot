@@ -14,7 +14,7 @@ import { getUiTheme } from "../../utils/uiTheme";
 import { dueReviews, replyShares, nodeAt, scenarios } from "../../utils/openingTrainer";
 import { engineAt, loadCourseData, loadProgress, lineProgress, loadReviews, movesText, Ring } from "./shared";
 import BackLink from "../BackLink";
-import PixelAvatar, { ZPAL, ZPIX } from "../PixelAvatar";
+import OpeningTabs from "./OpeningTabs";
 import OpeningSession from "./OpeningSession";
 
 const STEPS = [
@@ -186,12 +186,8 @@ export default function OpeningTrainer({ sweetheart, pieceSetId, back = null, on
   return (
     <div className="flex w-full max-w-md flex-col gap-3">
       {back}
-      <div className="flex items-end justify-between gap-3">
-        <div>
-          <h1 className={`m-0 text-[26px] ${T.ink}`} style={{ fontFamily: "var(--font-display)" }}>Opening Trainer</h1>
-        </div>
-        <PixelAvatar rows={ZPIX} pal={ZPAL} size={52} />
-      </div>
+      <h1 className="pageTitle">Opening Trainer</h1>
+      {onLibrary && <OpeningTabs on="courses" onLibrary={onLibrary} sweetheart={sweetheart} />}
 
       <button disabled={!due.length} onClick={() => setSession({ mode: "review" })}
         className={`flex items-center gap-3 rounded-2xl border border-[var(--yellow)]/45 bg-[var(--panel)] bg-gradient-to-br from-yellow/15 to-magenta/10 px-4 py-3 text-left disabled:cursor-default ${focus}`}>
@@ -215,15 +211,6 @@ export default function OpeningTrainer({ sweetheart, pieceSetId, back = null, on
         {COURSES.filter((c) => c.side === side).map((c) => <CourseTile key={c.id} course={c} progress={progress} colors={colors} pieceImgSrc={pieceImgSrc} T={T} focus={focus} onOpen={openCourse} />)}
       </div>
 
-      {/* The old Openings Library lives here now: every named opening, to
-          look up, play through or be quizzed on. */}
-      {onLibrary && (
-        <button onClick={onLibrary}
-          className={`rounded-2xl border ${T.cardBorder} ${T.panelBg} px-4 py-3 text-left transition hover:-translate-y-0.5 ${focus}`}>
-          <b className={`block text-sm ${T.ink}`} style={{ fontFamily: "var(--font-display)" }}>Looking for another opening?</b>
-          <span className={`text-xs ${T.dimText}`}>Browse the full openings library: the Italian, Sicilian, Ruy Lopez and more.</span>
-        </button>
-      )}
     </div>
   );
 }

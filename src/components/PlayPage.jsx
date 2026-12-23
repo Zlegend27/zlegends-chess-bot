@@ -1,17 +1,12 @@
 import { useState } from "react";
 import StarField from "./StarField";
-import PixelAvatar, { ZPAL, ZPIX, TPAL, TPIX } from "./PixelAvatar";
+import PixelAvatar, { ZPAL, ZPIX, TPAL, TPIX, ZREDMASK, ZREDMASK_PAL } from "./PixelAvatar";
 import { getUiTheme } from "../utils/uiTheme";
 import ConfirmModal from "./ConfirmModal";
 import PageGuide from "./PageGuide";
 import { cburnettPieceSvgUrl } from "../utils/cburnettPieceSvg";
 
-/* Small line icons for the modes without a character of their own. */
-const MicIcon = () => (
-  <svg width="30" height="30" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-    <path d="M12 14a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.92V21h2v-3.08A7 7 0 0 0 19 11z" />
-  </svg>
-);
+/* A line icon for the mode without a character of its own. */
 const TvIcon = () => (
   <svg width="30" height="30" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
     <path d="M21 6h-7.59l3.29-3.29L16 2l-4 4-4-4-.71.71L10.59 6H3a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h18a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2zm0 13H3V8h18zM9 10v7l6-3.5z" />
@@ -39,7 +34,7 @@ const FistPawn = () => (
 );
 
 const OTHER_MODES = [
-  { id: "blind", label: "Blind Chess", desc: "A full game by voice, with no board.", Icon: MicIcon },
+  { id: "blind", label: "Daredevil Chess", desc: "A full game by voice, with no board.", Icon: () => <PixelAvatar rows={ZREDMASK} pal={ZREDMASK_PAL} size={40} /> },
   { id: "spectate", label: "Watch Bots", desc: "Sit back and watch two bots battle.", Icon: TvIcon },
 ];
 
@@ -65,9 +60,9 @@ export default function PlayPage({ levels, hasLiveGame, onPick, onResume, onQuit
     <div className="root hub">
       <StarField sweetheart={sweetheart} />
       <PageGuide page="play" className="mb-3" />
-      <div className="relative z-10 flex w-full max-w-md flex-col gap-3">
+      <div className="hubList relative z-10">
         {hasLiveGame && (
-          <div className="flex gap-2">
+          <div className="hubWide flex gap-2">
             <button type="button" className="btn gold" style={{ flex: 1 }} onClick={onResume}>Resume Game</button>
             <button type="button" className="btn ghost" onClick={() => setQuitting(true)}>Quit game</button>
           </div>
@@ -81,7 +76,7 @@ export default function PlayPage({ levels, hasLiveGame, onPick, onResume, onQuit
           onCancel={() => setQuitting(false)}
         />
 
-        <div className={card}>
+        <div className={card + (open ? " hubWide" : "")}>
           <button
             type="button"
             aria-expanded={open}
@@ -96,7 +91,7 @@ export default function PlayPage({ levels, hasLiveGame, onPick, onResume, onQuit
             </svg>
           </button>
           {open && (
-            <div className="flex flex-col gap-2 px-4 pb-4">
+            <div className="hubLevels px-4 pb-4">
               {levels.map((level) => (
                 <button
                   key={level.idx}
@@ -109,7 +104,7 @@ export default function PlayPage({ levels, hasLiveGame, onPick, onResume, onQuit
                 </button>
               ))}
               {hasLiveGame && (
-                <p className={"m-0 text-xs leading-relaxed " + T.accentText}>
+                <p className={"hubWide m-0 text-xs leading-relaxed " + T.accentText}>
                   You have a game in progress. Picking a bot here will end it.
                 </p>
               )}
@@ -129,12 +124,10 @@ export default function PlayPage({ levels, hasLiveGame, onPick, onResume, onQuit
 
         {/* 1v1: Zlegend squaring up to a pawn. Opens the lobby. */}
         <button type="button" onClick={onLobby} className={`${card} ${row} cursor-pointer transition hover:-translate-y-0.5 ${focus}`}>
-          <span className="flex shrink-0 items-center" aria-hidden="true">
-            <PixelAvatar rows={ZPIX} pal={ZPAL} size={40} />
-            <svg width="18" height="18" viewBox="0 0 24 24" className={"-mx-0.5 " + T.accentText} fill="currentColor">
-              <path d="M3 3l7.5 7.5-1.4 1.4-1.6-1.6L5 12.8 3.6 11.4l2.5-2.5L3 5.8zm18 0v2.8l-9.3 9.3 1.6 1.6-1.4 1.4-1.6-1.6-2.5 2.5-1.4-1.4 2.5-2.5-1.6-1.6 1.4-1.4 1.6 1.6L18.2 3zM6.1 16.1l1.4 1.4L5 20H3v-2z" />
-            </svg>
-            <img src={cburnettPieceSvgUrl(1, false)} alt="" width="36" height="36" className={sweetheart ? "" : "pawnEdge"} style={{ transform: "scaleX(-1)" }} />
+          {/* 40 px wide like the other pictures, so the names line up. */}
+          <span className="relative block size-10 shrink-0" aria-hidden="true">
+            <PixelAvatar rows={ZPIX} pal={ZPAL} size={30} className="absolute -left-1 top-0" />
+            <img src={cburnettPieceSvgUrl(1, false)} alt="" width="28" height="28" className={"absolute -right-1 bottom-0" + (sweetheart ? "" : " pawnEdge")} />
           </span>
           {label("1v1", "Play a real person, or invite a friend.")}
         </button>

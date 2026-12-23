@@ -14,9 +14,9 @@ const getRankAccent = (sweetheart) => ({
 });
 
 const BOARDS = [
-  { id: "rush", label: "Puzzle Rush", name: "Puzzle Rush", sub: "top solvers" },
-  { id: "tactica", label: "Tactica Rush", name: "Puzzle Rush Tactica", sub: "top solvers" },
-  { id: "run", label: "Rogue Run", name: "Rogue Chess Run", sub: "best runs from floor 1" },
+  { id: "rush", label: "Puzzle Rush" },
+  { id: "tactica", label: "Tactica Rush" },
+  { id: "run", label: "Rogue Run" },
 ];
 
 /** The two Rush leaderboards (Puzzle Rush, and Puzzle Rush Tactica, which
@@ -61,24 +61,16 @@ export default function LeaderboardPage({ initialDuration = 60, initialBoard = "
       </div>
       <PageGuide page="leaderboard" className="mb-3" />
 
-      <div className="hdr">
-        <h1 style={{ fontSize: "clamp(28px, 9vw, 34px)", display: "flex", alignItems: "center", justifyContent: "center", gap: 10 }}>
-          <svg width="30" height="30" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-            <path d="M7 4V2h10v2h4v3c0 2.21-1.79 4-4 4h-.08A6.007 6.007 0 0 1 13 15.92V18h3v2H8v-2h3v-2.08A6.007 6.007 0 0 1 7.08 9H7c-2.21 0-4-1.79-4-4V4h4zm-2 2v1c0 1.1.9 2 2 2V6H5zm12 0v3c1.1 0 2-.9 2-2V6h-2z" />
-          </svg>
-          Leaderboard
-        </h1>
-        <div className="sub">{BOARDS.find((b) => b.id === board).name} · {BOARDS.find((b) => b.id === board).sub}</div>
-      </div>
+      <h1 className="pageTitle w-full max-w-md">Leaderboard</h1>
 
-      <div className="mt-5 flex flex-wrap justify-center gap-2" role="group" aria-label="Which leaderboard">
+      <div className="mt-3 flex w-full max-w-md flex-wrap gap-2" role="group" aria-label="Which leaderboard">
         {BOARDS.map((b) => (
           <button key={b.id} className={"btn" + (board === b.id ? "" : " ghost")} aria-pressed={board === b.id}
             onClick={() => setBoard(b.id)}>{b.label}</button>
         ))}
       </div>
 
-      {board === "rush" && <div className="mt-3 flex gap-2">
+      {board === "rush" && <div className="mt-3 flex w-full max-w-md gap-2">
         {/* No Timer isn't a leaderboard category (unlimited time makes
            "most solved" meaningless as a comparison, and those runs are
            never submitted) -- filtered out here rather than duplicating

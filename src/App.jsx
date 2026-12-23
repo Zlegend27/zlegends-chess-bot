@@ -165,6 +165,8 @@ export default function ZlegendsBot() {
   const blindOpen = siteView === "blind";
   /* Which screen /blind opens on: the trainer's menu, or straight into the
      voice game (from Play's Blind Chess card). */
+  /* The openings library's "Courses" tab: open Learn on the Opening Trainer. */
+  const [trainerStart, setTrainerStart] = useState(false);
   const [blindStart, setBlindStart] = useState("home");
   const { volume, audio, musicSource, mp3Tracks, mp3Idx, mp3Duration, mp3CurrentTime, mp3Buffering, mp3Shuffle, trackName, setMusicSource, toggleShuffle, sfxOn, toggleSfx, pickMp3Track, toggleMusic, nextTrack, prevTrack, onVolume, seekMp3, fmtTime, isMp3Source, jbTrackLabel, jbPlaying, jbDisabled } = useMusic({ musicOpen, blindOpen });
   registerSfx(audio); // lets the lesson-style boards (1v1, Play with yourself) play the checkmate sound
@@ -1168,7 +1170,6 @@ export default function ZlegendsBot() {
     setMoveGrades(grades);
     setGradeDetail({ scores, bestSans, scoreOk, plyScores, fens });
     setGrading(false);
-    if (!storedSession()) nudgeAccount();
 
     /* The report is usable now, so the close calls get their deeper look in
        the background and labels firm up as a second step. Accuracy stays on
@@ -2667,6 +2668,8 @@ export default function ZlegendsBot() {
   /* Where Game History's Back goes: the page it was opened from. */
   const historyReturnRef = useRef("home");
   const openReviewPage = () => {
+    /* The log-in hint comes on the way out of a graded review, not over it. */
+    if (pastedGame && gradeDetail && !storedSession()) nudgeAccount();
     reviewReturnRef.current = siteView === "review" ? reviewReturnRef.current : siteView;
     setSiteView("review");
   };
@@ -2955,7 +2958,7 @@ export default function ZlegendsBot() {
   const Tray = ({ pieces, colorClass }) => (
     <div className="tray">
       {pieces.length === 0
-        ? <span className="trayEmpty">no captures yet</span>
+        ? <span className="trayEmpty noCaptures">no captures yet</span>
         : pieces.map((t, i) => <img key={i} className={"trayPc " + colorClass} src={pieceImgSrc(t, colorClass === "wpc")} alt="" draggable="false" />)}
     </div>
   );
@@ -3156,7 +3159,7 @@ export default function ZlegendsBot() {
   if (["openings", "watch", "ranked", "rush"].includes(siteView)) {
     return (
       <Suspense fallback={null}>
-        <ModePages rank={rank} rankLoading={rankLoading} startRankPuzzle={startRankPuzzle} siteView={siteView} openLeaderboard={openLeaderboard} rushDuration={rushDuration} rushBestMap={rushBestMap} setSiteView={setSiteView} setSpectateBlackIdx={setSpectateBlackIdx} setSpectateOpeningId={setSpectateOpeningId} spectateFen={spectateFen} setSpectateFen={setSpectateFen} spectateSpeed={spectateSpeed} setSpectateSpeed={setSpectateSpeed} setSpectateWhiteIdx={setSpectateWhiteIdx} spectateBlackIdx={spectateBlackIdx} spectateOpeningId={spectateOpeningId} spectateWhiteIdx={spectateWhiteIdx} startOpening={startOpening} startRush={startRush} startSpectate={startSpectate} sweetheart={sweetheart} onResumeGame={resumeGame} />
+        <ModePages rank={rank} rankLoading={rankLoading} startRankPuzzle={startRankPuzzle} siteView={siteView} openLeaderboard={openLeaderboard} rushDuration={rushDuration} rushBestMap={rushBestMap} setSiteView={setSiteView} setSpectateBlackIdx={setSpectateBlackIdx} setSpectateOpeningId={setSpectateOpeningId} spectateFen={spectateFen} setSpectateFen={setSpectateFen} spectateSpeed={spectateSpeed} setSpectateSpeed={setSpectateSpeed} setSpectateWhiteIdx={setSpectateWhiteIdx} spectateBlackIdx={spectateBlackIdx} spectateOpeningId={spectateOpeningId} spectateWhiteIdx={spectateWhiteIdx} startOpening={startOpening} startRush={startRush} startSpectate={startSpectate} onCourses={() => { setTrainerStart(true); setSiteView("lessons"); }} sweetheart={sweetheart} onResumeGame={resumeGame} />
       </Suspense>
     );
   }
@@ -3313,6 +3316,8 @@ export default function ZlegendsBot() {
         onRegisterBack={(fn) => { backInterceptRef.current = fn; innerViewRef.current = "lessons"; }}
         onBlind={() => { setBlindStart("home"); setSiteView("blind"); }}
         onOpenings={() => enterMode("openings")}
+        startTrainer={trainerStart}
+        onStarted={() => setTrainerStart(false)}
         sweetheart={sweetheart}
       />
     );

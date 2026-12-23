@@ -13,6 +13,7 @@
   display:flex; flex-direction:column; align-items:center;
   padding:16px calc(14px + env(safe-area-inset-right)) calc(44px + env(safe-area-inset-bottom)) calc(14px + env(safe-area-inset-left));
   position:relative; overflow-x:hidden;
+  overflow-x:clip; /* unlike hidden, lets a bar inside the page stay in view (.avatarStage) */
 }
 /* The app frame around every page: the sticky header, then the page. On a
    phone the page also has to clear the fixed bottom bar. */
@@ -159,6 +160,7 @@
 :root[data-theme="sweetheart"] .btn.ghost{ border-color:#F06BAEB3; }
 :root[data-theme="sweetheart"] .btn.ghost:hover:not(:disabled){ background:#F06BAE1A; }
 :root[data-theme="sweetheart"] .status{ color:var(--dim); }
+:root[data-theme="sweetheart"] .statusRow .bang{ color:#3EE7F5; }
 :root[data-theme="sweetheart"] .status.over{ color:var(--sh-red); text-shadow:none; }
 :root[data-theme="sweetheart"] .evalbar{ background:var(--sh-panel2); border-color:#F06BAE55; }
 :root[data-theme="sweetheart"] .promoBox .modalCloseX{ border-color:#F06BAE66; background:#FFF6E9; }
@@ -736,18 +738,23 @@ select:hover{ border-color:var(--cyan); }
   .layout{ flex-direction:column; align-items:center; }
   .boardCol, .panel{ display:contents; }
   .botCard, .rushHud, .puzzleHud{ order:1; }
-  .boardWrap, .sketchBar{ order:2; }
-  .youCard, .playBubble{ order:3; }
-  .statusRow{ order:4; }
-  .replayCtrls, .reviewCtrls, .analyzeHint{ order:5; }
-  .playCtrls, .puzzleCtrls{ order:6; }
+  .boardWrap{ order:2; }
+  .youCard{ order:3; }
+  /* The buttons come right after the board and your card, so a whole game
+     fits on the screen; whose move it is, Draw and Rank Bot's line follow. */
+  .replayCtrls, .reviewCtrls, .playCtrls, .puzzleCtrls{ order:4; }
+  /* Rank Bot's question and the log-in offer after a game: they had no
+     place of their own and landed above everything. */
+  .panel > .newGameConfirm, .panel > .toast{ order:4; }
+  .statusRow{ order:5; }
+  .analyzeHint, .playBubble{ order:6; }
   /* GamePanel (React) replaced the old separate .scoreBox/.analysisBox
      divs with one component -- .gamePanelSlot is the wrapper div App.jsx
      puts around it purely so this order rule still has something to
      target. ExploreDock's own .iconRow-era order rule is gone too, but
      that component is hidden entirely on mobile (BottomNav, fixed/out of
      flow, covers this breakpoint instead), so it never needed one. */
-  .gamePanelSlot{ order:7; }
+  .gamePanelSlot{ order:7; align-self:stretch; }
   /* Without the eval bar the board runs edge to edge, like the big chess
      sites on a phone: no frame, no side gap, every square as large as the
      screen allows. The negative margins pull it out past the column's side
@@ -755,6 +762,29 @@ select:hover{ border-color:var(--cyan); }
   /* The player cards fill the column exactly (they were 96vw, wider than
      the padded column, so they ran into the right edge). */
   .root.noEval .card{ align-self:stretch; width:auto; }
+  /* Slim player cards: the name and captured pieces on one line, the rest
+     on a second one that never wraps, so the board can't be pushed down. */
+  .root:has(> .layout){ padding-top:8px; }
+  .layout{ gap:8px; }
+  .botCard, .youCard{ padding-top:4px; padding-bottom:4px; min-height:48px; }
+  .botCard .avatarBox:not(.reactionBox) svg{ width:32px; height:32px; }
+  .botCard .avatarBox, .youCard .avatarBox{ padding:2px; }
+  /* His angry or happy picture comes and goes mid-game: small, so the
+     card (and the board under it) keeps its place. */
+  .botCard .reactionImg{ width:58px; height:36px; object-fit:contain; }
+  .botCard .cardMeta, .youCard .cardMeta{ display:grid; grid-template-columns:auto minmax(0,1fr); align-items:center; column-gap:8px; }
+  .cardMeta .tray{ margin-top:0; justify-content:flex-end; }
+  .cardMeta .noCaptures{ display:none; }
+  .cardSub{ grid-column:1 / -1; grid-row:2; display:flex; gap:8px; min-width:0; white-space:nowrap; }
+  .cardSub > *{ flex:none; }
+  .cardSub > .openingTag:last-child{ flex:0 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; }
+  .cardSub:has(> .openingTag + .openingTag) > .styleTag{ display:none; }
+  .playCtrls{ align-self:stretch; justify-content:center; }
+  .playCtrls > .btn{ flex:1 1 auto; padding-inline:8px; }
+  .playCtrls > select{ flex:2 1 110px; min-width:96px; }
+  .statusRow{ align-self:stretch; min-height:36px; justify-content:flex-start; flex-wrap:nowrap; }
+  .statusRow .status{ text-align:left; }
+  .statusRow .sketchBar{ margin:0 0 0 auto; align-self:center; }
 }
 /* Edge to edge only on a phone held upright: held sideways, a full-width
    board would be far taller than the screen. */
@@ -898,6 +928,10 @@ html.noZoom, html.noZoom body, html.noZoom .tactica{ touch-action:pan-x pan-y; }
 .promoBox.subPageBox{ flex-direction:column; gap:12px; width:100%; box-sizing:border-box; animation:none; padding:16px;
   border-color:color-mix(in srgb, var(--violet) 70%, transparent); border-radius:var(--r-lg); box-shadow:none; }
 .promoBox.subPageBox.bare{ padding:0; border:0; border-radius:0; background:none; }
+/* The avatar and its buttons, in view while the choices scroll under them.
+   The negative margins cover the card's padding, edge to edge. */
+.avatarStage{ position:sticky; top:var(--headerH); z-index:5; display:flex; align-items:center; gap:12px; margin:0 -16px; padding:10px 16px;
+  background:var(--panel); border-bottom:1px solid color-mix(in srgb, var(--violet) 45%, transparent); }
 /* The name at the top of a page below a section. */
 .pageTitle{ margin:0; font-family:var(--font-body); font-size:20px; font-weight:700; line-height:1.25; color:var(--white); }
 
@@ -1100,21 +1134,15 @@ html.noZoom, html.noZoom body, html.noZoom .tactica{ touch-action:pan-x pan-y; }
   .sketchBar:not(:has(.sketchBtn:not(.sketchPen))){ display:none; }
 }
 
-/* Puzzles home: the Daily Puzzle as a calendar page (PuzzlesHomePage.jsx).
-   A coloured top with two binder rings, the words on the page. */
-.dailyCal{ cursor:pointer; }
-.dailyCalPage{ position:relative; display:flex; flex-direction:column; align-items:center; justify-content:center;
-  width:112px; height:104px; padding-top:22px; box-sizing:border-box; border-radius:14px; overflow:visible;
-  background:#F4EFFF; box-shadow:0 6px 18px #00000055; }
-.dailyCalTop{ position:absolute; left:0; right:0; top:0; height:24px; border-radius:14px 14px 0 0; background:var(--violet, #8B2FC9); }
-.dailyCalRings{ position:absolute; top:-7px; left:0; right:0; display:flex; justify-content:space-around; padding:0 24px; z-index:1; }
-.dailyCalRings i{ display:block; width:8px; height:18px; border-radius:4px; background:#2A1A40; box-shadow:0 0 0 2px #F4EFFF; }
-.dailyCalWords{ position:relative; font-family:var(--font-display); font-style:italic; text-transform:uppercase; text-align:center;
-  font-size:17px; line-height:1.05; color:#2A1A40; letter-spacing:.02em; }
-.dailyCalDone{ position:absolute; right:-8px; bottom:-8px; display:flex; align-items:center; justify-content:center;
-  width:28px; height:28px; border-radius:50%; background:#3FAE5A; color:#fff; font-weight:800; font-size:16px; box-shadow:0 2px 6px #00000055; }
-:root[data-theme="sweetheart"] .dailyCalTop{ background:#F06BAE; }
-:root[data-theme="sweetheart"] .dailyCalPage{ background:#FFFFFF; }
+/* The cards on Play, Learn and Puzzles: one column on a phone, two across
+   on a computer. A card can take the whole row (.hubWide). */
+.hubList{ display:grid; gap:12px; width:100%; max-width:28rem; }
+.hubLevels{ display:grid; gap:8px; }
+@media (min-width:768px){
+  .hubList{ grid-template-columns:repeat(2, minmax(0,1fr)); max-width:56rem; }
+  .hubLevels{ grid-template-columns:repeat(2, minmax(0,1fr)); }
+  .hubWide{ grid-column:1 / -1; }
+}
 
 /* Puzzle Rank's line in the puzzle header: rating, then the clock or the change. */
 .rankMeta{ display:flex; align-items:center; gap:6px; flex-wrap:wrap; font-style:normal; }

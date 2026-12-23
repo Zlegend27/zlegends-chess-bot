@@ -403,7 +403,7 @@ export default function BlindTrainerPage({ onBack, onRegisterBack, sweetheart, p
         <button type="button" onClick={() => { speaker.prime(); setScreen("game"); }} className="pathStage">
           <span className="pathDot" aria-hidden="true">♞</span>
           <span className="min-w-0 flex-1">
-            <span className="block text-sm font-bold">Play a full game by voice</span>
+            <span className="block text-sm font-bold">Daredevil Chess: a full game by voice</span>
             <span className={`block text-xs ${T.dimText}`}>No board at all: say or type your moves against the bot.</span>
           </span>
         </button>
@@ -433,11 +433,12 @@ export default function BlindTrainerPage({ onBack, onRegisterBack, sweetheart, p
           </>
         ) : screen === "game" ? (
           <>
-            {back("Blind Chess Trainer", () => setScreen("home"))}
+            {/* Opened from Play's Daredevil Chess card, the way back is Play. */}
+            {startScreen === "game" ? back("Play", onBack) : back("Blind Chess Trainer", () => setScreen("home"))}
             <div className={card + " p-4"}>
-              <h1 className="pageTitle mb-2">Play a full game by voice</h1>
+              <h1 className="pageTitle mb-2">Daredevil Chess</h1>
               <Suspense fallback={<p className={"m-0 text-sm " + T.dimText}>Loading…</p>}>
-                <BlindMode onClose={() => setScreen("home")} />
+                <BlindMode onClose={() => (startScreen === "game" ? onBack() : setScreen("home"))} />
               </Suspense>
             </div>
           </>
