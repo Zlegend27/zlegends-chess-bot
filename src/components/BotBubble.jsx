@@ -11,7 +11,8 @@ import { charBlip } from "../utils/lessonVoice";
 
 const TYPE_MS = 18;
 
-/* `avatar`: who's talking, if not Zlegend2700 (Sweetheart on Learn and Puzzles). */
+/* `avatar`: who's talking, if not Zlegend2700 (Sweetheart on Learn and
+   Puzzles). false when their picture is already beside the bubble. */
 export default function BotBubble({ line, muted = false, onDismiss, avatarSize = 40, className = "", avatar = null }) {
   const [typedLen, setTypedLen] = useState(0);
 
