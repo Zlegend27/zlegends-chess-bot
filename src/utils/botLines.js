@@ -9,8 +9,8 @@
 const pick = (arr) => arr[(Math.random() * arr.length) | 0];
 
 const WELCOME_FIRST_TIME = [
-  "New challenger. I'm ZLEGEND2700 — pick a mode, I'll be ready whenever you are.",
-  "Never seen you before. Bot, puzzle, whatever you want first — I'm not picky about how I win.",
+  "New challenger. I'm ZLEGEND2700. Pick a mode, I'll be ready whenever you are.",
+  "Never seen you before. Bot, puzzle, whatever you want first. I'm not picky about how I win.",
   "Fresh face! Fair warning: I don't go easy just because it's your first time.",
 ];
 
@@ -19,13 +19,13 @@ const WELCOME_FIRST_TIME = [
 const welcomeBack = (rankElo, games) => {
   if (rankElo == null || games < 1) {
     return pick([
-      "Back again? Good — the board missed you. Well, I didn't, but the board did.",
+      "Back again? Good. The board missed you. Well, I didn't, but the board did.",
       "You're back. Let's find something to lose at today.",
     ]);
   }
   if (rankElo >= 1800) {
     return pick([
-      `You again. ${rankElo} rated and still coming back for more — respect. Let's go.`,
+      `You again. ${rankElo} rated and still coming back for more. Respect. Let's go.`,
       `Rank Bot has you at ${rankElo} now. That's actually a little annoying. Rematch.`,
     ]);
   }
@@ -36,7 +36,7 @@ const welcomeBack = (rankElo, games) => {
     ]);
   }
   return pick([
-    `Welcome back. ${rankElo} and climbing — let's see if that holds up today.`,
+    `Welcome back. ${rankElo} and climbing. Let's see if that holds up today.`,
     `${games} games in and you're still showing up. I like that. Let's make it ${games + 1}.`,
   ]);
 };
@@ -57,6 +57,24 @@ export function pickOpeningLine({ rankElo, games }) {
   ]);
 }
 
+/* Rank Bot when the game turns: once when the player is clearly winning, and
+   once when he has won it back. */
+const TURN_LINES = {
+  ahead: [
+    "Hold on. That wasn't supposed to happen.",
+    "Okay, you're winning. Enjoy it.",
+    "I'd like that move back.",
+    "Fine, you're better here. Don't get comfortable.",
+  ],
+  turned: [
+    "You had it. You actually had it.",
+    "And there it goes.",
+    "That was your chance. I was getting worried, too.",
+    "I'm winning again. Funny how that works.",
+  ],
+};
+export const pickTurnLine = (moment) => (TURN_LINES[moment] ? pick(TURN_LINES[moment]) : null);
+
 export function pickWelcomeLine({ firstVisit, rankElo, games }) {
   return firstVisit ? pick(WELCOME_FIRST_TIME) : welcomeBack(rankElo, games);
 }
@@ -65,12 +83,13 @@ export function pickWelcomeLine({ firstVisit, rankElo, games }) {
    involved, that's a whole Stockfish pass now) -- just the final result,
    who won, the material count, and which "personality of the day" the
    bot was playing as (see gameStyle in App.jsx), all already sitting in
-   state by the time the game ends. */
-export function pickPostGameLine({ result, playerWon, isDraw, youDiff, styleLabel, difficultyLabel }) {
+   state by the time the game ends. `lostLeadMove` is the move the player
+   was winning on, if Rank Bot took the game back from them. */
+export function pickPostGameLine({ result, playerWon, isDraw, youDiff, styleLabel, difficultyLabel, lostLeadMove = null }) {
   if (!result) return null;
   if (isDraw) {
     return pick([
-      "A draw. Fine. I'll allow it — this time.",
+      "A draw. Fine. I'll allow it, this time.",
       `Split the point. Not the ending I wanted, but ${difficultyLabel ? "against " + difficultyLabel + " you'll" : "you"} take it.`,
     ]);
   }
@@ -85,6 +104,13 @@ export function pickPostGameLine({ result, playerWon, isDraw, youDiff, styleLabe
       `Alright, that one's yours. ${styleLabel ? "I was playing " + styleLabel + " today, for what it's worth." : "Rematch?"}`,
       "Not bad. Don't get used to it.",
       "You got me. I'll be recalibrating before the next one.",
+    ]);
+  }
+  if (lostLeadMove) {
+    return pick([
+      `You were winning on move ${lostLeadMove}. What happened?`,
+      `Go and look at move ${lostLeadMove}. That game was yours.`,
+      "You had me beaten and still lost. Go again?",
     ]);
   }
   if (youDiff > 2) {

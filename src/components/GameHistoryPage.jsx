@@ -59,7 +59,7 @@ export default function GameHistoryPage({ onBack, onOpenSaved, profile, onSignIn
 
   return (
     <SubPage onBack={onBack} sweetheart={sweetheart} liveGame={onResumeGame}>
-      <h1 className="boxHead m-0">Game History</h1>
+      <h1 className="pageTitle">Game History</h1>
 
       {/* Not logged in, with games: what an account would keep, up top. */}
       {!profile && games?.length > 0 && (
@@ -73,7 +73,7 @@ export default function GameHistoryPage({ onBack, onOpenSaved, profile, onSignIn
 
       {games === null ? (
         <p className={"m-0 text-sm " + T.dimText} role="status">Loading…</p>
-      ) : games.length === 0 && !error ? (
+      ) : games.length === 0 ? (error ? null :
         <p className={"m-0 text-sm " + T.dimText}>Games you finish against the bots or other players show up here.</p>
       ) : (
         <>
@@ -95,7 +95,7 @@ export default function GameHistoryPage({ onBack, onOpenSaved, profile, onSignIn
           </div>
           <div>
             {shown.map((g) => <GameRow key={g.id} game={g} onOpen={open} />)}
-            {shown.length === 0 && <p className={"m-0 text-sm " + T.dimText}>None in the games loaded so far.</p>}
+            {shown.length === 0 && <p className={"m-0 text-sm " + T.dimText}>{more ? "None in the games loaded so far." : "None yet."}</p>}
           </div>
           {more && <button type="button" className="btn ghost" style={{ width: "100%" }} disabled={loading} onClick={() => load(games.length)}>{loading ? "Loading…" : "Load more games"}</button>}
         </>

@@ -48,7 +48,7 @@ export const WORLD_STORY = {
 };
 
 export const WORLDS = [
-  { id: "bin", name: "The Bin", boss: "The pizza monster", rating: [550, 900], phases: [2, 3], baseSeconds: 30, secondsPerMove: 10, wrongMoveDamage: 25 },
+  { id: "bin", name: "The Bin", boss: "The pizza monster", rating: [400, 900], phases: [2, 3], baseSeconds: 30, secondsPerMove: 10, wrongMoveDamage: 25 },
   { id: "ice", name: "The Icy Lake", boss: "The polar bear", rating: [950, 1350], phases: [3, 4], baseSeconds: 30, secondsPerMove: 10, wrongMoveDamage: 25 },
   { id: "volcano", name: "The Volcano", boss: "The fire dragon", rating: [1500, 1900], phases: [4, 4], baseSeconds: 25, secondsPerMove: 8, wrongMoveDamage: 34 },
   { id: "demon", name: "The Demon's Realm", boss: "The demon", rating: [1950, 2300], phases: [4, 5], baseSeconds: 25, secondsPerMove: 8, wrongMoveDamage: 34 },

@@ -36,6 +36,7 @@ export function getUiTheme(sweetheart) {
     ink: "text-sh-link",
     hoverInk: "hover:text-sh-link",
     mutedLabel: "text-sh-link/85",
+    well: "bg-transparent",
   } : {
     panelBg: "bg-panel/95",
     cardBorder: "border-violet/70",
@@ -51,5 +52,6 @@ export function getUiTheme(sweetheart) {
     ink: "text-paper",
     hoverInk: "hover:text-paper",
     mutedLabel: "text-[#CBBDF0]",
+    well: "bg-black/25", // a sunken control inside or between cards
   };
 }

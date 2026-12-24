@@ -1500,6 +1500,8 @@ export class TacticaScene {
    *  the board. A far destination pulls the camera back so it stays in sight.
    *  Switching characters swings the camera from one to the next. */
   showCloseUp(sq, destination = null, widen = 1, targets = []) {
+    /* No character to look at: the whole board (see moveCamera). */
+    if (sq == null) { this.showBoard(); return; }
     if (this.holdCamera(() => this.showCloseUp(sq, destination, widen, targets))) return;
     this.inBoardView = false;
     const at = this.worldOf(sq);
@@ -1576,8 +1578,13 @@ export class TacticaScene {
   }
 
   /** Points the camera at a new view. It glides there on its own; asking
-   *  again before it arrives just changes where it is heading. */
+   *  again before it arrives just changes where it is heading. A view that
+   *  isn't a real place (NaN, from a square that doesn't exist) is ignored:
+   *  the glide starts from where the camera is, so one bad view would stay
+   *  in it for good and the 3D would be black from then on (floor 4 of the
+   *  Run, until 2026-12-24). */
   moveCamera(position, look, smooth = CAMERA_SMOOTH) {
+    if (![position, look].every((v) => Number.isFinite(v.x + v.y + v.z))) return;
     this.goalPos.copy(position);
     this.goalLook.copy(look);
     this.smooth = smooth;

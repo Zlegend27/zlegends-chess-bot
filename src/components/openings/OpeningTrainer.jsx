@@ -13,7 +13,8 @@ import { loadSetting, saveSetting } from "../../utils/storage";
 import { getUiTheme } from "../../utils/uiTheme";
 import { dueReviews, replyShares, nodeAt, scenarios } from "../../utils/openingTrainer";
 import { engineAt, loadCourseData, loadProgress, lineProgress, loadReviews, movesText, Ring } from "./shared";
-import PixelAvatar, { ZPAL, ZPIX } from "../PixelAvatar";
+import BackLink from "../BackLink";
+import OpeningTabs from "./OpeningTabs";
 import OpeningSession from "./OpeningSession";
 
 const STEPS = [
@@ -104,7 +105,7 @@ export default function OpeningTrainer({ sweetheart, pieceSetId, back = null, on
     const stepInfo = (id) => (id === "quiz" && p?.quiz != null ? `Best ${p.quiz}%` : id === "scenarios" && scenCount ? `${p?.scenarios?.length ?? 0} of ${scenCount} done` : STEPS.find((s) => s.id === id).text);
     return (
       <div className="flex w-full max-w-md flex-col gap-3">
-        <button onClick={() => setCourseId(null)} className={`-my-2 min-h-11 self-start border-0 bg-transparent p-0 text-sm font-bold ${T.dimText} ${focus}`}>← Opening Trainer</button>
+        <BackLink onClick={() => setCourseId(null)} sweetheart={sweetheart} className="-my-2">Opening Trainer</BackLink>
         <section className={`grid grid-cols-[120px_1fr] items-center gap-4 rounded-2xl border p-4 ${T.cardBorder} ${T.panelBg} backdrop-blur-sm`}>
           {eng && <MiniBoard fen={eng.fen()} colors={colors} pieceImgSrc={pieceImgSrc} size={120} flipped={course.side === "black"} label={`${course.name} position`} />}
           <div className="min-w-0">
@@ -118,7 +119,7 @@ export default function OpeningTrainer({ sweetheart, pieceSetId, back = null, on
           <div className="flex gap-2" role="tablist" aria-label="Line">
             {course.lines.map((l) => (
               <button key={l.id} role="tab" aria-selected={l.id === line.id} onClick={() => setLineId(l.id)}
-                className={`flex-1 rounded-xl border px-2 py-2.5 text-sm font-bold ${l.id === line.id ? "border-cyan bg-cyan/10 text-paper" : `${T.cardBorder} bg-black/25 ${T.dimText}`} ${focus}`}>
+                className={`flex-1 rounded-xl border px-2 py-2.5 text-sm font-bold ${l.id === line.id ? `border-[var(--cyan)] bg-[var(--cyan)]/10 ${T.ink}` : `${T.cardBorder} ${T.well} ${T.dimText}`} ${focus}`}>
                 {l.name}
               </button>
             ))}
@@ -133,7 +134,7 @@ export default function OpeningTrainer({ sweetheart, pieceSetId, back = null, on
               return (
                 <button key={s.id} onClick={() => setSession({ mode: s.id })}
                   className={`grid grid-cols-[40px_1fr_auto] items-center gap-3 rounded-2xl border p-3 text-left transition hover:-translate-y-0.5 ${st === "now" ? "border-yellow/70 shadow-[0_8px_24px_rgba(245,217,62,.12)]" : T.cardBorder} ${T.panelBg} ${focus}`}>
-                  <span className={`grid size-10 place-items-center rounded-xl text-base ${st === "done" ? "bg-cyan text-[#0b1a2a]" : st === "now" ? "bg-yellow text-[#2a2208]" : "bg-white/10 text-paper"}`} style={{ fontFamily: "var(--font-display)" }}>{st === "done" ? "✓" : i + 1}</span>
+                  <span className={`grid size-10 place-items-center rounded-xl text-base ${st === "done" ? "bg-[var(--cyan)] text-[var(--void)]" : st === "now" ? "bg-yellow text-[#2a2208]" : `bg-[var(--white)]/10 ${T.ink}`}`} style={{ fontFamily: "var(--font-display)" }}>{st === "done" ? "✓" : i + 1}</span>
                   <span className="min-w-0">
                     <b className={`block text-sm ${T.ink}`} style={{ fontFamily: "var(--font-display)" }}>{s.name}</b>
                     <small className={`text-xs ${T.dimText}`}>{stepInfo(s.id)}</small>
@@ -149,7 +150,7 @@ export default function OpeningTrainer({ sweetheart, pieceSetId, back = null, on
                 {chart.map((r) => (
                   <div key={r.san} className="mt-2 grid grid-cols-[64px_1fr_40px] items-center gap-2 text-[13px]">
                     <span className={T.ink} style={{ fontFamily: "var(--font-mono)" }}>{r.san}</span>
-                    <span className="h-2 rounded-full bg-white/10"><span className="block h-2 rounded-full bg-gradient-to-r from-violet to-magenta" style={{ width: `${Math.round(r.share * 100)}%` }} /></span>
+                    <span className="h-2 rounded-full bg-[var(--white)]/10"><span className="block h-2 rounded-full bg-gradient-to-r from-[var(--violet)] to-[var(--magenta)]" style={{ width: `${Math.round(r.share * 100)}%` }} /></span>
                     <span className={`text-right ${T.dimText}`}>{Math.round(r.share * 100)}%</span>
                   </div>
                 ))}
@@ -162,7 +163,7 @@ export default function OpeningTrainer({ sweetheart, pieceSetId, back = null, on
               <div className="mt-3 flex gap-2" role="radiogroup" aria-label="Level">
                 {LEVELS.map((l) => (
                   <button key={l.id} role="radio" aria-checked={l.id === level} onClick={() => pickLevel(l.id)}
-                    className={`flex-1 rounded-xl border px-1 py-2 text-sm font-bold ${l.id === level ? "border-yellow bg-yellow/10" : `${T.cardBorder} bg-black/25`} ${T.ink} ${focus}`}>
+                    className={`flex-1 rounded-xl border px-1 py-2 text-sm font-bold ${l.id === level ? "border-[var(--yellow)] bg-[var(--yellow)]/10" : `${T.cardBorder} ${T.well}`} ${T.ink} ${focus}`}>
                     {l.name}{p?.practice?.[l.id] ? " ✓" : ""}<small className={`block text-[11px] font-normal ${T.dimText}`}>{l.rating}</small>
                   </button>
                 ))}
@@ -185,27 +186,22 @@ export default function OpeningTrainer({ sweetheart, pieceSetId, back = null, on
   return (
     <div className="flex w-full max-w-md flex-col gap-3">
       {back}
-      <div className="flex items-end justify-between gap-3">
-        <div>
-          <p className={`m-0 text-xs font-bold uppercase tracking-wider ${T.dimText}`}>Learn</p>
-          <h1 className={`m-0 text-[26px] ${T.ink}`} style={{ fontFamily: "var(--font-display)" }}>Opening Trainer</h1>
-        </div>
-        <PixelAvatar rows={ZPIX} pal={ZPAL} size={52} />
-      </div>
+      <h1 className="pageTitle">Opening Trainer</h1>
+      {onLibrary && <OpeningTabs on="courses" onLibrary={onLibrary} sweetheart={sweetheart} />}
 
       <button disabled={!due.length} onClick={() => setSession({ mode: "review" })}
-        className={`flex items-center gap-3 rounded-2xl border border-yellow/45 bg-gradient-to-br from-yellow/15 to-magenta/10 px-4 py-3 text-left disabled:cursor-default ${focus}`}>
+        className={`flex items-center gap-3 rounded-2xl border border-[var(--yellow)]/45 bg-[var(--panel)] bg-gradient-to-br from-yellow/15 to-magenta/10 px-4 py-3 text-left disabled:cursor-default ${focus}`}>
         <span>
           <b className={`block text-sm ${T.ink}`} style={{ fontFamily: "var(--font-display)" }}>Daily review</b>
           <span className={`text-xs ${T.dimText}`}>{due.length ? "Moves you keep missing come back here" : "Nothing due. Moves you miss come back here."}</span>
         </span>
-        <span className="ml-auto text-2xl text-yellow" style={{ fontFamily: "var(--font-display)" }}>{due.length}</span>
+        <span className="ml-auto text-2xl text-[var(--yellow)]" style={{ fontFamily: "var(--font-display)" }}>{due.length}</span>
       </button>
 
-      <div className="flex gap-1 rounded-full border border-white/15 bg-black/30 p-1" role="tablist" aria-label="Side">
+      <div className={`flex gap-1 rounded-full border ${T.cardBorder} ${T.well} p-1`} role="tablist" aria-label="Side">
         {["white", "black"].map((s) => (
           <button key={s} role="tab" aria-selected={side === s} onClick={() => pickSide(s)}
-            className={`flex-1 rounded-full border-0 py-2 text-sm font-bold ${side === s ? "bg-paper text-void" : `bg-transparent ${T.dimText}`} ${focus}`}>
+            className={`flex-1 rounded-full border-0 py-2 text-sm font-bold ${side === s ? "bg-[var(--white)] text-[var(--panel)]" : `bg-transparent ${T.dimText}`} ${focus}`}>
             As {s === "white" ? "White" : "Black"}
           </button>
         ))}
@@ -215,15 +211,6 @@ export default function OpeningTrainer({ sweetheart, pieceSetId, back = null, on
         {COURSES.filter((c) => c.side === side).map((c) => <CourseTile key={c.id} course={c} progress={progress} colors={colors} pieceImgSrc={pieceImgSrc} T={T} focus={focus} onOpen={openCourse} />)}
       </div>
 
-      {/* The old Openings Library lives here now: every named opening, to
-          look up, play through or be quizzed on. */}
-      {onLibrary && (
-        <button onClick={onLibrary}
-          className={`rounded-2xl border ${T.cardBorder} ${T.panelBg} px-4 py-3 text-left transition hover:-translate-y-0.5 ${focus}`}>
-          <b className={`block text-sm ${T.ink}`} style={{ fontFamily: "var(--font-display)" }}>Looking for another opening?</b>
-          <span className={`text-xs ${T.dimText}`}>Browse the full openings library: the Italian, Sicilian, Ruy Lopez and more.</span>
-        </button>
-      )}
     </div>
   );
 }
@@ -294,7 +281,7 @@ function CourseTile({ course, progress, colors, pieceImgSrc, T, focus, onOpen })
   const value = Math.max(...course.lines.map((l) => lineProgress(progress[`${course.id}/${l.id}`])));
   return (
     <button onClick={() => onOpen(course.id)}
-      className={`flex flex-col gap-2 rounded-2xl border p-2.5 text-left transition hover:-translate-y-0.5 hover:border-cyan/60 ${T.cardBorder} ${T.panelBg} ${focus}`}>
+      className={`flex flex-col gap-2 rounded-2xl border p-2.5 text-left transition hover:-translate-y-0.5 hover:border-[var(--cyan)]/60 ${T.cardBorder} ${T.panelBg} ${focus}`}>
       <span className="relative block">
         {fen && <MiniBoard fen={fen} colors={colors} pieceImgSrc={pieceImgSrc} size={148} flipped={course.side === "black"} label={`${course.name} position`} />}
         <span className="absolute right-1.5 bottom-1.5"><Ring value={value} /></span>
@@ -303,7 +290,7 @@ function CourseTile({ course, progress, colors, pieceImgSrc, T, focus, onOpen })
       <span className={`text-[11px] ${T.dimText}`} style={{ fontFamily: "var(--font-mono)" }}>{movesText(rootMoves)}</span>
       {course.lines.length > 1 && (
         <span className="flex flex-wrap gap-1">
-          {course.lines.slice(1).map((l) => <span key={l.id} className="rounded-full border border-cyan/30 bg-cyan/10 px-2 py-0.5 text-[10.5px] font-bold text-cyan">{l.name}</span>)}
+          {course.lines.slice(1).map((l) => <span key={l.id} className="rounded-full border border-[var(--cyan)]/30 bg-[var(--cyan)]/10 px-2 py-0.5 text-[10.5px] font-bold text-[var(--cyan)]">{l.name}</span>)}
         </span>
       )}
     </button>

@@ -189,16 +189,16 @@ function answerCaptureAt(engine, { square, piece }) {
 
 function answerIsCapture(engine, { spec }) {
   if (!spec || (!spec.to && !spec.castle)) {
-    return 'Tell me the move you\'re thinking of — for example, "if I play knight to e5, is that a capture?"';
+    return 'Tell me the move you\'re thinking of, for example, "if I play knight to e5, is that a capture?"';
   }
   const matches = matchMoves(engine, spec);
   if (matches.length === 0) return "That move isn't legal right now, so no.";
   const caps = matches.filter(x => isCapSan(x.san));
   if (caps.length === matches.length) {
     const victim = victimOf(engine, matches[0]);
-    return `Yes — ${sanToSpeech(matches[0].san)} captures ${victim}.`;
+    return `Yes, ${sanToSpeech(matches[0].san)} captures ${victim}.`;
   }
-  if (caps.length === 0) return `No — ${sanToSpeech(matches[0].san)} doesn't capture anything.`;
+  if (caps.length === 0) return `No, ${sanToSpeech(matches[0].san)} doesn't capture anything.`;
   /* mixed (two same-type pieces, only one path captures) */
   return matches.map(x =>
     `${sanToSpeech(x.san)} from ${sqName(x.from64)} ${isCapSan(x.san) ? `captures ${victimOf(engine, x)}` : "is not a capture"}`
@@ -214,14 +214,14 @@ function answerLegality(engine, { spec }) {
   if (!spec || (!spec.to && !spec.castle)) return "Tell me the move and I'll check it.";
   const matches = matchMoves(engine, spec);
   if (spec.castle) {
-    if (matches.length === 0) return "No — you can't castle right now.";
+    if (matches.length === 0) return "No, you can't castle right now.";
     const sides = matches.map(x => (fileOf(M64TO120[x.to64]) === 6 ? "kingside" : "queenside"));
-    return sides.length === 2 ? "Yes — you can castle on either side."
-      : `Yes — you can castle ${sides[0]}.`;
+    return sides.length === 2 ? "Yes, you can castle on either side."
+      : `Yes, you can castle ${sides[0]}.`;
   }
-  if (matches.length === 0) return "No — that's not legal right now.";
+  if (matches.length === 0) return "No, that's not legal right now.";
   const cap = isCapSan(matches[0].san) ? `, and it captures ${victimOf(engine, matches[0])}` : "";
-  return `Yes — ${sanToSpeech(matches[0].san)} is legal${cap}.`;
+  return `Yes, ${sanToSpeech(matches[0].san)} is legal${cap}.`;
 }
 
 export function answerQuestion(engine, q) {
@@ -248,7 +248,7 @@ export function describeStanding(engine, playerColor) {
   else if (cp > -40) phrase = "The game is roughly equal.";
   else if (cp > -120) phrase = "You're slightly worse.";
   else if (cp > -300) phrase = "You're clearly worse.";
-  else if (cp > -700) phrase = "You're losing — look for chances to complicate.";
+  else if (cp > -700) phrase = "You're losing: look for chances to complicate.";
   else phrase = "You're in serious trouble.";
 
   const byColor = piecesByColor(engine);
@@ -265,7 +265,7 @@ export function describeStanding(engine, playerColor) {
 
 export function describeThreats(engine) {
   if (engine.inCheckNow()) {
-    return `Yes — ${colorName(engine.getSide())}'s king is in check right now.`;
+    return `Yes, ${colorName(engine.getSide())}'s king is in check right now.`;
   }
   const kingSq = piecesByColor(engine)[engine.getSide()][WK]?.[0];
   return `Your king on ${kingSq !== undefined ? sqName(kingSq) : "?"} is not in check.`;

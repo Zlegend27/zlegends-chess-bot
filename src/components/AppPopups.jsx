@@ -96,7 +96,7 @@ export default function AppPopups({ sweetheart, chooseTheme, sfxOn, toggleSfx, b
               <span aria-hidden="true">⚙</span>
               Settings
             </div>
-            <div className="rows" style={{ maxHeight: "none" }}>
+            <div className="rows" style={{ maxHeight: "none", fontFamily: "inherit" }}>
               <div style={{ cursor: "pointer", padding: "8px 2px", borderBottom: "1px solid #8B2FC92E", display: "flex", alignItems: "center", gap: 10 }} role="button" tabIndex={0}
                 onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setSettingsOpen(false); setPieceDesignsOpen(true); } }}
                 onClick={() => { setSettingsOpen(false); setPieceDesignsOpen(true); }}>
@@ -127,7 +127,7 @@ export default function AppPopups({ sweetheart, chooseTheme, sfxOn, toggleSfx, b
                 <div>
                   <div style={{ fontWeight: 700 }}>Eval Bar</div>
                   <div style={{ fontSize: 11, opacity: 0.75 }}>
-                    {hideEvalBar ? "Hidden — bigger board on mobile" : "Shown next to the board"}
+                    {hideEvalBar ? "Hidden, for a bigger board" : "Shown next to the board"}
                   </div>
                 </div>
                 <button
@@ -181,7 +181,7 @@ export default function AppPopups({ sweetheart, chooseTheme, sfxOn, toggleSfx, b
             <div className="boxHead" style={{ display: "flex", alignItems: "center", gap: 8 }}>
               Piece Designs
             </div>
-            <div className="rows" style={{ maxHeight: "none", display: "flex", flexDirection: "column", gap: 10 }}>
+            <div className="rows" style={{ maxHeight: "none", fontFamily: "inherit", display: "flex", flexDirection: "column", gap: 10 }}>
               {PIECE_SETS.map(set => (
                 <button key={set.id} type="button" className="pickRow" aria-pressed={set.id === pieceSetId}
                   style={{ border: set.id === pieceSetId ? "1px solid #F5D93E" : undefined }}
@@ -200,7 +200,7 @@ export default function AppPopups({ sweetheart, chooseTheme, sfxOn, toggleSfx, b
             <div className="boxHead" style={{ display: "flex", alignItems: "center", gap: 8 }}>
               Board Color
             </div>
-            <div className="rows" style={{ maxHeight: "none", display: "flex", flexDirection: "column", gap: 10 }}>
+            <div className="rows" style={{ maxHeight: "none", fontFamily: "inherit", display: "flex", flexDirection: "column", gap: 10 }}>
               {BOARD_COLORS.map(bc => (
                 <button key={bc.id} type="button" className="pickRow" aria-pressed={bc.id === boardColorId}
                   style={{ border: bc.id === boardColorId ? "1px solid #F5D93E" : undefined }}

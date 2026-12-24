@@ -162,3 +162,16 @@ export const ZBLINDFOLD = (() => {
   for (const [y, x] of [[15, 24], [16, 25], [17, 25], [17, 26], [18, 26]]) rows[y][x] = "B";
   return rows.slice(3, 23).map((r) => r.slice(6, 26).join(""));
 })();
+
+/* No-Look Chess's icon on Play: the same face with a plain red cloth
+   mask tied over his eyes. Our own mask, on purpose: no horns, no emblem,
+   nothing taken from anyone's character. */
+export const ZREDMASK_PAL = { ...ZPAL, L: "#E23A4E", B: "#B01029", D: "#6E0A1C" };
+export const ZREDMASK = (() => {
+  const rows = ZPIX.map((r) => [...r]);
+  for (let x = 8; x <= 23; x++) {
+    for (const [y, c] of [[13, "L"], [14, "B"], [15, "B"], [16, "B"], [17, "D"]]) if (rows[y][x] !== ".") rows[y][x] = c;
+  }
+  for (const [y, x] of [[14, 24], [15, 24], [15, 25], [16, 25], [16, 26], [17, 26], [17, 27], [18, 25], [19, 26]]) rows[y][x] = "B";
+  return rows.slice(3, 24).map((r) => r.slice(6, 28).join(""));
+})();

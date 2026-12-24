@@ -2,9 +2,10 @@
    and playing at it, the bot searches at full strength and stays one of this
    player's typical mistakes ahead in position, and at least even in material.
    Below that it stops being human and plays the engine's best moves until
-   it's back in front. Mid-game (design 4) that bar drops below level for a
-   while, so the player gets ahead and he wins it back late. The numbers come from 1,500 real games and from simulated
-   games in scripts/review-lab/rankbot-sim.mjs. */
+   it's back in front. Mid-game (design 5) he puts on a show: he makes the
+   mistakes a person makes until the player is clearly winning, lets them
+   enjoy it, then takes it back. The numbers come from 1,500 real games and
+   from simulated games in scripts/review-lab (rankbot-maia-sim.mjs). */
 import { MATE_EVAL } from "./reviewScoring.js";
 
 const START_MISTAKE = 38;
@@ -40,20 +41,54 @@ const CLOSE_PLY_MAX = 100;
 const OPENING_PLIES = 20;
 const OPENING_FLOOR = -10;
 const OPENING_GIVE = 40;
-/* Design 4, the comeback (2026-12-14, owner approved): the ragebait
-   moment is a player who was winning and still lost. So from move 15
-   until a few moves before he closes the game out, his bar drops below
-   level: the player may get ahead by up to two of their own typical
-   mistakes (capped at 3 pawns), even a pawn up on the board. Then the bar
-   goes back to a step ahead, he plays his best and takes it back. In 48
-   simulated games (scripts/review-lab/rankbot-sim.mjs "comeback-2") the
-   games where the player was clearly winning went from 25% to 50%, and
-   he still won about 90%. */
-const SWING_FROM_PLY = 30;
-const SWING_ENDS_BEFORE_CLOSE = 12;
-const SWING_DEPTH = 2;
-const SWING_MAX_CP = 300;
-const SWING_MATERIAL = -1;
+/* Design 5, the show (2026-12-23). The ragebait moment is a player who was
+   winning and still lost. Design 4 only allowed a lead: it lowered his bar
+   and waited, but by move 15 he was usually so far ahead that nothing he was
+   willing to play gave it back. The player was 1.5 pawns up in 3% of 120
+   simulated games, and never by more than 0.8 in real ones. So now he works
+   toward the player's lead. From around move 9 he picks, out of the moves a
+   person of the player's own level would play, the ones that hand the game
+   over. Once the player has been ahead for a few turns, he takes it back. */
+const SHOW_PLY_MIN = 16;
+const SHOW_PLY_MAX = 24;
+const SHOW_TURNS_MIN = 4;
+const SHOW_TURNS_MAX = 7;
+/* The lead the player is given, in steps: enough to feel won, and smaller
+   for a strong player, who would really win from it. */
+const SHOW_DEPTH = 6;
+const SHOW_MIN_CP = 200;
+const SHOW_MAX_CP = 500;
+/* The show counts as reached at this share of that lead. */
+const SHOW_REACHED = 0.7;
+/* He may land a little past the target, never far past it. */
+const SHOW_SLACK = 1.25;
+/* A show that hasn't worked gets this many plies past his usual closing move. */
+const SHOW_OVERTIME = 20;
+/* Turns of trying before he cares as much about the lead as he ever will. */
+const SHOW_URGENT_AFTER = 8;
+/* A move counts as human if people play it this often here. */
+const HUMAN_CHANCE = 0.03;
+/* How much the most human move is preferred, calm and urgent. Lower means
+   less. */
+const HUMAN_PULL = 0.5;
+const URGENT_PULL = 0.2;
+/* What a move is worth to him when it doesn't move the lead at all. */
+const STILL_VALUE = 0.12;
+/* When he needs good moves (behind, or finishing a game), he picks the most
+   human and awkward of the ones this close to the best. */
+const SOUND_GIVE = 25;
+/* A jump back of more plies than this isn't a takeback but another game. */
+const TAKEBACK_PLIES = 12;
+/* His thinking time. People answer the obvious at once and stop to think
+   when there's a real choice, or when the game has just turned. A steady
+   beat is one of the things that gives a bot away. */
+const OPENING_THINK = [500, 1300];
+const OBVIOUS_THINK = [450, 1000];
+const CHOICE_THINK = [900, 2600];
+const SHOCK_THINK = 900;
+const MAX_THINK_MS = 3500;
+const OBVIOUS_CHANCE = 0.7;
+const SHOCK_CP = 150;
 const ENDGAME_PIECES = 6;
 const TRAP_WEIGHT = 1;
 const SLOW_SEARCH_MS = 2500;
@@ -68,6 +103,8 @@ const POTENTIAL_MARGIN = 200;
 /* The bot plays as someone slightly better than that. */
 const BOT_ELO_EDGE = 100;
 
+const between = (random, min, max) => min + Math.floor(random() * (max - min));
+
 export const newGameState = ({ recent = [], peakElo = 0, pace = 1 } = {}, random = Math.random) => ({
   recent,
   peakElo,
@@ -75,7 +112,19 @@ export const newGameState = ({ recent = [], peakElo = 0, pace = 1 } = {}, random
   expected: null,
   expectedPly: null,
   lastPly: 0,
-  closePly: CLOSE_PLY_MIN + Math.floor(random() * (CLOSE_PLY_MAX - CLOSE_PLY_MIN)),
+  closePly: between(random, CLOSE_PLY_MIN, CLOSE_PLY_MAX),
+  showPly: between(random, SHOW_PLY_MIN, SHOW_PLY_MAX),
+  /* Turns the player still gets to be ahead for. The show is over at 0. */
+  showTurns: between(random, SHOW_TURNS_MIN, SHOW_TURNS_MAX),
+  /* Turns he has been trying to hand the lead over. */
+  showTries: 0,
+  /* The player's best lead this game and the move it came on, and which of
+     the two turning points he has already remarked on. */
+  peak: { lead: 0, move: 0 },
+  said: { ahead: false, turned: false },
+  /* Positions he has already left behind, so he doesn't repeat a won game
+     into a draw. */
+  seen: [],
 });
 
 /** The player's average mistake, leaving out their worst moves. Early on,
@@ -109,6 +158,42 @@ export function learnFromMove(state, best, ply) {
   return cost;
 }
 
+/** Whether `ply` belongs to another game than the last move he made. Taking
+ *  moves back doesn't start one, or each takeback would earn a fresh show. */
+export const isNewGame = (state, ply) => ply < state.lastPly && (ply <= 1 || state.lastPly - ply > TAKEBACK_PLIES);
+
+/** Follows who is winning, from his score `best`. Returns "ahead" the first
+ *  time the player is clearly winning, "turned" the first time he has won it
+ *  back after that, and null the rest of the time. */
+export function noteTurn(state, best, step, ply) {
+  if (-best > state.peak.lead) state.peak = { lead: -best, move: Math.floor(ply / 2) + 1 };
+  if (!state.said.ahead && best <= -SHOW_REACHED * showLead(step)) {
+    state.said = { ahead: true, turned: false };
+    return "ahead";
+  }
+  if (state.said.ahead && !state.said.turned && best >= step) {
+    state.said = { ahead: true, turned: true };
+    return "turned";
+  }
+  return null;
+}
+
+/** The move the player was winning by most on, or null if they never clearly
+ *  were. */
+export const lostLeadMove = (state) => (state?.said.ahead ? state.peak.move : null);
+
+/** How long he should seem to think, in ms. `topChance` is how sure a person
+ *  would be of the move here (0 to 1), `swing` how far the player's last move
+ *  changed the game. */
+export function thinkTimeFor({ ply, options, topChance, swing }, random = Math.random) {
+  const within = ([min, max], share) => min + (max - min) * share;
+  if (isOpening(ply)) return Math.round(within(OPENING_THINK, random()));
+  const shock = swing >= SHOCK_CP ? SHOCK_THINK * random() : 0;
+  if (options <= 1 || topChance >= OBVIOUS_CHANCE) return Math.round(within(OBVIOUS_THINK, random()) + shock);
+  const doubt = 1 - (topChance ?? 0.5);
+  return Math.round(Math.min(MAX_THINK_MS, within(CHOICE_THINK, random() * (0.4 + 0.6 * doubt)) + shock));
+}
+
 export const isTrusted = (state) => state.recent.length >= TRUSTED_MOVES;
 
 export const stepFor = (mistake) => Math.max(MIN_STEP, Math.min(MAX_STEP, mistake * STEP_PER_MISTAKE));
@@ -132,52 +217,93 @@ export function nextPace(pace, searchMs) {
 
 export const isClosing = (ply, closePly, pieces) => ply >= closePly || pieces <= ENDGAME_PIECES;
 
-export const isOpening = (ply) => ply < OPENING_PLIES;
+const isOpening = (ply) => ply < OPENING_PLIES;
 
-/** Where the game is for his rules: "opening", "comeback" (the window where
- *  the player may get ahead) or "middle". */
-export function phaseFor(ply, closePly) {
-  if (isOpening(ply)) return "opening";
-  if (ply >= SWING_FROM_PLY && ply < closePly - SWING_ENDS_BEFORE_CLOSE) return "comeback";
-  return "middle";
+/** The lead the show gives this player, in centipawns. */
+export const showLead = (step) => Math.max(SHOW_MIN_CP, Math.min(SHOW_MAX_CP, SHOW_DEPTH * step));
+
+/** Where the game is for his rules: "opening", "show" (the player is meant to
+ *  get ahead), "middle" (he keeps a step ahead, or wins it back) or
+ *  "closing". */
+export function phaseFor(ply, state, pieces) {
+  const showOn = state.showTurns > 0;
+  if (isClosing(ply, state.closePly + (showOn ? SHOW_OVERTIME : 0), pieces)) return "closing";
+  if (ply >= state.showPly) return showOn ? "show" : "middle";
+  return isOpening(ply) ? "opening" : "middle";
 }
-/* Older callers passed `true` for the opening. */
-const phaseOf = (phase) => (phase === true ? "opening" : phase || "middle");
 
-/** The lead he has to keep: a step; about level in the opening; in the
- *  comeback window, up to two steps behind. */
+/** Notes how the show is going: a turn the player spent clearly ahead, or
+ *  another one spent trying to get them there. */
+export function countShowTurn(state, best, step) {
+  if (best <= -SHOW_REACHED * showLead(step)) state.showTurns--;
+  else state.showTries++;
+}
+
+/** The score he steers toward, from his side: level in the opening, a step
+ *  ahead in the middle, and the player's lead in the show. */
+export function targetFor(step, phase) {
+  if (phase === "show") return -showLead(step);
+  return phase === "opening" ? 0 : step;
+}
+
+/** The lead he has to keep: a step, about level in the opening, or in the
+ *  show as far behind as the player's lead is meant to go. */
 export function barFor(step, phase = "middle") {
-  const p = phaseOf(phase);
-  if (p === "opening") return OPENING_FLOOR;
-  if (p === "comeback") return -Math.min(SWING_MAX_CP, SWING_DEPTH * step);
+  if (phase === "opening") return OPENING_FLOOR;
+  if (phase === "show") return -SHOW_SLACK * showLead(step);
   return step;
 }
-/** Material he must keep: even, or a pawn down in the comeback window. */
-const materialFloor = (phase) => (phaseOf(phase) === "comeback" ? SWING_MATERIAL : 0);
 
-/** Behind his bar in position or in material, even after the engine's best line. */
-export const isLeadLost = (best, step, phase = "middle") => best.score < barFor(step, phase) || best.material < materialFloor(phase);
+/** Behind his bar in position or (outside the show) in material, even after
+ *  the engine's best line. */
+export const isLeadLost = (best, step, phase = "middle") => best.score < barFor(step, phase) || (phase !== "show" && best.material < 0);
+
+/** The good moves, for when he can't afford a loose one: close to the best,
+ *  and no worse in material. A mate is always played. */
+export function soundOptions(lines) {
+  const best = lines[0];
+  if (best.score >= MATE_EVAL) return [best];
+  return lines.filter((l) => l.score >= best.score - SOUND_GIVE && l.material >= Math.min(0, best.material));
+}
+
+/** Which of `chances` ({ uci: chance }) a person would really play here. */
+export const humanMoves = (chances) => {
+  const least = Math.min(HUMAN_CHANCE, Math.max(...Object.values(chances)));
+  return Object.keys(chances).filter((uci) => chances[uci] >= least);
+};
+
+/** How strongly he prefers the most human move. It fades while a show isn't
+ *  working, so he settles for a rarer mistake. */
+export const humanPull = (showTries) => HUMAN_PULL - (HUMAN_PULL - URGENT_PULL) * Math.min(1, showTries / SHOW_URGENT_AFTER);
+
+/** How much he wants to play a move: how human it is (`share`, against the
+ *  most likely move), and how far it brings the game toward `target`. `reply`
+ *  is what the player is expected to lose answering, since a gift they won't
+ *  spot gives nothing. */
+export function steerValue(option, best, target, share, pull, reply = 0) {
+  const lands = Math.max(target, option.score + reply);
+  const progress = best <= target ? 0 : Math.max(0, best - lands) / (best - target);
+  return share ** pull * (STILL_VALUE + progress);
+}
 
 /** The moves worth choosing between, out of `lines` ({ uci, score, material },
  *  best first). With the lead lost, only the engine's move. Otherwise anything
  *  that keeps him a step ahead and at least even in material, leaving only
  *  moves near the bottom of that range, so a big lead comes down. It comes
  *  down in part per move, so no one move looks like a gift. `hangs(uci)` rules
- *  out moves that leave a whole piece for free. In the comeback window the
- *  same rules run against a bar below level (see barFor). */
+ *  out moves that leave a whole piece for free. */
 export function optionsFor(lines, step, hangs, phase = "middle") {
   const best = lines[0];
   if (best.score >= MATE_EVAL || isLeadLost(best, step, phase)) return [best];
-  if (phaseOf(phase) === "opening") {
+  if (phase === "opening") {
     /* Any sound move close to the best one, best first: the most human of
        them gets played, not the weakest. */
     const floor = Math.max(OPENING_FLOOR, best.score - OPENING_GIVE);
     return lines.filter((l, i) => i === 0 || (l.score >= floor && l.material >= 0 && !hangs(l.uci)));
   }
   const bar = barFor(step, phase);
-  const minMaterial = materialFloor(phase);
   const floor = Math.max(bar, best.score - Math.max(MIN_GIVE_BACK, GIVE_BACK_SHARE * (best.score - bar)));
-  const safe = lines.filter((l, i) => i === 0 || (l.score >= floor && l.material >= minMaterial && !hangs(l.uci)));
+  const safe = lines.filter((l, i) => i === 0 || (l.score >= floor && l.material >= 0 && !hangs(l.uci)));
   const lowest = safe[safe.length - 1].score;
   const reach = Math.max(30, step / 2);
   return safe.filter((l) => l.score <= lowest + reach);

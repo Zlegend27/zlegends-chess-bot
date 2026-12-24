@@ -10,15 +10,16 @@ import { hangingPieces } from "../utils/gradeGame";
 import { PTS } from "../utils/material";
 import { MATE_EVAL } from "../utils/reviewScoring";
 import {
-  barFor, expectedReplyLoss, isClosing, isLeadLost, isTrusted, learnFromMove, levelsFor, mistakeFor, newGameState, nextPace,
-  optionsFor, phaseFor, rankOptions, stepFor,
+  barFor, countShowTurn, expectedReplyLoss, humanMoves, humanPull, isLeadLost, isNewGame, isTrusted, learnFromMove, levelsFor, mistakeFor,
+  newGameState, nextPace, noteTurn, optionsFor, phaseFor, rankOptions, soundOptions, steerValue, stepFor,
+  targetFor, thinkTimeFor,
 } from "../utils/rankBotShadow";
 import { isMaiaReady, maiaChances, warmMaia } from "./maiaEngine";
 import { stockfishAnalyze } from "./stockfishEngine";
 
 /* Saved with every move, so results can be compared across rule changes.
    Raise it when the rules change. */
-const DESIGN_VERSION = 4;
+const DESIGN_VERSION = 5;
 
 const SEARCH_NODES = 90000;
 const SEARCH_LINES = 18;
@@ -27,8 +28,16 @@ const CHECKED_MOVES = 2;
 const TRAP_NODES = 30000;
 const TRAP_LINES = 5;
 const TRAP_OPTIONS = 3;
+/* For human moves the main search didn't list. */
+const EXTRA_NODES = 40000;
 /* Past this, skip the trap search for this move. */
 const TRAP_TIME_LIMIT_MS = 3000;
+/* How much worse than the best move a careful one may turn out on a deeper look. */
+const CAREFUL_SLACK = 45;
+/* The most he gives up to avoid repeating a position. */
+const REPEAT_GIVE = 150;
+/* Behind by more than this, a draw is a good result. */
+const REPEAT_WHEN_BEHIND = -50;
 const REAL_PIECE = 3;
 /* How far along a line to count material. It stops after the opponent's
    move, so a half-finished trade doesn't read as a win. */
@@ -82,10 +91,33 @@ async function trapValues(fen, options, levels, started, pace) {
     const lines = linesFrom(await stockfishAnalyze(after, { nodes: Math.round(TRAP_NODES * pace), multiPv: TRAP_LINES }), after);
     if (!lines.length) continue;
     const asTheyPlay = await maiaChances(after, levels.elo, levels.botElo, replies);
-    const atTheirBest = await maiaChances(after, levels.potential, levels.botElo, replies);
+    const atTheirBest = levels.potential === levels.elo ? asTheyPlay : await maiaChances(after, levels.potential, levels.botElo, replies);
     traps[option.uci] = Math.min(expectedReplyLoss(asTheyPlay, lines), expectedReplyLoss(atTheirBest, lines));
   }
   return traps;
+}
+
+/** What a person of the player's own level would play here, ordered by how
+ *  well each brings the game to `target` in a way the player will find. He
+ *  passes up a mate while there's another human move, or the show never
+ *  happens. */
+async function steerOptions(fen, lines, target, bar, pull, levels, started, pace) {
+  const legal = at(fen).legalMoves().map(uciOf);
+  const chances = await maiaChances(fen, levels.elo, levels.elo, legal);
+  const human = humanMoves(chances);
+  const listed = new Set(lines.map((l) => l.uci));
+  const missing = human.filter((uci) => !listed.has(uci));
+  const extra = missing.length
+    ? linesFrom(await stockfishAnalyze(fen, { nodes: Math.round(EXTRA_NODES * pace), multiPv: missing.length, searchMoves: missing }), fen)
+    : [];
+  const options = [...lines, ...extra].filter((l) => human.includes(l.uci) && l.score >= bar && l.score < MATE_EVAL);
+  if (!options.length) return { options: [lines[0]], ranked: [lines[0]], chances, traps: {} };
+  const best = lines[0].score;
+  const likeliest = Math.max(...options.map((o) => chances[o.uci]));
+  const value = (o, reply) => steerValue(o, best, target, chances[o.uci] / likeliest, pull, reply);
+  const ranked = [...options].sort((a, b) => value(b) - value(a));
+  const traps = await trapValues(fen, ranked.slice(0, TRAP_OPTIONS), { ...levels, potential: levels.elo }, started, pace);
+  return { options, chances, traps, ranked: ranked.slice(0, TRAP_OPTIONS).sort((a, b) => value(b, traps[b.uci]) - value(a, traps[a.uci])) };
 }
 
 /** The first of `ranked` that still holds the lead when searched deeper, if
@@ -108,64 +140,84 @@ async function firstSound(fen, ranked, bar, pace) {
 export async function chooseShadowMove(fen, ply, state) {
   const started = Date.now();
   warmMaia();
-  const lines = linesFrom(await stockfishAnalyze(fen, { nodes: Math.round(SEARCH_NODES * state.pace), multiPv: SEARCH_LINES }), fen);
+  let lines = linesFrom(await stockfishAnalyze(fen, { nodes: Math.round(SEARCH_NODES * state.pace), multiPv: SEARCH_LINES }), fen);
   if (!lines.length) return null;
   const pace = state.pace;
   state.pace = nextPace(pace, Date.now() - started);
-  if (ply < state.lastPly) Object.assign(state, newGameState(state));
+  if (isNewGame(state, ply)) Object.assign(state, newGameState(state));
   state.lastPly = ply;
   const cost = learnFromMove(state, lines[0].score, ply);
   const step = stepFor(mistakeFor(state.recent));
   const levels = levelsFor(state);
-  const closing = isClosing(ply, state.closePly, pieceCount(at(fen)));
-  /* opening, comeback (the player may get ahead) or middle */
-  const phase = phaseFor(ply, state.closePly);
-  const opening = phase === "opening";
+  const pieces = pieceCount(at(fen));
+  const moment = noteTurn(state, lines[0].score, step, ply);
+  if (phaseFor(ply, state, pieces) === "show") countShowTurn(state, lines[0].score, step);
+  const phase = phaseFor(ply, state, pieces);
   const leadLost = isLeadLost(lines[0], step, phase);
 
   const searchMs = Date.now() - started;
-  let pick = lines[0];
-  let mode = closing ? "closing" : "best";
+  let mode = "best";
   let chances = null;
   let traps = {};
   let optionCount = 1;
   let rejected = 0;
-  if (!closing && !leadLost) {
-    const hangs = (uci) => {
-      const probe = at(fen);
-      probe.make(probe.moveFromUci(uci));
-      return Math.max(0, ...Object.values(hangingPieces(probe))) >= REAL_PIECE;
-    };
-    const options = optionsFor(lines, step, hangs, phase);
-    optionCount = options.length;
-    /* Without Maia: the lowest option brings a lead down, but in the opening
-       there's no lead to bring down, so the best move stays first. */
-    let ranked = opening ? options : rankOptions(options, step, null);
-    mode = "human";
-    if (options.length > 1 && !isMaiaReady()) {
-      mode = "maia loading";
-    } else if (options.length > 1) {
-      try {
+  const hangs = (uci) => {
+    const probe = at(fen);
+    probe.make(probe.moveFromUci(uci));
+    return Math.max(0, ...Object.values(hangingPieces(probe))) >= REAL_PIECE;
+  };
+  const careful = leadLost || phase === "closing";
+  /* A move back to a position he has already been in is a step toward a
+     draw. Unless he's clearly worse, he plays on. */
+  const leavesFen = (uci) => { const eng = at(fen); eng.make(eng.moveFromUci(uci)); return eng.fen().split(" ").slice(0, 4).join(" "); };
+  const fresh = lines[0].score > REPEAT_WHEN_BEHIND ? lines.filter((l) => !state.seen.some((s) => s.ply < ply && s.left === leavesFen(l.uci))) : lines;
+  if (fresh.length && fresh[0].score >= lines[0].score - REPEAT_GIVE) lines = fresh;
+  let pick = lines[0];
+  let options = lines;
+  let ranked = lines;
+  /* The lowest score the chosen move may turn out to have. */
+  let bar = barFor(step, phase);
+  try {
+    if (!careful && isMaiaReady()) {
+      const pull = humanPull(phase === "show" ? state.showTries : 0);
+      ({ options, ranked, chances, traps } = await steerOptions(fen, lines, targetFor(step, phase), bar, pull, levels, started, pace));
+      mode = phase === "show" ? "show" : "human";
+    } else {
+      options = careful ? soundOptions(lines) : optionsFor(lines, step, hangs, phase);
+      /* Without Maia: the lowest option brings a lead down, but there's none
+         to bring down in the opening or when he needs the best move. */
+      ranked = careful || phase === "opening" ? options : rankOptions(options, step, null);
+      if (careful) bar = lines[0].score - CAREFUL_SLACK;
+      mode = phase === "closing" ? "closing" : leadLost ? "best" : "human";
+      if (options.length > 1 && !isMaiaReady()) {
+        mode = "maia loading";
+      } else if (options.length > 1) {
         chances = await maiaChances(fen, levels.botElo, levels.potential, options.map((o) => o.uci));
         const likeliest = [...options].sort((a, b) => chances[b.uci] - chances[a.uci]).slice(0, TRAP_OPTIONS);
         traps = await trapValues(fen, likeliest, levels, started, pace);
         ranked = rankOptions(options, step, chances, traps);
-      } catch {
-        chances = null;
-        mode = "maia failed";
       }
     }
-    if (ranked[0] !== lines[0]) {
-      const check = await firstSound(fen, ranked, barFor(step, phase), pace);
-      rejected = check.rejected;
-      pick = check.sound ?? lines[0];
-      if (!check.sound) mode = "best";
-    }
+  } catch {
+    chances = null;
+    options = lines;
+    ranked = lines;
+    mode = "maia failed";
   }
+  optionCount = options.length;
+  if (ranked[0] !== lines[0]) {
+    const check = await firstSound(fen, ranked, bar, pace);
+    rejected = check.rejected;
+    pick = check.sound ?? lines[0];
+    if (!check.sound) mode = "best";
+  }
+  state.seen = [...state.seen.filter((s) => s.ply < ply), { ply, left: leavesFen(pick.uci) }];
   state.expected = pick.score;
   state.expectedPly = ply;
+  const topChance = chances ? Math.max(...Object.values(chances)) : null;
   return {
-    uci: pick.uci, score: pick.score, info: pick.info,
+    uci: pick.uci, score: pick.score, info: pick.info, moment,
+    thinkMs: thinkTimeFor({ ply, options: optionCount, topChance, swing: cost ?? 0 }),
     note: {
       v: DESIGN_VERSION, mode, phase, cost, uci: pick.uci, best: lines[0].uci,
       /* Where the move sat in the engine's list: 1 is its first choice. */
@@ -176,8 +228,10 @@ export async function chooseShadowMove(fen, ply, state) {
       /* Whether Maia3 helped choose this move, and how it read the options. */
       human: chances != null, options: optionCount,
       chance: chances ? Math.round((chances[pick.uci] ?? 0) * 100) : null,
-      topChance: chances ? Math.round(Math.max(...Object.values(chances)) * 100) : null,
+      topChance: topChance != null ? Math.round(topChance * 100) : null,
       trap: traps[pick.uci] != null ? Math.round(traps[pick.uci]) : null,
+      /* How the show went: turns still owed to the player, and turning points. */
+      showTurns: state.showTurns, showTries: state.showTries, moment,
       rejected, pace: Math.round(pace * 100) / 100, searchMs, totalMs: Date.now() - started,
     },
   };
