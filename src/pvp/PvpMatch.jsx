@@ -67,7 +67,7 @@ export default function PvpMatch({ supabase, me, match, pieceSetId, signedIn, on
 
   const playerRow = (player, color) => (
     <div className={"pvpPlayer" + (color === sideToMove && !result ? " toMove" : "")}>
-      <PlayerSprite avatar={player.avatar} discordUrl={player.discordUrl} size={40} />
+      <PlayerSprite avatar={player.avatar} discordUrl={player.discordUrl} playerId={player.id} size={40} />
       <span className="pvpName">{player.name}{player.id === me.id ? " (you)" : ""}{player.elo != null && <span className="pvpElo"> {player.elo}</span>}</span>
       <span className={"pvpClock" + (timeLeft(color) != null && timeLeft(color) < 20_000 ? " low" : "")}>{clockText(timeLeft(color))}</span>
     </div>

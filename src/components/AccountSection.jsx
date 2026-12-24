@@ -7,7 +7,7 @@ import { PROVIDERS, linkProvider, unlinkProvider, takeLinkResult, deleteAccount 
    different email gets connected. */
 const SUPPORT = "support@zlegend2700.com";
 
-export default function AccountSection({ account, onSignIn, onSignOut, T }) {
+export default function AccountSection({ account, onSignIn, onSignOut, onNote, T }) {
   const [busy, setBusy] = useState(null); // provider id being connected or removed
   const [note, setNote] = useState(null); // { ok, text }
   const [removing, setRemoving] = useState(null); // provider id awaiting a second tap
@@ -16,7 +16,8 @@ export default function AccountSection({ account, onSignIn, onSignOut, T }) {
   /* Back from connecting a login: say how it went, once. */
   useEffect(() => {
     const result = takeLinkResult(account);
-    if (result) setNote(result);
+    if (result) { setNote(result); onNote?.(); }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [account]);
 
   const label = "text-xs font-bold uppercase tracking-[0.14em] " + T.dimText;

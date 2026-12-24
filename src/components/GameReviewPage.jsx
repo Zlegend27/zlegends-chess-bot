@@ -6,7 +6,9 @@ import { getUiTheme } from "../utils/uiTheme";
 import { overlayOpen } from "../utils/routes";
 import { loadSetting, saveSetting } from "../utils/storage";
 import { parsePgnHeaders } from "../utils/pgn";
-import { SITES, cleanUsername, parseGameLink, fetchChessComGames, fetchLichessGames, fetchLichessGame, findChessComGame, fetchAccountStats, fetchSpeedGames } from "../utils/gameImport";
+import { SITES, cleanUsername, parseGameLink, fetchChessComGames, fetchLichessGames, fetchLichessGame, findChessComGame, fetchAccountStats, fetchSpeedGames, fetchChessComPlayer } from "../utils/gameImport";
+import AccountAvatar from "./AccountAvatar";
+import { isNotMe, isSameName, rememberNotMe, safePicture } from "../utils/chesscomLink";
 import { GameRow } from "./GameHistoryPage";
 
 /* The last few games sit in the Zlegend2700 tab for a quick review (all of
@@ -221,8 +223,10 @@ function StatsCard({ account, games, rating, site, name, T }) {
  *  this device), or pasted as a PGN, a game link or a .pgn file. `onReview`
  *  (PGN text), `onImport` (a game from a site) and `onOpenSaved` all return
  *  the loader's result, so a problem can be shown here where the player is
- *  looking. On success App.jsx moves to the board. */
-export default function GameReviewPage({ onBack, sweetheart, onReview, onImport, onOpenSaved, onHistory, hasLiveGame, rating }) {
+ *  looking. On success App.jsx moves to the board. A Chess.com player found
+ *  by name shows with their picture and is asked "Is this you?" once;
+ *  `link` is the answer so far and `onLink` saves it. */
+export default function GameReviewPage({ onBack, sweetheart, onReview, onImport, onOpenSaved, onHistory, hasLiveGame, rating, link, onLink }) {
   const T = getUiTheme(sweetheart);
   const [tab, setTab] = useState(() => { const t = loadSetting("reviewSource", "chesscom"); return TABS.some((x) => x.id === t) ? t : "chesscom"; });
   const [names, setNames] = useState(() => ({ chesscom: loadSetting("reviewUser_chesscom", ""), lichess: loadSetting("reviewUser_lichess", "") }));
@@ -231,6 +235,9 @@ export default function GameReviewPage({ onBack, sweetheart, onReview, onImport,
   const [found, setFound] = useState({ chesscom: null, lichess: null });
   /* The account's ratings and record, per site, once a name is found. */
   const [accounts, setAccounts] = useState({ chesscom: null, lichess: null });
+  /* The Chess.com player as they write their name, with their picture. */
+  const [player, setPlayer] = useState(null);
+  const [notMe, setNotMe] = useState(false);
   const [loading, setLoading] = useState(null); // the site being fetched
   /* Once a player's games are showing, the username box tucks away behind a
      search button (true while it's open again to look someone else up). */
@@ -243,6 +250,8 @@ export default function GameReviewPage({ onBack, sweetheart, onReview, onImport,
   const [recentError, setRecentError] = useState(null);
   /* Bumped on every search, so a slow answer to an old one is dropped. */
   const searchRef = useRef(0);
+  const linkRef = useRef(link);
+  linkRef.current = link;
 
   const loadRecent = () => {
     setRecent(null);
@@ -273,7 +282,19 @@ export default function GameReviewPage({ onBack, sweetheart, onReview, onImport,
       saveSetting("reviewUser_" + site, name);
       setNames((n) => ({ ...n, [site]: name }));
       /* A new name: its account stats too (not needed for "show older"). */
-      if (!more) fetchAccountStats(site, name).then((a) => { if (id === searchRef.current && !a.error) setAccounts((x) => ({ ...x, [site]: a })); });
+      if (!more) fetchAccountStats(site, name).then(async (a) => {
+        if (id !== searchRef.current) return;
+        if (!a.error) setAccounts((x) => ({ ...x, [site]: a }));
+        if (site !== "chesscom") return;
+        /* After the stats: Chess.com asks for one request at a time. */
+        const p = await fetchChessComPlayer(name);
+        if (id !== searchRef.current || !p) return;
+        setPlayer(p);
+        setNotMe(isNotMe(name));
+        /* Theirs already, with a new picture on Chess.com: keep up with it. */
+        const mine = linkRef.current;
+        if (mine && isSameName(mine.username, name) && safePicture(p.avatar) !== mine.avatar) onLink(p);
+      });
       setEditing(false);
       setFound((f) => {
         const old = more ? f[site] : null;
@@ -297,7 +318,7 @@ export default function GameReviewPage({ onBack, sweetheart, onReview, onImport,
     if (list.shown < list.games.length) setFound((f) => ({ ...f, [site]: { ...list, shown: list.shown + PAGE } }));
     else search(site, list.name, list.more);
   };
-  const open = (game) => { const r = onImport(game); if (!r.ok) setSiteError(r.error); };
+  const open = (game) => { const r = onImport(game, list.name); if (!r.ok) setSiteError(r.error); };
 
   /* A pasted game is PGN text, a Lichess game link, or a Chess.com game
      link (which can only be looked up among a known player's games). */
@@ -319,7 +340,7 @@ export default function GameReviewPage({ onBack, sweetheart, onReview, onImport,
       r = { ok: false, error: "A Chess.com link only works once we know whose game it is. Open the Chess.com tab, enter the username, and pick the game from the list." };
     } else {
       const got = await findChessComGame(link.id, cleanUsername(names.chesscom));
-      r = got.game ? onImport(got.game) : { ok: false, error: got.error };
+      r = got.game ? onImport(got.game, cleanUsername(names.chesscom)) : { ok: false, error: got.error };
     }
     setFetching(false);
     if (!r.ok) setError(r.error);
@@ -342,6 +363,9 @@ export default function GameReviewPage({ onBack, sweetheart, onReview, onImport,
   const card = `w-full max-w-md rounded-2xl border ${T.cardBorder} ${T.panelBg} p-4 backdrop-blur-sm`;
   const site = tab === "chesscom" || tab === "lichess" ? tab : null;
   const list = site ? found[site] : null;
+  /* The player on screen, if they're on Chess.com and their profile came back. */
+  const face = site === "chesscom" && list && isSameName(player?.username, list.name) ? player : null;
+  const speeds = face ? (accounts.chesscom?.ratings ?? []).filter((r) => r.games).sort((a, b) => b.games - a.games).slice(0, 2) : [];
 
   return (
     <div className="root hub">
@@ -373,11 +397,28 @@ export default function GameReviewPage({ onBack, sweetheart, onReview, onImport,
           <>
             {list && !editing && (
               <div className="flex items-center justify-between gap-2">
-                <h2 className={"m-0 text-base font-bold " + T.ink}>{list.name}&apos;s games</h2>
+                {face ? (
+                  <div className="flex min-w-0 items-center gap-3">
+                    <AccountAvatar profile={{ name: face.username, avatarUrl: safePicture(face.avatar) }} size={56} />
+                    <div className="min-w-0">
+                      <h2 className={"m-0 truncate text-lg font-bold " + T.ink}>{face.username}</h2>
+                      {speeds.length > 0 && <div className={"text-[13px] " + T.dimText}>{speeds.map((r) => `${r.rating} ${r.label}`).join(" · ")}</div>}
+                    </div>
+                  </div>
+                ) : <h2 className={"m-0 text-base font-bold " + T.ink}>{list.name}&apos;s games</h2>}
                 <button type="button" onClick={() => setEditing(true)} aria-label={`Look up another ${SITES[site].label} username`} title="Another username"
                   className={`flex size-11 items-center justify-center rounded-lg border ${T.cardBorder} bg-transparent ${T.interactiveText} focus-visible:outline-none focus-visible:ring-2 ${T.ring}`}>
                   <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M15.5 14h-.79l-.28-.27A6.47 6.47 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z" /></svg>
                 </button>
+              </div>
+            )}
+            {face && !editing && !link && !notMe && (
+              <div className="flex flex-col gap-2" role="group" aria-labelledby="isThisYou">
+                <h3 id="isThisYou" className={"m-0 text-[15px] font-bold " + T.ink}>Is this you?</h3>
+                <div className="flex gap-2">
+                  <button type="button" className="btn gold" style={{ flex: 1 }} onClick={() => onLink(face)}>That&apos;s me</button>
+                  <button type="button" className="btn ghost" style={{ flex: 1 }} onClick={() => { rememberNotMe(face.username); setNotMe(true); }}>Just looking</button>
+                </div>
               </div>
             )}
             {(!list || editing) && <form className="flex flex-col gap-2" onSubmit={(e) => { e.preventDefault(); search(site, names[site]); }}>
@@ -402,7 +443,7 @@ export default function GameReviewPage({ onBack, sweetheart, onReview, onImport,
             {list && (
               <div>
                 {list.games.length === 0
-                  ? <p className={"m-0 text-sm leading-relaxed " + T.dimText}>No finished games found for {list.name}. A game shows up here once it&apos;s over; check the spelling, or bring a game in with Paste a game.</p>
+                  ? <p className={"m-0 text-sm leading-relaxed " + T.dimText}>No finished games found for {list.name}. A game shows up here once it&apos;s over; check the spelling, or paste the game under Paste.</p>
                   : list.games.slice(0, list.shown).map((g) => <ImportedRow key={g.id} game={g} onOpen={open} />)}
                 {(list.shown < list.games.length || list.more) && (
                   <button type="button" className="btn ghost" style={{ width: "100%", marginTop: 10 }} disabled={loading === site} onClick={() => showOlder(site)}>
@@ -489,12 +530,13 @@ export default function GameReviewPage({ onBack, sweetheart, onReview, onImport,
             <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" className="ml-auto transition-transform group-open:rotate-180"><path d="M7.41 8.59 12 13.17l4.59-4.58L18 10l-6 6-6-6z" /></svg>
           </summary>
           <p className={"m-0 mt-1 text-sm leading-relaxed " + T.mutedLabel}>
-            Type a Chess.com or Lichess username and their latest finished games show up. Tap one and every move gets graded: your accuracy, your best moves and your mistakes, then practice the ones you missed. No password or sign-in needed, and the name is remembered on this device. A game from anywhere else can come in as a PGN or a link with Paste a game.
+            Type a Chess.com or Lichess username and their latest finished games show up. Tap one and every move gets graded: your accuracy, your best moves and your mistakes, then practice the ones you missed. No password or account needed. Log in to keep your reviews on your profile. A game from anywhere else can come in as a PGN or a link, under Paste.
           </p>
         </details>
       </div>
 
-
+      {/* Chess.com asks everyone who uses its public data to say this. */}
+      <p className={"m-0 mt-3 text-center text-xs " + T.dimText}>Not affiliated with Chess.com or Lichess.</p>
     </div>
   );
 }

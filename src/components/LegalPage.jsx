@@ -5,7 +5,7 @@ import { getUiTheme } from "../utils/uiTheme";
    sign-in setup links to both). Written in plain words, and it has to match
    what the site really does: if the site starts collecting or sending
    anything new, update the policy and its date. */
-const UPDATED = "November 23, 2026";
+const UPDATED = { privacy: "December 24, 2026", terms: "November 23, 2026", accessibility: "December 24, 2026" };
 const CONTACT = "support@zlegend2700.com";
 
 function Section({ title, children, T }) {
@@ -26,20 +26,24 @@ function Privacy({ T }) {
       <Section title="If you play without an account" T={T}>
         <p className="m-0">Your settings, ratings and any game in progress are kept in your own browser. The site also makes a random ID for your browser (not linked to your name) and saves these with it:</p>
         <ul className="m-0 pl-5">
-          <li>finished games against the bots (the moves and the result)</li>
-          <li>moves played against Rank Bot, to tune its play</li>
-          <li>Puzzle Rush scores, with the name you type, which is shown on the leaderboard</li>
-          <li>in Daredevil Chess, the text of spoken moves it couldn&apos;t understand, to improve it</li>
+          <li>games against the bots, finished or left partway (the moves and the result)</li>
+          <li>moves played against Rank Bot, to tune its play, and the level it measured, with the name you type</li>
+          <li>Puzzle Rush, Puzzle Rush Tactica and Rogue Chess Run scores, with the name you type, which are shown on the leaderboards</li>
+          <li>in No-Look Chess, the text of spoken moves it couldn&apos;t understand, to improve it</li>
         </ul>
       </Section>
       <Section title="If you make an account" T={T}>
-        <p className="m-0">You can log in with Google, Discord or an email code. We then keep your email address, the name and profile picture that Google or Discord share, the name and look you choose on your profile, your games and scores, and your Blind Chess Trainer progress. Anything you did on this browser before logging in is moved onto your account.</p>
+        <p className="m-0">You can log in with Google, Discord or an email code. We then keep your email address, the name and profile picture that Google or Discord share, the name and look you choose on your profile, your games, scores and ratings, and your Blind Chess Trainer and Chess Tactica progress. Anything you did on this browser before logging in is moved onto your account.</p>
+        <p className="m-0">Your account also keeps the reviews you save in Game Review (the game, its players&apos; names and every move&apos;s grade; the newest 300). Reviews of games from your own Chess.com account save by themselves. You can remove any of them on your profile.</p>
+      </Section>
+      <Section title="If you say which Chess.com player you are" T={T}>
+        <p className="m-0">Pressing &quot;That&apos;s me&quot; in Game Review keeps that username and the link to its public picture in your browser and, once you log in, on your account. Only you see them. If you prove the account is yours, our database reads its public Chess.com profile once to find the code we gave you; after that, other players can see that picture if you use it. Remove takes all of it away again.</p>
       </Section>
       <Section title="Playing other people" T={T}>
-        <p className="m-0">In the 1v1 lobbies, other players see your name, your look and where you are sitting. Your moves are sent to your opponent as you play, and the game is saved to your history.</p>
+        <p className="m-0">In the 1v1 lobbies, other players see the name you picked (or &quot;Anonymous&quot;), your look, your rating, and the game you&apos;re waiting for or playing. Your moves are sent to your opponent as you play, and the game is saved to your history. If you block or report a player, we keep which account it was and the reason you picked.</p>
       </Section>
-      <Section title="Voice in Daredevil Chess" T={T}>
-        <p className="m-0">Daredevil Chess uses your browser&apos;s own speech recognition. Depending on the browser, your voice may be processed by the browser&apos;s maker (for example Google, in Chrome). We never receive or keep recordings, only the text described above.</p>
+      <Section title="Voice in No-Look Chess" T={T}>
+        <p className="m-0">No-Look Chess uses your browser&apos;s own speech recognition. Depending on the browser, your voice may be processed by the browser&apos;s maker (for example Google, in Chrome). We never receive or keep recordings, only the text described above.</p>
       </Section>
       <Section title="Services we use" T={T}>
         <ul className="m-0 pl-5">
@@ -47,7 +51,7 @@ function Privacy({ T }) {
           <li>Vercel: hosts the site; like any web host it keeps short-lived request logs, including IP addresses</li>
           <li>Resend: sends the email log-in codes</li>
           <li>Google and Discord: only if you choose to log in with them</li>
-          <li>Chess.com and Lichess: only if you bring a game in by username or link in Game Review. Your browser asks that site for the player&apos;s public games; the username stays on your device and is never sent to us</li>
+          <li>Chess.com and Lichess: only if you bring a game in by username or link in Game Review. Your browser asks that site for the player&apos;s public games; a username you only look up stays on your device and is never sent to us. Players&apos; pictures load from Chess.com</li>
           <li>YouTube: the video on the home page is a YouTube player; YouTube&apos;s own policy applies when you play it</li>
         </ul>
         <p className="m-0">To improve the site we keep our own simple record of which features get used (for example that a page was opened or a puzzle solved), how you arrived, how fast pages load for you, and crashes. If you send feedback from the menu, we keep what you write with the page you were on and your browser. These records aren&apos;t tied to you: they carry no account and no saved ID, only a number made up for that one visit and then forgotten, so two visits can&apos;t be linked. There are no ads and no third-party tracking or analytics tools, and we never sell your information.</p>
@@ -109,10 +113,10 @@ function Accessibility({ T }) {
         <ul className="m-0 pl-5">
           <li>The whole site works with a keyboard. On the board, Tab reaches every square and Enter or Space picks up and puts down a piece.</li>
           <li>Screen readers hear every square by name, the moves as they&apos;re played, and the result.</li>
-          <li>Daredevil Chess is a full game played by voice, with no board at all: moves are spoken and heard.</li>
+          <li>No-Look Chess is a full game played by voice, with no board at all: moves are spoken and heard.</li>
           <li>A &quot;Skip to content&quot; link is the first thing Tab reaches on every page.</li>
           <li>If your device asks for less motion, animations are cut down.</li>
-          <li>You can pinch to zoom the page, except on the board itself.</li>
+          <li>You can pinch to zoom any page that doesn&apos;t have a board on it.</li>
           <li>Chess Tactica&apos;s films have captions.</li>
         </ul>
       </Section>
@@ -146,7 +150,7 @@ export default function LegalPage({ doc, onBack, sweetheart }) {
         <a href="https://github.com/Zlegend27/zlegends-chess-bot/blob/main/NOTICE.md" target="_blank" rel="noopener noreferrer" className={"inline-flex min-h-9 items-center hover:underline " + T.interactiveText}>Licenses &amp; source code</a>
       </nav>
       <h1 className="pageTitle">{DOC_TITLES[doc] ?? DOC_TITLES.privacy}</h1>
-      <p className={"m-0 text-xs " + T.dimText}>Last updated {UPDATED}</p>
+      <p className={"m-0 text-xs " + T.dimText}>Last updated {UPDATED[doc] ?? UPDATED.privacy}</p>
       {doc === "terms" ? <Terms T={T} /> : doc === "accessibility" ? <Accessibility T={T} /> : <Privacy T={T} />}
     </SubPage>
   );

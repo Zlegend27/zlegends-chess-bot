@@ -25,16 +25,18 @@ function devGuest() {
   return { id, name: `Guest ${id.slice(6, 10)}`, avatar: { ...DEFAULT_AVATAR, shirt: id.charCodeAt(7) % 8 }, discordUrl: null };
 }
 
-/** Who I am in a lobby: the signed-in player, a dev guest, or null. */
+/** Who I am in a lobby: the signed-in player, a dev guest, or null. Only a
+ *  picked name is shared: without one it's "Anonymous", as on the
+ *  leaderboards, never the name from Google or Discord or part of an email. */
 export function useLobbyMe({ session, profile, displayName, avatar }) {
   const signedIn = !!session?.user?.id;
   const me = useMemo(() => {
     if (signedIn) {
-      const name = displayName && displayName !== "Challenger" ? displayName : profile?.name || "Player";
+      const name = displayName && displayName !== "Challenger" ? displayName : "Anonymous";
       return { id: session.user.id, name, avatar, discordUrl: profile?.avatarUrl ?? null };
     }
     return import.meta.env.DEV ? devGuest() : null;
-  }, [signedIn, session?.user?.id, displayName, profile?.name, profile?.avatarUrl, avatar]);
+  }, [signedIn, session?.user?.id, displayName, profile?.avatarUrl, avatar]);
   return { me, signedIn };
 }
 

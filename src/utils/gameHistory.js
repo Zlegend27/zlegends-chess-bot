@@ -119,6 +119,15 @@ export async function fetchRecentGames(limit = 15, offset = 0) {
   }
 }
 
+/** Who a saved game was against, for "vs ...". Voice and 1v1 games are saved
+ *  as "Blind 1500 Elo" and "1v1 vs Sam", which read "vs 1v1 vs Sam". */
+export function opponentName(label) {
+  const blind = /^Blind (.+)$/.exec(label ?? "");
+  if (blind) return `${blind[1]} (No-Look Chess)`;
+  const pvp = /^((?:Tactica )?1v1) vs (.+)$/.exec(label ?? "");
+  return pvp ? `${pvp[2]} (${pvp[1]})` : label || "Unknown";
+}
+
 /** Turns one saved row into what the list shows. Pure, so it can be
  *  tested without a backend. Outcome is from the player's side: an
  *  abandoned game is reported as such rather than as a loss, since
@@ -132,7 +141,7 @@ export function summarizeGame(row) {
   const when = new Date(row.created_at);
   return {
     id: row.id,
-    opponent: row.difficulty_label || "Unknown",
+    opponent: opponentName(row.difficulty_label),
     playerColor: row.player_color === -1 ? -1 : 1,
     outcome,
     reason: row.result_reason || "",

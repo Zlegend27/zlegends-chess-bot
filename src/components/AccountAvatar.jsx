@@ -1,3 +1,4 @@
+import { pixelPaths } from "../utils/pixelPaths";
 import { spriteFor, normalizeAvatar, BACKDROPS, HEAD_ROWS } from "../utils/avatar";
 
 /** The face of a built character on its backdrop colour, as a round
@@ -5,32 +6,30 @@ import { spriteFor, normalizeAvatar, BACKDROPS, HEAD_ROWS } from "../utils/avata
 export function FaceAvatar({ avatar, size = 36, className = "" }) {
   const a = normalizeAvatar(avatar);
   const { rows, pal } = spriteFor(a);
-  const rects = [];
   /* Head rows plus the shoulders under them. */
-  rows.slice(0, HEAD_ROWS + 3).forEach((row, y) => {
-    for (let x = 0; x < row.length; x++) {
-      if (row[x] !== ".") rects.push(<rect key={`${x}-${y}`} x={x} y={y} width="1.02" height="1.02" fill={pal[row[x]]} />);
-    }
-  });
+  const top = rows.slice(0, HEAD_ROWS + 3);
   return (
     <svg
       viewBox="1 -1.5 14 14" width={size} height={size} aria-hidden="true"
       className={"flex-none rounded-full " + className}
       style={{ background: BACKDROPS[a.bg], shapeRendering: "crispEdges" }}
     >
-      {rects}
+      {pixelPaths(top, 0.02).map(({ ch, d }) => <path key={ch} d={d} fill={pal[ch]} />)}
     </svg>
   );
 }
 
-/* The signed-in player's profile picture, the same everywhere (header,
-   menu, profile): their account's photo if that's what they chose, else
-   the face of the character they built. Without an avatar to draw (a
-   signed-out caller) it falls back to an initial. */
+/* The player's own profile picture, the same everywhere on their screens
+   (header, menu, profile): their Chess.com picture or their account's photo
+   if that's what they chose, else the face of the character they built.
+   Without an avatar to draw it falls back to an initial. Other people are
+   drawn by PlayerSprite, which only shows a Chess.com picture once it's
+   proved. */
 export default function AccountAvatar({ profile, avatar, size = 36, className = "" }) {
   const box = { width: size, height: size };
-  if (profile?.avatarUrl && (!avatar || avatar.kind === "discord")) {
-    return <img src={profile.avatarUrl} alt="" style={box} className={"flex-none rounded-full object-cover " + className} />;
+  const photo = avatar?.kind === "chesscom" ? profile?.chesscomUrl : !avatar || avatar.kind === "discord" ? profile?.avatarUrl : null;
+  if (photo) {
+    return <img src={photo} alt="" referrerPolicy="no-referrer" style={box} className={"flex-none rounded-full object-cover " + className} />;
   }
   if (avatar) return <FaceAvatar avatar={avatar} size={size} className={className} />;
   return (

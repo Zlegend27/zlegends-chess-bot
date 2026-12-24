@@ -14,7 +14,7 @@ describe("shared puzzle results", () => {
       "I solved 12 chess puzzles in a 1-minute Puzzle Rush. Can you beat that?",
       "I solved 12 chess puzzles in a 3-minute Puzzle Rush. Can you beat that?",
       "I solved 12 chess puzzles in a 5-minute Puzzle Rush. Can you beat that?",
-      "I solved 12 chess puzzles in Puzzle Rush with no timer. Can you beat that?",
+      "I solved 12 chess puzzles in Puzzle Rush with no clock. Can you beat that?",
     ]);
     expect(rushShareText(1, 60)).toContain("1 chess puzzle in");
   });

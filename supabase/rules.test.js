@@ -17,7 +17,7 @@ const FILES = [
   "../supabase_setup.sql", "001_link_accounts.sql", "002_ios_sign_in_handoff.sql", "003_rank_bot_detail.sql",
   "004_delete_account.sql", "005_events.sql", "006_leaderboard_safety.sql", "007_private_data.sql", "008_lobby_access.sql",
   "009_tactica_leaderboard.sql", "010_run_leaderboard.sql", "012_abuse_limits.sql", "013_blind_training.sql",
-  "014_puzzle_rank.sql", "015_kinnda_play.sql",
+  "014_puzzle_rank.sql", "015_kinnda_play.sql", "016_profiles.sql",
 ];
 const ALICE = "11111111-1111-4111-8111-111111111111";
 const BOB = "22222222-2222-4222-8222-222222222222";
@@ -51,6 +51,17 @@ beforeAll(async () => {
     create function realtime.topic() returns text language sql stable as $$
       select nullif(current_setting('realtime.topic', true), '')
     $$;
+    create schema extensions;
+    create type extensions.http_header as (field varchar, value varchar);
+    create type extensions.http_request as (method varchar, uri varchar, headers extensions.http_header[], content_type varchar, content varchar);
+    create type extensions.http_response as (status int, content_type varchar, headers extensions.http_header[], content varchar);
+    create function extensions.http_header(f varchar, v varchar) returns extensions.http_header language sql as $$ select row(f, v)::extensions.http_header $$;
+    create function extensions.http_set_curlopt(o varchar, v varchar) returns boolean language sql as $$ select true $$;
+    create table public.fake_chesscom (uri text primary key, status int, body text);
+    create function extensions.http(r extensions.http_request) returns extensions.http_response language sql security definer as $$
+      select row(coalesce(f.status, 404), 'application/json', null, coalesce(f.body, '{}'))::extensions.http_response
+      from (select 1) x left join public.fake_chesscom f on f.uri = (r).uri
+    $$;
     grant usage on schema realtime to anon, authenticated;
     grant all on realtime.messages to anon, authenticated;
     grant usage on schema public, auth to anon, authenticated;
@@ -60,7 +71,9 @@ beforeAll(async () => {
     insert into auth.users (id) values ('${ALICE}'), ('${BOB}');
   `);
   for (const file of FILES) {
-    try { await db.exec(readFileSync(new URL(file, import.meta.url), "utf8")); } catch (e) { throw new Error(`${file}: ${e.message}`); }
+    /* PGlite has no http extension: 016's web request is stood in for below. */
+    const sql = readFileSync(new URL(file, import.meta.url), "utf8").replace(/^create extension if not exists http.*$/m, "");
+    try { await db.exec(sql); } catch (e) { throw new Error(`${file}: ${e.message}`); }
   }
 }, 60000);
 
@@ -382,5 +395,76 @@ describe("Puzzle Rank (014)", () => {
   test("deleting the account deletes it", async () => {
     await as(DAVE, () => db.query("select delete_my_account()"));
     expect(await rows("select 1 from puzzle_rank where user_id = $1", [DAVE])).toHaveLength(0);
+  });
+});
+
+describe("Saved reviews (016)", () => {
+  const save = (uid, key) => db.query(`insert into saved_reviews (user_id, game_key, site, side, opponent, outcome, accuracy, mistakes, pgn, detail)
+    values ($1, $2, 'chesscom', 1, 'Sam', 'win', 81, 2, '1. e4', '{}')`, [uid, key]);
+  test("a player keeps their own; nobody else can see, change or add to them", async () => {
+    await as(ALICE, () => save(ALICE, "g1"));
+    await as(ALICE, async () => expect(await rows("select * from saved_reviews")).toHaveLength(1));
+    await as(BOB, async () => {
+      expect(await rows("select * from saved_reviews")).toHaveLength(0);
+      await db.query("update saved_reviews set practiced = true");
+      await db.query("delete from saved_reviews");
+      await expect(save(ALICE, "g2")).rejects.toThrow(/row-level security/);
+    });
+    await as(null, async () => { await expect(db.query("select * from saved_reviews")).rejects.toThrow(/permission denied/); });
+    expect(await rows("select practiced from saved_reviews")).toEqual([{ practiced: false }]);
+  });
+  test("the same game saves once, and only the newest 300 are kept", async () => {
+    await as(ALICE, async () => { await expect(save(ALICE, "g1")).rejects.toThrow(/duplicate/); });
+    await db.exec("alter table saved_reviews disable trigger saved_reviews_flood");
+    await db.query(`insert into saved_reviews (user_id, game_key, site, side, opponent, pgn, detail, created_at)
+      select $1, 'old' || n, 'lichess', -1, 'x', '1. e4', '{}', now() - interval '1 day' from generate_series(1, 305) n`, [ALICE]);
+    await db.exec("alter table saved_reviews enable trigger saved_reviews_flood");
+    expect(await rows("select 1 from saved_reviews")).toHaveLength(300);
+    expect(await rows("select 1 from saved_reviews where game_key = 'g1'")).toHaveLength(1);
+  });
+});
+
+describe("Proving a Chess.com account (016)", () => {
+  const EVE = "55555555-5555-4555-8555-555555555555";
+  const check = async (uid, name) => {
+    await db.exec("delete from chesscom_checks");
+    return as(uid, async () => (await rows("select verify_chesscom($1) as r", [name]))[0].r);
+  };
+  const profile = (name, body, status = 200) => db.query("insert into fake_chesscom values ($1, $2, $3) on conflict (uri) do update set status = $2, body = $3",
+    [`https://api.chess.com/pub/player/${name.toLowerCase()}`, status, JSON.stringify({ username: name.toLowerCase(), ...body })]);
+  const code = (uid) => as(uid, async () => (await rows("select my_chesscom_code() as c"))[0].c);
+
+  beforeAll(() => db.query("insert into auth.users (id) values ($1) on conflict do nothing", [EVE]));
+
+  test("a name isn't theirs until their own code is on that profile", async () => {
+    await profile("Hikaru", { location: "Florida", avatar: "https://images.chesscomfiles.com/a.jpg" });
+    expect(await check(EVE, "Hikaru")).toBe("no_code");
+    await profile("Hikaru", { location: await code(BOB) });
+    expect(await check(EVE, "Hikaru")).toBe("no_code");
+    expect(await check(EVE, "nobody_here")).toBe("no_player");
+    expect(await check(EVE, "../x")).toBe("no_player");
+    await profile("busy_one", {}, 429);
+    expect(await check(EVE, "busy_one")).toBe("unreachable");
+    expect(await rows("select 1 from chesscom_links")).toHaveLength(0);
+  });
+  test("the right code proves it, and other players then get the picture", async () => {
+    await profile("Eve_Plays", { location: `Ohio ${await code(EVE)}`, avatar: "https://images.chesscomfiles.com/e.jpg" });
+    expect(await check(EVE, "Eve_Plays")).toBe("ok");
+    await as(BOB, async () => {
+      expect(await rows("select * from chesscom_pictures($1)", [[EVE, ALICE]])).toEqual([{ user_id: EVE, username: "Eve_Plays", avatar: "https://images.chesscomfiles.com/e.jpg" }]);
+      expect(await rows("select * from chesscom_links")).toHaveLength(0);
+      await expect(db.query("insert into chesscom_links (user_id, username) values ($1, 'Hikaru')", [BOB])).rejects.toThrow(/permission denied/);
+    });
+    await as(null, async () => { await expect(db.query("select * from chesscom_pictures($1)", [[EVE]])).rejects.toThrow(/permission denied/); });
+  });
+  test("a picture from anywhere but Chess.com is dropped, and checks can't be hammered", async () => {
+    await profile("Eve_Plays", { location: await code(EVE), avatar: "https://evil.example/chess.com/x.jpg" });
+    expect(await check(EVE, "Eve_Plays")).toBe("ok");
+    expect((await rows("select avatar from chesscom_links"))[0].avatar).toBeNull();
+    await as(EVE, async () => expect((await rows("select verify_chesscom('Eve_Plays') as r"))[0].r).toBe("wait"));
+  });
+  test("deleting the account deletes the proof", async () => {
+    await as(EVE, () => db.query("select delete_my_account()"));
+    expect(await rows("select 1 from chesscom_links")).toHaveLength(0);
   });
 });

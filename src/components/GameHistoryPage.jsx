@@ -3,7 +3,8 @@ import SubPage from "./SubPage";
 import { fetchRecentGames, summarizeGame } from "../utils/gameHistory";
 import { getUiTheme } from "../utils/uiTheme";
 
-/* Game History: every game the player has finished here, newest first,
+/* Game History: every game the player has played here (unfinished ones
+   too, once they're a few moves in), newest first,
    a page at a time. Tapping one opens it in Game Review. (Game Review's own
    page shows only the last few, with a link here.) */
 const PAGE = 30;
@@ -13,6 +14,7 @@ const FILTERS = [
   { id: "win", label: "Won" },
   { id: "loss", label: "Lost" },
   { id: "draw", label: "Draws" },
+  { id: "abandoned", label: "Unfinished" },
 ];
 
 /** One game in a list: opponent, date, outcome. Shared with Game Review. */
@@ -74,11 +76,11 @@ export default function GameHistoryPage({ onBack, onOpenSaved, profile, onSignIn
       {games === null ? (
         <p className={"m-0 text-sm " + T.dimText} role="status">Loading…</p>
       ) : games.length === 0 ? (error ? null :
-        <p className={"m-0 text-sm " + T.dimText}>Games you finish against the bots or other players show up here.</p>
+        <p className={"m-0 text-sm " + T.dimText}>Games you play against the bots or other players show up here.</p>
       ) : (
         <>
           <p className={"m-0 text-sm " + T.ink}>
-            {count("win")} won · {count("loss")} lost · {count("draw")} drawn
+            {count("win")} won · {count("loss")} lost · {count("draw")} drawn{count("abandoned") > 0 && <> · {count("abandoned")} unfinished</>}
             <span className={T.dimText}>{more ? ` in your last ${games.length} games` : ` in ${games.length} game${games.length === 1 ? "" : "s"}`}</span>
           </p>
           <div className="flex flex-wrap gap-1.5" role="group" aria-label="Show">

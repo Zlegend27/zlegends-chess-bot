@@ -2,7 +2,8 @@ import { describe, test, expect } from "vitest";
 import { MATE_EVAL } from "./reviewScoring";
 import {
   eloFor, expectedReplyLoss, isClosing, isLeadLost, isTrusted, learnFromMove, levelsFor, mistakeFor, newGameState,
-  nextPace, optionsFor, phaseFor, barFor, rankOptions, stepFor,
+  nextPace, optionsFor, phaseFor, barFor, rankOptions, stepFor, countShowTurn, humanMoves, humanPull, isNewGame,
+  lostLeadMove, noteTurn, showLead, soundOptions, steerValue, targetFor, thinkTimeFor,
 } from "./rankBotShadow";
 
 const line = (uci, score, material = 0) => ({ uci, score, material });
@@ -147,14 +148,14 @@ describe("choosing what to consider", () => {
     const lines = [line("a", 30), line("b", 10), line("c", -5), line("d", -40)];
     /* Outside the opening, +30 is short of a step, so only the best move. */
     expect(optionsFor(lines, 60, safe).map((l) => l.uci)).toEqual(["a"]);
-    expect(optionsFor(lines, 60, safe, true).map((l) => l.uci)).toEqual(["a", "b", "c"]);
+    expect(optionsFor(lines, 60, safe, "opening").map((l) => l.uci)).toEqual(["a", "b", "c"]);
     expect(isLeadLost(line("a", 30), 60)).toBe(true);
-    expect(isLeadLost(line("a", 30), 60, true)).toBe(false);
+    expect(isLeadLost(line("a", 30), 60, "opening")).toBe(false);
   });
 
   test("in the opening he still plays the best move when worse or down material", () => {
-    expect(optionsFor([line("a", -30), line("b", -35)], 60, safe, true).map((l) => l.uci)).toEqual(["a"]);
-    expect(optionsFor([line("a", 40, -1), line("b", 35)], 60, safe, true).map((l) => l.uci)).toEqual(["a"]);
+    expect(optionsFor([line("a", -30), line("b", -35)], 60, safe, "opening").map((l) => l.uci)).toEqual(["a"]);
+    expect(optionsFor([line("a", 40, -1), line("b", 35)], 60, safe, "opening").map((l) => l.uci)).toEqual(["a"]);
   });
 
   test("a mate is always played", () => {
@@ -189,37 +190,105 @@ describe("ranking the options", () => {
   });
 });
 
-describe("the comeback (design 4)", () => {
-  const line = (uci, score, material = 0) => ({ uci, score, material });
-  const safe = () => false;
-  test("the window opens at move 15 and shuts a few moves before he closes out", () => {
-    expect(phaseFor(10, 90)).toBe("opening");
-    expect(phaseFor(29, 90)).toBe("middle");
-    expect(phaseFor(30, 90)).toBe("comeback");
-    expect(phaseFor(77, 90)).toBe("comeback");
-    expect(phaseFor(78, 90)).toBe("middle");
+describe("the show (design 5)", () => {
+  const game = (extra = {}) => ({ ...newGameState({}, () => 0), ...extra });
+
+  test("it starts around move 9, and ends once the player has had their turns ahead", () => {
+    const state = game();
+    expect(phaseFor(10, state, 12)).toBe("opening");
+    expect(phaseFor(16, state, 12)).toBe("show");
+    expect(phaseFor(40, { ...state, showTurns: 0 }, 12)).toBe("middle");
   });
-  test("in the window the player may get two steps ahead, never more than 3 pawns", () => {
-    expect(barFor(60, "comeback")).toBe(-120);
-    expect(barFor(200, "comeback")).toBe(-300);
+
+  test("he closes out on time, a little later if the show hasn't worked, and always in an endgame", () => {
+    const state = game();
+    expect(phaseFor(80, { ...state, showTurns: 0 }, 12)).toBe("closing");
+    expect(phaseFor(80, state, 12)).toBe("show");
+    expect(phaseFor(96, state, 12)).toBe("closing");
+    expect(phaseFor(40, state, 6)).toBe("closing");
+  });
+
+  test("weaker players are given a bigger lead, between 2 and 5 pawns", () => {
+    expect(showLead(25)).toBe(200);
+    expect(showLead(60)).toBe(360);
+    expect(showLead(200)).toBe(500);
+  });
+
+  test("only turns with the player clearly ahead count toward the end of the show", () => {
+    const state = game({ showTurns: 4 });
+    countShowTurn(state, -100, 60);
+    expect(state).toMatchObject({ showTurns: 4, showTries: 1 });
+    countShowTurn(state, -300, 60);
+    expect(state).toMatchObject({ showTurns: 3, showTries: 1 });
+  });
+
+  test("he may fall a little past the lead, not far past it", () => {
+    expect(isLeadLost(line("a", -400, -4), 60, "show")).toBe(false);
+    expect(isLeadLost(line("a", -500), 60, "show")).toBe(true);
     expect(barFor(60, "middle")).toBe(60);
-    expect(barFor(60, true)).toBe(-10);
   });
-  test("a small lead is no longer lost in the window, so he can hand it over", () => {
-    expect(isLeadLost(line("a", 20), 60, "middle")).toBe(true);
-    expect(isLeadLost(line("a", 20), 60, "comeback")).toBe(false);
-    expect(isLeadLost(line("a", -150), 60, "comeback")).toBe(true);
+
+  test("in the show, a human mistake that lands near the lead beats a safe move", () => {
+    const target = targetFor(60, "show");
+    const safeMove = steerValue(line("a", 300), 300, target, 1, humanPull(0));
+    const mistake = steerValue(line("b", -300), 300, target, 0.2, humanPull(0));
+    expect(mistake).toBeGreaterThan(safeMove);
   });
-  test("he may be a pawn down in the window, but not more", () => {
-    expect(isLeadLost(line("a", 50, -1), 60, "comeback")).toBe(false);
-    expect(isLeadLost(line("a", 50, -3), 60, "comeback")).toBe(true);
-    const lines = [line("a", 100), line("b", 40, -1), line("c", 30, -2)];
-    const picked = optionsFor(lines, 60, safe, "comeback").map((l) => l.uci);
-    expect(picked).toContain("b");
-    expect(picked).not.toContain("c");
+
+  test("a gift the player won't find is worth less", () => {
+    const value = (reply) => steerValue(line("a", -300), 300, -360, 0.5, 0.5, reply);
+    expect(value(400)).toBeLessThan(value(0));
   });
-  test("out of the window, the old rules hold", () => {
-    const lines = [line("a", 100), line("b", 40, -1)];
-    expect(optionsFor(lines, 60, safe, "middle").map((l) => l.uci)).toEqual(["a"]);
+
+  test("the longer it isn't working, the rarer the mistake he settles for", () => {
+    expect(humanPull(0)).toBeGreaterThan(humanPull(4));
+    expect(humanPull(8)).toBe(humanPull(50));
+  });
+
+  test("only moves people play are considered, and always at least one", () => {
+    expect(humanMoves({ a: 0.6, b: 0.39, c: 0.01 })).toEqual(["a", "b"]);
+    expect(humanMoves({ a: 0.02, b: 0.01 })).toEqual(["a"]);
+  });
+
+  test("when he needs good moves, only ones close to the best will do", () => {
+    const lines = [line("a", -300, -3), line("b", -315, -3), line("c", -320, -5), line("d", -400, -3)];
+    expect(soundOptions(lines).map((l) => l.uci)).toEqual(["a", "b"]);
+    expect(soundOptions([line("a", MATE_EVAL), line("b", MATE_EVAL)])).toHaveLength(1);
+  });
+});
+
+describe("one game to the next", () => {
+  test("a takeback isn't a new game, so it doesn't earn another show", () => {
+    expect(isNewGame({ lastPly: 40 }, 36)).toBe(false);
+    expect(isNewGame({ lastPly: 40 }, 1)).toBe(true);
+    expect(isNewGame({ lastPly: 80 }, 30)).toBe(true);
+    expect(isNewGame({ lastPly: 40 }, 42)).toBe(false);
+  });
+});
+
+describe("turning points", () => {
+  test("he remarks once when the player is winning, and once when he's back", () => {
+    const state = newGameState();
+    expect(noteTurn(state, 50, 60, 20)).toBe(null);
+    expect(lostLeadMove(state)).toBe(null);
+    expect(noteTurn(state, -300, 60, 30)).toBe("ahead");
+    expect(noteTurn(state, -350, 60, 32)).toBe(null);
+    expect(noteTurn(state, 0, 60, 40)).toBe(null);
+    expect(noteTurn(state, 90, 60, 42)).toBe("turned");
+    expect(noteTurn(state, 200, 60, 44)).toBe(null);
+    expect(lostLeadMove(state)).toBe(17);
+  });
+});
+
+describe("thinking time", () => {
+  const time = (over) => thinkTimeFor({ ply: 40, options: 5, topChance: 0.3, swing: 0, ...over }, () => 0.8);
+  test("the obvious comes quickly, a real choice takes longer", () => {
+    expect(time({ topChance: 0.9 })).toBeLessThan(time({}));
+    expect(time({ options: 1 })).toBeLessThan(time({}));
+    expect(time({ topChance: null })).toBeGreaterThan(900);
+  });
+  test("he stops to look when the game has just turned, but never for long", () => {
+    expect(time({ swing: 300 })).toBeGreaterThan(time({}));
+    expect(thinkTimeFor({ ply: 40, options: 9, topChance: 0, swing: 900 }, () => 1)).toBeLessThanOrEqual(3500);
   });
 });

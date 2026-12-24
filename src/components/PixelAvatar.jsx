@@ -1,3 +1,5 @@
+import { pixelPaths } from "../utils/pixelPaths";
+
 /* ---------------- pixel avatars (original art) ---------------- */
 export const ZPAL = { p: "#6c0eff", y: "#b8ea85", t: "#48b2a7", f: "#f5a7db", c: "#7cfff1", s: "#d39a69", g: "#e9ea85", d: "#9cc16e", w: "#edffdf", r: "#ff4c5b", q: "#64d3c7" };
 export const ZPIX = [
@@ -132,18 +134,10 @@ export const PPIX = [
 ];
 
 export default function PixelAvatar({ rows, pal, size, className }) {
-  const rects = [];
-  let cols = 0;
-  rows.forEach((row, y) => {
-    cols = Math.max(cols, row.length);
-    for (let x = 0; x < row.length; x++) {
-      const ch = row[x];
-      if (ch !== ".") rects.push(<rect key={x + "-" + y} x={x} y={y} width="1" height="1" fill={pal[ch]} />);
-    }
-  });
+  const cols = Math.max(0, ...rows.map((row) => row.length));
   return (
     <svg viewBox={`0 0 ${cols} ${rows.length}`} width={size} height={size} className={className} style={{ imageRendering: "pixelated", shapeRendering: "crispEdges" }} aria-hidden="true">
-      {rects}
+      {pixelPaths(rows).map(({ ch, d }) => <path key={ch} d={d} fill={pal[ch]} />)}
     </svg>
   );
 }
@@ -163,7 +157,7 @@ export const ZBLINDFOLD = (() => {
   return rows.slice(3, 23).map((r) => r.slice(6, 26).join(""));
 })();
 
-/* Daredevil Chess's icon on Play: the same face with a plain red cloth
+/* No-Look Chess's icon on Play: the same face with a plain red cloth
    mask tied over his eyes. Our own mask, on purpose: no horns, no emblem,
    nothing taken from anyone's character. */
 export const ZREDMASK_PAL = { ...ZPAL, L: "#E23A4E", B: "#B01029", D: "#6E0A1C" };

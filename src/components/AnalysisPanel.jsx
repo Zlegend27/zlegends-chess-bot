@@ -8,8 +8,9 @@ import { gradeInk, GRADE_MEANING } from "../utils/grades";
 import GradeMark from "./GradeMark";
 import EvalGraph from "./EvalGraph";
 import BoltIcon from "./BoltIcon";
+import SaveReview from "./SaveReview";
 
-export default function AnalysisPanel({ siteAccuracy, activePuzzle, missedAttempt, puzzleSolved, puzzleFeedback, eng, rushMode, rushResult, toggleAnalyze, analyzing, analysisBusy, pz, rushBandIdx, quizOpening, moveList, quizFeedback, activeOpening, replayIndex, grading, gradeProgress, reviewing, moveGrades, mode, pastedGame, playerColor, gradeDetail, reviewIndex, setReviewIndex, practiceQueue, practice, startPractice, info, evalLabel, sweetheart, uiT, playerAdvantageCp, onShareReview }) {
+export default function AnalysisPanel({ siteAccuracy, activePuzzle, missedAttempt, puzzleSolved, puzzleFeedback, eng, rushMode, rushResult, toggleAnalyze, analyzing, analysisBusy, pz, rushBandIdx, quizOpening, moveList, quizFeedback, activeOpening, replayIndex, grading, gradeProgress, reviewing, moveGrades, mode, pastedGame, playerColor, gradeDetail, reviewIndex, setReviewIndex, practiceQueue, practice, startPractice, info, evalLabel, sweetheart, uiT, playerAdvantageCp, onShareReview, saving, me, onOpenProfile }) {
   /* The tab itself is already named (Rush/Puzzle/Quiz/Opening/Analysis via
      analysisLabel), so no state repeats a heading inside its own content
      anymore -- each shows one small context chip where it earns its place,
@@ -200,6 +201,7 @@ export default function AnalysisPanel({ siteAccuracy, activePuzzle, missedAttemp
               Share this review
             </button>
           )}
+          <SaveReview saving={saving} me={me} onOpenProfile={onOpenProfile} T={uiT} />
         </div>
       )}
       {info ? (

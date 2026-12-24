@@ -124,11 +124,13 @@ export default function HomePage({ onNavigate, onEnter, onPlay, onQuickPlay, has
             </span>
           )}
         </div>
+        {/* Chess.com asks everyone who uses its public data to say this. */}
+        <div className="mt-1">Not affiliated with Chess.com or Lichess.</div>
         <details className="homeMore">
           <summary>More pages</summary>
           <nav aria-label="All pages">
             {[["Puzzle Rank", "/ranked"], ["Puzzle Rush", "/rush"], ["Daily puzzle", "/daily"], ["Openings", "/openings"],
-              ["Blind Chess Trainer", "/blind"], ["Watch bots", "/watch"], ["Chess Tactica", "/tactica"], ["Play 1v1", "/lobby"]].map(([label, href]) => (
+              ["Blind Chess Trainer", "/blind"], ["Watch Bots", "/watch"], ["Chess Tactica", "/tactica"], ["Play 1v1", "/lobby"]].map(([label, href]) => (
               <a key={href} href={href} onClick={(e) => { if (e.button === 0 && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey && onNavigate) { e.preventDefault(); onNavigate(href); } }}>{label}</a>
             ))}
           </nav>

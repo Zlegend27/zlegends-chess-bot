@@ -2,6 +2,9 @@ import { useEffect, useRef, useState } from "react";
 import Modal from "./Modal";
 import { signInWithProvider, sendEmailCode, verifyEmailCode, signInMethods } from "../utils/auth";
 import { onSignInRequest } from "../utils/signInPrompt";
+import AccountAvatar from "./AccountAvatar";
+import { avatarFromSession } from "../utils/avatar";
+import { linkFor } from "../utils/chesscomLink";
 
 /* The one way in: Google, Discord, or an email code. Every "Log in" button
    on the site (and in Chess Tactica) opens this through openSignIn(), so
@@ -13,7 +16,11 @@ const CODE_LENGTH = 6;
 const TEXT = { color: "var(--white)" };
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
+/* `me` is who they've said they are on Chess.com ({ username, avatar }), if
+   anyone: logging in to save a review shows that it comes along. */
 export default function SignInSheet() {
+  const [reason, setReason] = useState(null);
+  const me = reason === "review" ? linkFor(null) : null;
   const [open, setOpen] = useState(false);
   const [step, setStep] = useState("choose"); // choose | email | code
   const [email, setEmail] = useState("");
@@ -25,7 +32,7 @@ export default function SignInSheet() {
   const [methods, setMethods] = useState(null);
   useEffect(() => { if (open) signInMethods().then(setMethods); }, [open]);
 
-  useEffect(() => onSignInRequest(() => { setOpen(true); setStep("choose"); setError(null); setCode(""); }), []);
+  useEffect(() => onSignInRequest((why) => { setReason(why); setOpen(true); setStep("choose"); setError(null); setCode(""); }), []);
   useEffect(() => { if (open && step !== "choose") inputRef.current?.focus(); }, [open, step]);
 
   const close = () => { if (!busy) setOpen(false); };
@@ -62,11 +69,21 @@ export default function SignInSheet() {
 
   return (
     <Modal open={open} onClose={close} closeLabel="Close sign-in" maxWidth={380} style={{ width: "min(380px, 92vw)" }}>
-      <div className="boxHead">Log in</div>
+      <div className="boxHead">{reason === "review" ? "Save your review" : "Log in"}</div>
 
       {step === "choose" && (
         <>
-          <p className="m-0 text-sm" style={TEXT}>Keep your games on every device and play 1v1. New here? This makes your account.</p>
+          {me ? (
+            <div className="flex items-center gap-3 text-left">
+              <AccountAvatar profile={{ name: me.username, chesscomUrl: me.avatar }} avatar={avatarFromSession(null, me)} size={56} />
+              <div className="min-w-0">
+                <div className="truncate text-base font-bold" style={TEXT}>{me.username}</div>
+                <p className="m-0 mt-0.5 text-[13px]" style={{ color: "var(--dim)" }}>Your name and picture come with you.</p>
+              </div>
+            </div>
+          ) : reason === "review" ? (
+            <p className="m-0 text-sm" style={TEXT}>Log in and it&apos;s kept on your profile. New here? This makes your account.</p>
+          ) : <p className="m-0 text-sm" style={TEXT}>Keep your games on every device and play 1v1. New here? This makes your account.</p>}
           {!methods && <p className="m-0 text-sm" style={TEXT} role="status">One moment…</p>}
           {methods?.google && <button type="button" className="btn gold" style={{ width: "100%" }} disabled={busy} onClick={() => provider("google")}>Continue with Google</button>}
           {methods?.discord && <button type="button" className={"btn " + (methods.google ? "ghost" : "gold")} style={{ width: "100%" }} disabled={busy} onClick={() => provider("discord")}>Continue with Discord</button>}

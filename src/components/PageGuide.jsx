@@ -14,7 +14,7 @@ const LINES = {
     "Pick your poison. Rank Bot if you want a real fight.",
     "Got a friend? 1v1. Got courage? Rank Bot.",
     "Chess Tactica's the 3D one. The pieces are alive in there. Don't ask.",
-    "Daredevil Chess is a full game with no board. Yes, really.",
+    "No-Look Chess is a full game with no board. Yes, really.",
   ],
   review: [
     "Paste a game and I'll grade every move. Even the ones you'd rather forget.",
@@ -55,7 +55,7 @@ export default function PageGuide({ page, className = "" }) {
     <BotBubble
       line={line}
       className={className}
-      avatar={sweetheart ? <img src="/sweetheart-still.png" alt="" width="52" height="40" className="h-10 w-auto shrink-0" /> : null}
+      avatar={sweetheart ? <img src="/sweetheart-still.webp" alt="" width="52" height="40" className="h-10 w-auto shrink-0" /> : null}
       onDismiss={() => { hiddenThisVisit.add(page); setHidden(true); }}
     />
   );
