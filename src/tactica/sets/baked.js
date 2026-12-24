@@ -23,6 +23,18 @@ function picture(url, { anisotropy = 4, spread = false } = {}) {
   }));
 }
 
+const SPREAD = { spread: true }, GROUND = { anisotropy: 8 };
+const groundShape = (base) => once(`${base}/ground.glb`, () => glbLoader().loadAsync(`${base}/ground.glb`));
+/** Starts downloading a world's pictures before there is a scene to put them
+ *  in: they are ready sooner, and a scene built meanwhile shares them. */
+export function fetchWorld(world) {
+  const base = `/tactica/worlds/${world}`;
+  picture(`${base}/far.jpg`, SPREAD);
+  picture(`${base}/back.jpg`, SPREAD);
+  picture(`${base}/near.jpg`, GROUND);
+  groundShape(base);
+}
+
 /* A band of the view all round, as a patch of `shape` (a sphere, or the wall
    of the bin), each point looking up its own direction in the picture. */
 function band(eye, el, from, width, at, material) {
@@ -83,10 +95,9 @@ export function bakedWorld(ts, world, { eye = [0, 3, 4], el = [-9, 50], at = onS
   const paint = () => { for (const [m, kind] of mats) m.color.copy(now.tint).multiplyScalar(now[kind]); };
   const add = (mesh, order = 0) => { mesh.renderOrder = order; mesh.matrixAutoUpdate = false; mesh.updateMatrix(); group.add(mesh); paint(); ts.wake?.(); };
   for (const [name, from, width] of [["far", -FRONT / 2, FRONT], ["back", FRONT / 2, 360 - FRONT]]) {
-    track(picture(`${base}/${name}.jpg`, { spread: true }).then((t) => t && add(band(eye, el, from, width, at, make(t, "far")), 1)));
+    track(picture(`${base}/${name}.jpg`, SPREAD).then((t) => t && add(band(eye, el, from, width, at, make(t, "far")), 1)));
   }
-  const model = `${base}/ground.glb`;
-  track(Promise.all([once(model, () => glbLoader().loadAsync(model)), picture(`${base}/near.jpg`, { anisotropy: 8 }), mid ? picture(`${base}/mid.jpg`, { anisotropy: 8 }) : null]).then(([gltf, near, middle]) => {
+  track(Promise.all([groundShape(base), picture(`${base}/near.jpg`, GROUND), mid ? picture(`${base}/mid.jpg`, GROUND) : null]).then(([gltf, near, middle]) => {
     if (!gltf) return;
     gltf.scene.updateMatrixWorld(true);
     gltf.scene.traverse((o) => {

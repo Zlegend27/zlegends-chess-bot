@@ -67,12 +67,16 @@ export function dress(material, world, prefix, { repeat = 1, maps = ["diff", "no
 }
 
 const skies = new Map();
+/** Starts downloading a world's sky, once. */
+export function fetchSky(world) {
+  const url = `/tactica/env/${world}/sky.hdr`;
+  if (!skies.has(url)) skies.set(url, new HDRLoader().loadAsync(url).catch(() => null));
+  return skies.get(url);
+}
 /** A world's sky: used for the scene's reflections and light, and, with
  *  `background`, shown behind everything. `intensity` dims the shown sky. */
 export function sky(ts, world, { background = false, intensity = 1, blur = 0 } = {}) {
-  const url = `/tactica/env/${world}/sky.hdr`;
-  if (!skies.has(url)) skies.set(url, new HDRLoader().loadAsync(url).catch(() => null));
-  return track(skies.get(url).then((hdr) => {
+  return track(fetchSky(world).then((hdr) => {
     if (!hdr || !ts.renderer) return;
     hdr.mapping = THREE.EquirectangularReflectionMapping;
     const pmrem = new THREE.PMREMGenerator(ts.renderer);

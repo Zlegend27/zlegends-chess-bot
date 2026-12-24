@@ -85,9 +85,11 @@ import "./App.css";
 const BlindTrainerPage = lazyPage(loadBlindTrainerPage);
 /* The characters' models come with the page, so no board is ever shown
    without them (loadCarved gives up quietly on a dead connection). */
+let tacticaOpens = null; // the mode it is about to open in (see headStart)
 const TacticaPage = lazy(() => Promise.all([
   import("./tactica/TacticaPage"),
   import("./tactica/pieces/carved.js").then((m) => m.loadCarved()),
+  import("./tactica/headStart.js").then((m) => m.headStart(tacticaOpens)),
 ]).then(([page]) => page));
 
 const FILES = "abcdefgh";
@@ -3178,6 +3180,7 @@ export default function ZlegendsBot() {
   }
 
   if (siteView === "tactica") {
+    tacticaOpens = tacticaStart;
     return (
       <Suspense fallback={<div style={{ position: "relative", height: "calc(100dvh - var(--headerH))" }}><TacticaLoading /></div>}>
         <TacticaPage
