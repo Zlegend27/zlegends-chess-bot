@@ -1,12 +1,11 @@
 /* The avatar builder: make a pixel character from a handful of choices.
-   Its face becomes your profile picture; the whole character is you in
-   the 1v1 lobby. Changes save to the account on their own, a moment after
-   the last tap. Signed out, you can still play with it, but it isn't kept. */
+   Changes save on their own, a moment after the last tap (on this device
+   while signed out). Editing never changes which picture is in use: someone
+   showing a photo keeps it until they press "Use this picture". */
 import { useEffect, useRef, useState } from "react";
 import SubPage from "./SubPage";
-import PlayerSprite from "./PlayerSprite";
 import { FaceAvatar } from "./AccountAvatar";
-import { SKINS, HAIR_COLORS, SHIRTS, PANTS, HAIR_STYLES, EYES, MOUTHS, FACIAL, EXTRAS, BACKDROPS, normalizeAvatar, randomAvatar } from "../utils/avatar";
+import { SKINS, HAIR_COLORS, SHIRTS, HAIR_STYLES, EYES, MOUTHS, FACIAL, EXTRAS, BACKDROPS, normalizeAvatar, randomAvatar } from "../utils/avatar";
 import { getUiTheme } from "../utils/uiTheme";
 
 const SAVE_DELAY_MS = 700;
@@ -50,10 +49,9 @@ function Faces({ label, names, field, draft, onPick, T }) {
   );
 }
 
-export default function AvatarBuilderPage({ avatar, signedIn, onSave, onBack, onSignIn, sweetheart }) {
+export default function AvatarBuilderPage({ avatar, signedIn, onSave, onBack, sweetheart }) {
   const T = getUiTheme(sweetheart);
-  /* Building a character means using it: the photo choice is on the profile. */
-  const [draft, setDraft] = useState(() => ({ ...normalizeAvatar(avatar), kind: "pixel" }));
+  const [draft, setDraft] = useState(() => normalizeAvatar(avatar));
   const [status, setStatus] = useState(null);
   const timer = useRef(null);
   /* A change still waiting to save when the page closes (Back within the
@@ -68,32 +66,27 @@ export default function AvatarBuilderPage({ avatar, signedIn, onSave, onBack, on
 
   const apply = (next) => {
     setDraft(next);
-    if (!signedIn) return;
     setStatus("Saving…");
     clearTimeout(timer.current);
     pending.current = next;
     timer.current = setTimeout(async () => {
       pending.current = null;
-      setStatus((await onSave(next)) ? "Saved to your account." : "Couldn't save. Try again in a moment.");
+      setStatus((await onSave(next)) ? signedIn ? "Saved to your account." : "Saved on this device." : "Couldn't save. Try again in a moment.");
     }, SAVE_DELAY_MS);
   };
-  const change = (patch) => apply(normalizeAvatar({ ...draft, ...patch, kind: "pixel" }));
+  const change = (patch) => apply(normalizeAvatar({ ...draft, ...patch }));
 
   return (
     <SubPage onBack={onBack} sweetheart={sweetheart}>
       <h1 className="pageTitle">Your avatar</h1>
 
-      <p className={"m-0 text-xs " + T.dimText}>The face is your profile picture. The whole character is you in the 1v1 lobby.</p>
-
       {/* Stays on screen while you scroll the choices, so every tap shows. */}
       <div className="avatarStage">
-        <FaceAvatar avatar={draft} size={72} />
-        <PlayerSprite avatar={draft} size={72} />
+        <FaceAvatar avatar={draft} size={88} />
         <div className="ml-auto flex min-w-32 flex-col gap-2">
-          <button type="button" className="btn ghost" onClick={() => apply(randomAvatar())}>Surprise me</button>
-          {signedIn
-            ? <p className={"m-0 text-center text-xs " + T.dimText} role="status">{status || "Changes save on their own."}</p>
-            : <button type="button" className="btn gold" onClick={onSignIn}>Log in to keep</button>}
+          <button type="button" className="btn ghost" onClick={() => apply(randomAvatar(draft.kind))}>Surprise me</button>
+          {draft.kind !== "pixel" && <button type="button" className="btn gold" onClick={() => change({ kind: "pixel" })}>Use this picture</button>}
+          <p className={"m-0 text-center text-xs " + T.dimText} role="status">{status || "Changes save on their own."}</p>
         </div>
       </div>
 
@@ -105,7 +98,6 @@ export default function AvatarBuilderPage({ avatar, signedIn, onSave, onBack, on
       <Faces label="Facial hair" names={FACIAL} field="facial" draft={draft} onPick={(facial) => change({ facial })} T={T} />
       <Faces label="Extras" names={EXTRAS} field="extra" draft={draft} onPick={(extra) => change({ extra })} T={T} />
       <Swatches label="Shirt" colors={SHIRTS} value={draft.shirt} onPick={(shirt) => change({ shirt })} T={T} />
-      <Swatches label="Pants" colors={PANTS} value={draft.pants} onPick={(pants) => change({ pants })} T={T} />
       <Swatches label="Picture background" colors={BACKDROPS} value={draft.bg} onPick={(bg) => change({ bg })} T={T} />
     </SubPage>
   );

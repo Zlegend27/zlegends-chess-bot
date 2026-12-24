@@ -221,6 +221,20 @@ export async function fetchAccountStats(site, username) {
   }
 }
 
+/** A Chess.com player's public name (as they write it) and picture, or null
+ *  if it couldn't be read. Many players have no picture. */
+export async function fetchChessComPlayer(username) {
+  try {
+    const r = await getJson(`https://api.chess.com/pub/player/${encodeURIComponent(username.toLowerCase())}`);
+    if (!r.data?.username) return null;
+    /* `username` comes back in lower case; the profile's address keeps the capitals. */
+    const shown = String(r.data.url || "").split("/").pop();
+    return { username: sameName(shown, r.data.username) ? shown : r.data.username, avatar: r.data.avatar || null };
+  } catch {
+    return null;
+  }
+}
+
 /** A player's latest games at one speed, for the stats card when the main
  *  list (the newest games of any speed) has few or none of them. Chess.com:
  *  read back through monthly archives (six at most) until there are enough;

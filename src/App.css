@@ -236,7 +236,7 @@
 .recentMeta{ font-size:12px; opacity:.85; }
 .recentOutcome{ font-size:12px; font-weight:700; white-space:nowrap; padding:3px 9px; border-radius:var(--r-pill); background:color-mix(in srgb, currentColor 16%, transparent); }
 .recentOutcome.win{ color:#6FCF97; }
-.recentOutcome.loss{ color:#F05348; }
+.recentOutcome.loss{ color:#FF7A70; }
 .recentOutcome.draw{ color:var(--dim); }
 .recentOutcome.abandoned{ color:var(--dim); font-style:italic; }
 .pasteError{ color:#F05348; }
@@ -248,8 +248,9 @@
   background:#DDD6EA; border-radius:var(--r-2xs); }
 /* The green and red above are tuned for a dark background and are too
    faint on Sweetheart's light cards. */
-:root[data-theme="sweetheart"] .recentOutcome.win{ color:#177A45; }
-:root[data-theme="sweetheart"] .recentOutcome.loss,
+:root[data-theme="sweetheart"] .recentOutcome.win{ color:#0F6236; }
+:root[data-theme="sweetheart"] .recentOutcome.draw{ color:color-mix(in srgb, var(--dim) 80%, black); }
+:root[data-theme="sweetheart"] .recentOutcome.loss{ color:color-mix(in srgb, var(--sh-red) 80%, black); }
 :root[data-theme="sweetheart"] .pasteError{ color:var(--sh-red); }
 /* Her pixel sprite standing in for a spinner on the rush-end Analyze
    button -- static while idle-but-toggled-on (matches "Analyzing" text
