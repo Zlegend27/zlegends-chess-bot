@@ -96,6 +96,11 @@ export function Medal({ type }) {
   return <span className="tc-medal" aria-hidden="true"><img src={cburnettPieceSvgUrl(type, false)} alt="" /></span>;
 }
 
+/** A character's picture (scripts/tactica-portraits.mjs). */
+export function Portrait({ kind }) {
+  return <img className="tc-portrait" src={`/tactica/portraits/${kind}.webp`} alt="" width="256" height="256" decoding="async" draggable="false" />;
+}
+
 /* Dragging across the map turns the view this much per pixel. */
 const MAP_TURN_PER_PX = 0.012, MAP_DRAG_PX = 6;
 /* The view cone's colour (the game's highlight cyan). */

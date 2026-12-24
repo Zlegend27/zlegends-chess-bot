@@ -1809,70 +1809,6 @@ export class TacticaScene {
     });
   }
 
-  /** A looping standoff for the menu: the character on `attackerSq` swings
-   *  its attack at `targetSq` every few seconds (the motion only: no
-   *  effects, nobody is taken), while the characters on `cowering` huddle
-   *  together, face it and shiver, harder while the blow comes. Returns a
-   *  stop function. */
-  showdown(attackerSq, targetSq, cowering) {
-    const attacker = this.pieces.get(attackerSq);
-    const victims = cowering.map((sq) => this.pieces.get(sq)).filter(Boolean);
-    if (!attacker) return () => {};
-    const a = this.worldOf(attackerSq);
-    /* Huddle: each one leans in toward the middle of the group, facing the attacker. */
-    const middle = new THREE.Vector3();
-    for (const sq of cowering) middle.add(this.worldOf(sq));
-    middle.divideScalar(Math.max(1, cowering.length));
-    for (const [i, v] of victims.entries()) {
-      const home = this.worldOf(cowering[i]);
-      v.group.position.copy(home.clone().lerp(middle, 0.22));
-      const to = a.clone().sub(v.group.position);
-      v.holder.rotation.y = Math.atan2(to.x, to.z);
-    }
-    const toward = this.worldOf(targetSq).sub(a);
-    if (attacker.kind === "pawn") attacker.holder.rotation.y = Math.atan2(toward.x, toward.z);
-    const local = toward.clone().applyAxisAngle(Y_AXIS, -attacker.holder.rotation.y).divideScalar(PIECE_SCALE);
-    const clip = clipsFor(attacker.kind, [local.x, local.z]).attack;
-    const end = attacker.kind === "pawn" ? PAWN_ATTACK_END : clip.duration;
-    const act = attacker.mixer.clipAction(clip);
-    act.setLoop(THREE.LoopOnce, 1);
-    act.clampWhenFinished = true;
-    let swingAt = -1, stopped = false;
-    const swing = () => {
-      if (stopped || reducedMotion()) return;
-      attacker.idle.stop();
-      act.reset().play();
-      playSound("swish", { volume: 0.3, delay: 0.3 });
-      swingAt = performance.now();
-    };
-    const step = () => {
-      if (stopped) return;
-      const now = performance.now();
-      /* Back to breathing once the swing is done. */
-      if (swingAt >= 0 && act.time >= end - 1e-3) {
-        act.stop();
-        const body = attacker.model.getObjectByName("body");
-        if (body) { body.position.set(0, 0, 0); body.quaternion.identity(); body.scale.set(1, 1, 1); }
-        attacker.idle.reset().play();
-        swingAt = -1;
-      }
-      const fear = swingAt >= 0 ? 1 : 0.35;
-      for (const [i, v] of victims.entries()) {
-        v.holder.rotation.z = Math.sin(now / 38 + i * 2.1) * 0.035 * fear;
-      }
-    };
-    this.everyFrame.push(step);
-    const first = setTimeout(swing, 1200);
-    const timer = setInterval(swing, 3600);
-    this.wake();
-    return () => {
-      stopped = true;
-      clearTimeout(first);
-      clearInterval(timer);
-      this.everyFrame = this.everyFrame.filter((f) => f !== step);
-    };
-  }
-
   /** The enemy rush when a phase's timer runs out: every enemy piece winds
    *  back and lunges at the nearest of the player's pieces, staggered like a
    *  charge, while the camera shakes. Nobody actually moves square: the
@@ -2514,7 +2450,7 @@ export class TacticaScene {
       this.fxaaPass?.material.uniforms.resolution.value.set(1 / (w * r), 1 / (h * r));
     }
     this.camera.aspect = w / h;
-    this.camera.fov = w < h ? 62 : 45;
+    this.camera.fov = this.fov ?? (w < h ? 62 : 45);
     this.camera.updateProjectionMatrix();
     /* A new screen shape needs a new fit for the whole-board view. */
     if (this.inBoardView) this.showBoard();
@@ -2579,7 +2515,7 @@ export class TacticaScene {
   /* Draws only while something is changing, to spare phone batteries. Set
      dressing (dust, flies) doesn't count as change: with nothing else going
      on, it and the pieces' idle breathing are drawn at about 30 frames a
-     second, unless the scene is `continuous` (the menu's circling camera). */
+     second, unless the scene is `continuous`. */
   loop(now) {
     if (!this.running) return;
     const busy = this.tweens.length > 0 || now < this.awakeUntil || this.dragging || this.pulse.length > 0 || this.active.length > 0 || this.continuous || this.cameraMoving();
