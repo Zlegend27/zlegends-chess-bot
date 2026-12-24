@@ -23,3 +23,9 @@ describe("openings library", () => {
     });
   }
 });
+
+/* The Queen's Gambit once played the Queen's Gambit Declined's moves. */
+test("no two openings play the same moves", () => {
+  const lines = OPENINGS.map((o) => o.moves.join(" "));
+  expect(new Set(lines).size).toBe(lines.length);
+});

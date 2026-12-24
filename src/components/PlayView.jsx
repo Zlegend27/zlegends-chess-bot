@@ -182,7 +182,7 @@ export default function PlayView({ practiceMore = null, dailyStreak, rankMode, r
               </div>
               <div className={"cardMeta" + (talksInCard ? " talking" : "")}>
                 {talksInCard && <BotBubble line={spokenLine} avatar={false} className="cardBubble" onDismiss={() => setBotLine(null)} />}
-                <div className="cardName bot">{pastedGame && reviewInfo ? (botColor === 1 ? reviewInfo.white : reviewInfo.black) : spectateMode ? `${DIFFICULTIES[botColor === 1 ? spectateWhiteIdx : spectateBlackIdx].label} (${botColor === 1 ? "White" : "Black"})` : "Zlegend2700"}</div>
+                <div className="cardName bot">{pastedGame && reviewInfo ? (botColor === 1 ? reviewInfo.white : reviewInfo.black) : spectateMode ? `${DIFFICULTIES[botColor === 1 ? spectateWhiteIdx : spectateBlackIdx].label} (${botColor === 1 ? "White" : "Black"})` : `Zlegend2700 · ${difficultyRef.current.label}`}</div>
                 <div className="cardSub">
                 {!pastedGame && <div className="trayEmpty styleTag">{gameStyle.label} today</div>}
                 {!spectateMode && !pastedGame && difficultyRef.current.id === "rank" && (
