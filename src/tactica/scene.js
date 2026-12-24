@@ -1687,6 +1687,8 @@ export class TacticaScene {
       this.setGhost(m.e, false);
     }
     const grown = added.map((p) => { this.addPiece(p); const e = this.pieces.get(p.sq); e.group.scale.setScalar(0.001); return e; });
+    /* One buried on a bonus floor stays sunk where it is. */
+    for (const m of moves) if (m.e.sunk) m.to.y = m.from.y;
     return new Promise((resolve) => {
       this.tween(fast ? 0 : ms, (t) => {
         const k = ease(t);
@@ -1761,6 +1763,34 @@ export class TacticaScene {
     };
     this.everyFrame.push(step);
     this.wake();
+  }
+
+  /** A right move lands: a ring of gold light runs out from its square, with
+   *  sparks and a nudge of the camera, a little more of each as the streak
+   *  grows (it stops growing at ten in a row). The one that wins the battle
+   *  (`won`) sends out a second, wider ring and shakes harder. */
+  praise(sq, streak = 1, won = false) {
+    if (reducedMotion()) return;
+    const k = Math.min(1, (streak - 1) / 9), at = this.worldOf(sq);
+    const wave = (reach, ms) => {
+      const ring = new THREE.Mesh(
+        (this.ringShape ??= new THREE.RingGeometry(0.4, 0.5, 40)),
+        new THREE.MeshBasicMaterial({ color: "#ffcf6a", transparent: true, opacity: 0, depthWrite: false, depthTest: false, side: THREE.DoubleSide }),
+      );
+      ring.rotation.x = -Math.PI / 2;
+      ring.position.copy(at).setY(0.05);
+      ring.renderOrder = 9;
+      this.scene.add(ring);
+      this.tween(ms, (t) => {
+        ring.scale.setScalar(1 + reach * (1 - (1 - t) ** 3));
+        ring.material.opacity = 0.9 * (1 - t) ** 1.5;
+      }, () => { this.scene.remove(ring); });
+    };
+    wave(1.6 + 2.2 * k, 420);
+    if (won) wave(7, 700);
+    this.sparks(at);
+    if (streak >= 5) this.sparks(at, "#3EE7F5");
+    this.kick = Math.max(this.kick ?? 0, 0.03 + 0.05 * k + (won ? 0.05 : 0));
   }
 
   /** A character buried by garbage on a bonus floor: it sinks halfway in,
@@ -1997,10 +2027,11 @@ export class TacticaScene {
    *  `camera` (the default) the camera may frame the move: at full pace it
    *  follows with `follow` and gives captures a head-on shot; otherwise it
    *  only moves for a square out of view. Modes that keep the whole board in
-   *  view pass `camera: false`.
+   *  view pass `camera: false`. `weight` makes a capture land heavier (see
+   *  beatOf in pieces/timing.js).
    *  Afterwards the piece simply stays on its new square; nothing is
    *  rebuilt. */
-  animateMove(from, to, { knight = false, captured = null, follow = false, pace = "full", camera = true } = {}) {
+  animateMove(from, to, { knight = false, captured = null, follow = false, pace = "full", camera = true, weight = null } = {}) {
     const mover = this.pieces.get(from);
     const victim = captured != null ? this.pieces.get(captured) : null;
     if (!mover) return Promise.resolve();
@@ -2018,7 +2049,7 @@ export class TacticaScene {
     };
     const full = pace === "full", quick = !full;
     if (victim && pace !== "off" && !reducedMotion()) {
-      return this.attack(mover, victim, from, to, { pace: full ? "full" : "quick", shot: camera && full, current }).then(finish);
+      return this.attack(mover, victim, from, to, { pace: full ? "full" : "quick", shot: camera && full, current, weight }).then(finish);
     }
     /* A dropped character lands from where it was let go, without a leap. */
     const a = mover.group.position.clone(), b = this.worldOf(to);
@@ -2127,7 +2158,7 @@ export class TacticaScene {
 
   /** The attacker plays its attack at the victim's square, the victim its
    *  reaction, and the effects run on the attack's clock. */
-  attack(mover, victim, from, to, { pace = "full", shot = true, current = () => true } = {}) {
+  attack(mover, victim, from, to, { pace = "full", shot = true, current = () => true, weight = null } = {}) {
     const a = this.worldOf(from), b = this.worldOf(to);
     /* A dragged character goes back to its square to make its attack. */
     mover.group.position.copy(a);
@@ -2143,7 +2174,7 @@ export class TacticaScene {
     const act = mover.mixer.clipAction(clip);
     act.setLoop(THREE.LoopOnce, 1);
     act.clampWhenFinished = true;
-    const beat = beatOf(mover.kind, pace), quick = pace !== "full";
+    const beat = beatOf(mover.kind, pace, weight), quick = pace !== "full";
     act.timeScale = speedAt(beat, 0);
     act.play();
     const reaction = reactionFor(mover.kind, victim.model);
@@ -2166,7 +2197,7 @@ export class TacticaScene {
     if (shot) this.attackShot(from, to, mover.colour === this.nearColour, leapRoom);
     return new Promise((resolve) => {
       this.active.push({
-        act, react: r, beat, quick, fx, end, mover, victim, at: b,
+        act, react: r, beat, quick, weight, fx, end, mover, victim, at: b,
         /* Each attack's sounds, on the attack's own clock. */
         cues: ATTACK_CUES[mover.kind] ?? [], cueAt: 0, loud: quick ? 0.8 : 1,
         done: () => {
@@ -2588,7 +2619,7 @@ export class TacticaScene {
           if (run.react) run.react.timeScale = run.act.timeScale;
           run.mover.frozenUntil = now + run.beat.hold;
           run.victim.frozenUntil = now + run.beat.hold;
-          this.kick = Math.max(this.kick ?? 0, (IMPACT_KICK[run.mover.kind] ?? 0.06) * (run.quick ? 0.4 : 1));
+          this.kick = Math.max(this.kick ?? 0, (IMPACT_KICK[run.mover.kind] ?? 0.06) * (run.quick ? 0.4 : run.weight ? 1.6 : 1));
           this.sparks(run.at);
           buzz(25);
         }

@@ -65,12 +65,17 @@ export function playerMoves(puzzle) {
   return Math.ceil(puzzle.moves.length / 2);
 }
 
+/* A run's first floors give more time, while the controls are still new. */
+const GENTLE_SECONDS = { 1: 30, 2: 10, 3: 10 };
+
 /** The phase timer in seconds: the floor's world sets the base and what
  *  each extra move adds (30 and 10 in the first two worlds, 25 and 8 after),
- *  adjusted by the active reward or challenge. */
+ *  with more on a run's first three floors, adjusted by the active reward or
+ *  challenge. */
 export function timerSeconds(puzzle, effect, floor = 1) {
   const world = worldOf(floor);
   let s = world.baseSeconds + world.secondsPerMove * (playerMoves(puzzle) - 1);
+  s += GENTLE_SECONDS[floor] ?? 0;
   if (effect?.id === "time") s += 10;
   if (effect?.id === "fuse") s -= 10;
   return Math.max(10, s);
@@ -93,7 +98,8 @@ export function ratingFor(floor, phase, effect) {
    puzzles first. */
 export const SEEN_MEMORY = 400;
 
-export const rushDamage = (effect) => (effect?.id === "heavy" ? HEAVY_RUSH_DAMAGE : RUSH_DAMAGE);
+/** What an enemy rush costs. Floor 1 forgives half of it. */
+export const rushDamage = (effect, floor = 2) => (effect?.id === "heavy" ? HEAVY_RUSH_DAMAGE : floor === 1 ? RUSH_DAMAGE / 2 : RUSH_DAMAGE);
 
 /* A puzzle from the big pool is light until it's chosen (puzzlePool.js): it
    carries its side and length itself. A full one has a position and moves. */

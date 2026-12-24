@@ -60,6 +60,20 @@ export function expandPuzzle(row) {
   }
 }
 
+/** Up to `count` of the light rows that make a good show: one move that
+ *  takes a piece and is checkmate. A run opens on one of these, so its first
+ *  capture ends a battle. In a random order; stops looking once it has
+ *  enough. */
+export function showyRows(rows, count = 12, random = Math.random) {
+  const order = rows.filter((r) => r.plies === 1).map((r) => [random(), r]).sort((a, b) => a[0] - b[0]);
+  const out = [];
+  for (const [, row] of order) {
+    if (out.length >= count) break;
+    if (/x.*#$/.test(expandPuzzle(row)?.moves[0] ?? "")) out.push(row);
+  }
+  return out;
+}
+
 const files = new Map(); // bucket -> Promise of light rows ([] if it couldn't be fetched)
 function loadBucket(bucket) {
   if (!files.has(bucket)) {

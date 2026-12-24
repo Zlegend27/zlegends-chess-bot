@@ -73,7 +73,20 @@ function voice(ac, out, at, contour, { peak = 0.06, formants = [800, 1250], pan 
   for (const n of [o, vib]) { n.start(at); n.stop(at + dur + 0.1); }
 }
 
+/* The notes a streak climbs: a five-note scale, so any two of them agree. */
+const LADDER = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24];
+
 export const SYNTHS = {
+  /* A right move: a small bell, one note higher for each in a row. */
+  streak(ac, out, at, vol, { step = 1 } = {}) {
+    const n = LADDER[Math.min(LADDER.length - 1, Math.max(0, step - 1))], base = 392 * 2 ** (n / 12);
+    for (const [ratio, peak, ring, delay] of [[1, 0.2, 0.5, 0], [2, 0.07, 0.3, 0], [3.01, 0.03, 0.16, 0], [1.5, 0.12, 0.6, 0.07]]) {
+      const o = ac.createOscillator(), g = envelope(ac, at + delay, 0.004, 0.02, ring, peak * vol);
+      o.type = "sine"; o.frequency.value = base * ratio;
+      o.connect(g).connect(out);
+      o.start(at + delay); o.stop(at + delay + ring + 0.1);
+    }
+  },
   /* The pieces cheering: a swell of crowd under a scatter of small high
      "yay!"s and "woo!"s. */
   cheer(ac, out, at, volume, { dur = 1.8 } = {}) {

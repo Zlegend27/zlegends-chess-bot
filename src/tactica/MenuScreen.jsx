@@ -4,7 +4,7 @@ import { TacticaScene, SET_BOARD } from "./scene";
 import { dressTrashBin } from "./sets/trashBin";
 import { artSettled } from "./sets/art";
 import { BOND_KINDS, KIND_NAMES, LOOKS, MAX_LEVEL, loadBonds, levelsOf, progress } from "./bonds";
-import { Medal, useLostRebuild, useBackLayer, SoundSettings, CogIcon } from "./ui";
+import { Medal, useLostRebuild, useBackLayer, SoundSettings, ConfirmMovesSetting, CogIcon } from "./ui";
 import { playMusic, stopMusic } from "./sound";
 import { loadSetting } from "../utils/storage";
 import { loadStory, saveStory, bondsOpen, redEyes, isHard, hardLocked, canSwitchHard, setHardSwitch, resetBond } from "./story";
@@ -197,6 +197,7 @@ export default function MenuScreen({ onPick, onExit, onOpening, blitzBest, sweet
           <h2 id="tacticaSettingsTitle" className="tc-title m-0 text-2xl">Settings</h2>
           <div className="tc-panel flex flex-col gap-4 p-4">
             <SoundSettings />
+            <ConfirmMovesSetting />
             <div className="flex flex-col gap-1.5">
               <div className="flex items-center justify-between gap-3">
                 <span className="tc-display text-sm">Hard mode</span>

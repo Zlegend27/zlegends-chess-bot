@@ -148,6 +148,12 @@
 /* Menu planks: a little shorter, so six fit under the scene on a small phone. */
 .tactica .tc-plank.tc-menu { min-height: 46px; padding-top: 6px; padding-bottom: 6px; }
 
+/* Undo: the plank's rim drains as the moment to take a move back runs out. */
+.tactica .tc-undo::after { content: ""; position: absolute; left: 10px; right: 10px; bottom: 5px; height: 3px; border-radius: 2px; background: var(--tc-gold-hi); transform-origin: left; animation: tc-undo var(--undo, 750ms) linear both; }
+@keyframes tc-undo { from { transform: scaleX(1); } to { transform: scaleX(0); } }
+.tactica .tc-streak { padding: 3px 12px; color: var(--tc-gold-hi); }
+.tactica .tc-floorcard { border: 0; cursor: pointer; font-family: var(--tc-font-body); }
+
 /* A slow breathing pulse, for "Entering ..." while a world builds. */
 @keyframes tc-pulse { 0%, 100% { opacity: 0.55; } 50% { opacity: 1; } }
 .tactica .tc-pulse { animation: tc-pulse 1.6s ease-in-out infinite; }

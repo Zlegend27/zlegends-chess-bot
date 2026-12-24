@@ -112,16 +112,21 @@ describe("the Rogue Chess Run", () => {
   });
 
   test("the timer is 30 seconds plus 10 per extra player move, and tighter from the volcano on", () => {
-    expect(timerSeconds(puzzle(1))).toBe(30);
-    expect(timerSeconds(puzzle(3))).toBe(40);
-    expect(timerSeconds(puzzle(5))).toBe(50);
+    expect(timerSeconds(puzzle(1), null, 4)).toBe(30);
+    expect(timerSeconds(puzzle(3), null, 4)).toBe(40);
+    expect(timerSeconds(puzzle(5), null, 4)).toBe(50);
     expect(timerSeconds(puzzle(1), null, 21)).toBe(25);
     expect(timerSeconds(puzzle(5), null, 35)).toBe(41);
   });
 
+  test("a run's first floors give more time, and floor 1's rush costs half", () => {
+    expect([1, 2, 3, 4].map((f) => timerSeconds(puzzle(1), null, f))).toEqual([60, 40, 40, 30]);
+    expect([1, 2].map((f) => rushDamage(null, f))).toEqual([25, 50]);
+  });
+
   test("the +10 reward and the short fuse change the timer", () => {
-    expect(timerSeconds(puzzle(3), { id: "time" })).toBe(50);
-    expect(timerSeconds(puzzle(3), { id: "fuse" })).toBe(30);
+    expect(timerSeconds(puzzle(3), { id: "time" }, 4)).toBe(50);
+    expect(timerSeconds(puzzle(3), { id: "fuse" }, 4)).toBe(30);
   });
 
   test("puzzles get harder by floor, and much harder under the challenge", () => {

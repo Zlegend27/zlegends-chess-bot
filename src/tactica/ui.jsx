@@ -354,6 +354,25 @@ export function SoundSettings() {
   );
 }
 
+/* Whether the Run asks for a second tap before it plays a move. Off: one tap
+   plays it, with a moment to undo. */
+export const confirmMoves = () => !!loadSetting("tacticaConfirmMoves", false);
+
+/** The switch for it, in Tactica's settings and the Run's own. */
+export function ConfirmMovesSetting() {
+  const [on, setOn] = useState(confirmMoves);
+  return (
+    <div className="flex flex-col gap-1.5">
+      <div className="flex items-center justify-between gap-3">
+        <span className="tc-display text-sm">Tap twice to move</span>
+        <button type="button" className="tc-plank tc-center tc-small" style={{ width: 96 }} aria-pressed={on}
+          onClick={() => { setOn(!on); saveSetting("tacticaConfirmMoves", !on); }}>{on ? "On" : "Off"}</button>
+      </div>
+      <p className="m-0 text-xs text-[var(--tc-cream-dim)]">{on ? "In a Run, the first tap shows the move and the second plays it." : "In a Run, one tap plays the move, with a moment to undo it."}</p>
+    </div>
+  );
+}
+
 /** The Settings button in an in-game menu: a plank with the cog. */
 export function SettingsPlank({ onClick }) {
   return (
@@ -365,12 +384,12 @@ export function SettingsPlank({ onClick }) {
 
 /** An in-game menu's settings view: the sound panel and Back (also the
  *  phone's Back and Escape) to the menu it came from. */
-export function InGameSettings({ onBack, compact = false }) {
+export function InGameSettings({ onBack, compact = false, children = null }) {
   useBackLayer(true, onBack);
   return (
     <div className="flex w-full max-w-xs flex-col gap-3 text-left">
       <h2 className={"tc-title m-0 text-center " + (compact ? "text-lg" : "text-[26px]")}>Settings</h2>
-      <div className="tc-panel flex flex-col gap-4 p-4"><SoundSettings /></div>
+      <div className="tc-panel flex flex-col gap-4 p-4"><SoundSettings />{children}</div>
       <button type="button" className="tc-plank tc-center tc-small" onClick={onBack}>Back</button>
     </div>
   );

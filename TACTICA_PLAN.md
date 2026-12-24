@@ -1,6 +1,7 @@
 # Chess Tactica: from "AI-built" to a game people love
 
-Written 2026-11-29. Status: **not started.** Phases go in order; nothing in
+Written 2026-11-29. Status: **Phases 1 and 2 built 2026-12-24, on the test link;
+the rest not started.** Phases go in order; nothing in
 Phase 3+ starts before Phases 0-2 are done.
 
 ## Why

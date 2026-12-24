@@ -20,10 +20,15 @@ export const BEATS = {
 /* Puzzle Rush plays the same beats in this fraction of the time. */
 const QUICK = 0.55;
 
-/** The beat of `kind`'s attack at a pace ("full" or "quick"). */
-export function beatOf(kind, pace = "full") {
-  const b = BEATS[kind], k = pace === "full" ? 1 : QUICK;
-  return { hit: b.hit, end: b.end, lead: b.lead * k, hold: b.hold * k, tail: b.tail * k };
+/* The blow that punishes a wrong move ("punish") comes in slower and stops
+   on the hit, so you see what took your piece. */
+const WEIGHT = { punish: { lead: 1.25, hold: 3 } };
+
+/** The beat of `kind`'s attack at a pace ("full" or "quick"), with the
+ *  extra weight of a special blow if it is one. */
+export function beatOf(kind, pace = "full", weight = null) {
+  const b = BEATS[kind], k = pace === "full" ? 1 : QUICK, w = WEIGHT[weight] ?? { lead: 1, hold: 1 };
+  return { hit: b.hit, end: b.end, lead: b.lead * k * w.lead, hold: b.hold * k * w.hold, tail: b.tail * k };
 }
 
 /** How fast the clip plays (1 = as drawn) at `t` seconds into it. */
