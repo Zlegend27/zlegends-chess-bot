@@ -105,7 +105,7 @@ export default function AvatarBuilderPage({ avatar, signedIn, onSave, onBack, on
       <Faces label="Facial hair" names={FACIAL} field="facial" draft={draft} onPick={(facial) => change({ facial })} T={T} />
       <Faces label="Extras" names={EXTRAS} field="extra" draft={draft} onPick={(extra) => change({ extra })} T={T} />
       <Swatches label="Shirt" colors={SHIRTS} value={draft.shirt} onPick={(shirt) => change({ shirt })} T={T} />
-      <Swatches label="Trousers" colors={PANTS} value={draft.pants} onPick={(pants) => change({ pants })} T={T} />
+      <Swatches label="Pants" colors={PANTS} value={draft.pants} onPick={(pants) => change({ pants })} T={T} />
       <Swatches label="Picture background" colors={BACKDROPS} value={draft.bg} onPick={(bg) => change({ bg })} T={T} />
     </SubPage>
   );

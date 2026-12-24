@@ -5,7 +5,7 @@ import { getUiTheme } from "../utils/uiTheme";
    sign-in setup links to both). Written in plain words, and it has to match
    what the site really does: if the site starts collecting or sending
    anything new, update the policy and its date. */
-const UPDATED = "November 23, 2026";
+const UPDATED = { privacy: "December 24, 2026", terms: "November 23, 2026", accessibility: "December 24, 2026" };
 const CONTACT = "support@zlegend2700.com";
 
 function Section({ title, children, T }) {
@@ -26,17 +26,17 @@ function Privacy({ T }) {
       <Section title="If you play without an account" T={T}>
         <p className="m-0">Your settings, ratings and any game in progress are kept in your own browser. The site also makes a random ID for your browser (not linked to your name) and saves these with it:</p>
         <ul className="m-0 pl-5">
-          <li>finished games against the bots (the moves and the result)</li>
-          <li>moves played against Rank Bot, to tune its play</li>
-          <li>Puzzle Rush scores, with the name you type, which is shown on the leaderboard</li>
+          <li>games against the bots, finished or left partway (the moves and the result)</li>
+          <li>moves played against Rank Bot, to tune its play, and the level it measured, with the name you type</li>
+          <li>Puzzle Rush, Puzzle Rush Tactica and Rogue Chess Run scores, with the name you type, which are shown on the leaderboards</li>
           <li>in No-Look Chess, the text of spoken moves it couldn&apos;t understand, to improve it</li>
         </ul>
       </Section>
       <Section title="If you make an account" T={T}>
-        <p className="m-0">You can log in with Google, Discord or an email code. We then keep your email address, the name and profile picture that Google or Discord share, the name and look you choose on your profile, your games and scores, and your Blind Chess Trainer progress. Anything you did on this browser before logging in is moved onto your account.</p>
+        <p className="m-0">You can log in with Google, Discord or an email code. We then keep your email address, the name and profile picture that Google or Discord share, the name and look you choose on your profile, your games, scores and ratings, and your Blind Chess Trainer and Chess Tactica progress. Anything you did on this browser before logging in is moved onto your account.</p>
       </Section>
       <Section title="Playing other people" T={T}>
-        <p className="m-0">In the 1v1 lobbies, other players see your name, your look and where you are sitting. Your moves are sent to your opponent as you play, and the game is saved to your history.</p>
+        <p className="m-0">In the 1v1 lobbies, other players see your name, your look, your rating, and the game you&apos;re waiting for or playing. Your moves are sent to your opponent as you play, and the game is saved to your history. If you block or report a player, we keep which account it was and the reason you picked.</p>
       </Section>
       <Section title="Voice in No-Look Chess" T={T}>
         <p className="m-0">No-Look Chess uses your browser&apos;s own speech recognition. Depending on the browser, your voice may be processed by the browser&apos;s maker (for example Google, in Chrome). We never receive or keep recordings, only the text described above.</p>
@@ -112,7 +112,7 @@ function Accessibility({ T }) {
           <li>No-Look Chess is a full game played by voice, with no board at all: moves are spoken and heard.</li>
           <li>A &quot;Skip to content&quot; link is the first thing Tab reaches on every page.</li>
           <li>If your device asks for less motion, animations are cut down.</li>
-          <li>You can pinch to zoom the page, except on the board itself.</li>
+          <li>You can pinch to zoom any page that doesn&apos;t have a board on it.</li>
           <li>Chess Tactica&apos;s films have captions.</li>
         </ul>
       </Section>
@@ -146,7 +146,7 @@ export default function LegalPage({ doc, onBack, sweetheart }) {
         <a href="https://github.com/Zlegend27/zlegends-chess-bot/blob/main/NOTICE.md" target="_blank" rel="noopener noreferrer" className={"inline-flex min-h-9 items-center hover:underline " + T.interactiveText}>Licenses &amp; source code</a>
       </nav>
       <h1 className="pageTitle">{DOC_TITLES[doc] ?? DOC_TITLES.privacy}</h1>
-      <p className={"m-0 text-xs " + T.dimText}>Last updated {UPDATED}</p>
+      <p className={"m-0 text-xs " + T.dimText}>Last updated {UPDATED[doc] ?? UPDATED.privacy}</p>
       {doc === "terms" ? <Terms T={T} /> : doc === "accessibility" ? <Accessibility T={T} /> : <Privacy T={T} />}
     </SubPage>
   );

@@ -438,7 +438,7 @@ export default function BlindTrainerPage({ onBack, onRegisterBack, sweetheart, p
             <div className={card + " p-4"}>
               <h1 className="pageTitle mb-2">No-Look Chess</h1>
               <Suspense fallback={<p className={"m-0 text-sm " + T.dimText}>Loading…</p>}>
-                <BlindMode onClose={() => (startScreen === "game" ? onBack() : setScreen("home"))} />
+                <BlindMode closeLabel={startScreen === "game" ? "Back to Play" : undefined} onClose={() => (startScreen === "game" ? onBack() : setScreen("home"))} />
               </Suspense>
             </div>
           </>

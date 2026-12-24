@@ -5,12 +5,18 @@
    throws. */
 import { getSupabase } from "./supabase";
 import { storedSession } from "./restApi";
-import { loadState } from "./puzzleRank";
+import { freshState, loadState } from "./puzzleRank";
+import { loadSetting, saveSetting } from "./storage";
 
 const userId = () => {
   const s = storedSession();
   return s && s.expires_at * 1000 > Date.now() ? s.user?.id : null;
 };
+
+/* Whose rating this device is holding (like ratingOwner in App.jsx): one
+   left by another account that signed in here is never handed to this one. */
+const OWNER = "puzzleRankOwner";
+export const heldBySomeoneElse = (owner, id) => owner != null && owner !== id;
 
 /** The further-along of two records (more puzzles played; the newer on a tie). */
 export function mergeRank(local, remote) {
@@ -38,8 +44,10 @@ export async function syncRank(local) {
     if (!supabase) return null;
     const { data, error } = await supabase.from("puzzle_rank").select("data").eq("user_id", id).maybeSingle();
     if (error) return null;
-    const merged = mergeRank(local, data?.data ? loadState(data.data) : null);
-    if (merged !== data?.data) await save(supabase, id, merged);
+    const theirs = data?.data ? loadState(data.data) : null;
+    const merged = heldBySomeoneElse(loadSetting(OWNER, null), id) ? theirs ?? freshState() : mergeRank(local, theirs);
+    saveSetting(OWNER, id);
+    if (merged !== theirs) await save(supabase, id, merged);
     return merged;
   } catch {
     return null;
@@ -50,7 +58,7 @@ export async function syncRank(local) {
 export async function pushRank(state) {
   try {
     const id = userId();
-    if (!id) return;
+    if (!id || heldBySomeoneElse(loadSetting(OWNER, null), id)) return;
     const supabase = await getSupabase();
     if (supabase) await save(supabase, id, state);
   } catch { /* stays on the device */ }

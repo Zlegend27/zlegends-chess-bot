@@ -49,7 +49,7 @@ const INSTALLED_IPHONE = typeof window !== "undefined" && /iPhone|iPad|iPod/.tes
   && (window.navigator.standalone === true || window.matchMedia?.("(display-mode: standalone)").matches);
 const HINT_ELO = 2800;
 
-export default function BlindMode({ onClose }) {
+export default function BlindMode({ onClose, closeLabel = "Back to the trainer" }) {
   const engRef = useRef(null);
   if (!engRef.current) engRef.current = createEngine();
   const eng = engRef.current;
@@ -644,7 +644,7 @@ export default function BlindMode({ onClose }) {
             <div className="ctrls">
               <button className="btn gold" onClick={() => startGame(playerColor)}>New game</button>
               <button className="btn ghost" onClick={() => setPhase("setup")}>Change settings</button>
-              <button className="btn ghost" onClick={handleClose}>Back to the trainer</button>
+              <button className="btn ghost" onClick={handleClose}>{closeLabel}</button>
             </div>
           )}
         </>

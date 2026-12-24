@@ -166,7 +166,7 @@ export default function AppPopups({ sweetheart, chooseTheme, sfxOn, toggleSfx, b
             <div className="themePick" role="group" aria-label="App theme">
               <button className={"themeOption" + (sweetheart ? "" : " on")} aria-pressed={!sweetheart} onClick={() => chooseTheme(false)}>
                 <PixelAvatar rows={ZPIX} pal={ZPAL} size={56} />
-                <span>Zlegend27</span>
+                <span>Zlegend2700</span>
                 <small>Dark</small>
               </button>
               <button className={"themeOption" + (sweetheart ? " on" : "")} aria-pressed={sweetheart} onClick={() => chooseTheme(true)}>

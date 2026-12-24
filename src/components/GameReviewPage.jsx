@@ -402,7 +402,7 @@ export default function GameReviewPage({ onBack, sweetheart, onReview, onImport,
             {list && (
               <div>
                 {list.games.length === 0
-                  ? <p className={"m-0 text-sm leading-relaxed " + T.dimText}>No finished games found for {list.name}. A game shows up here once it&apos;s over; check the spelling, or bring a game in with Paste a game.</p>
+                  ? <p className={"m-0 text-sm leading-relaxed " + T.dimText}>No finished games found for {list.name}. A game shows up here once it&apos;s over; check the spelling, or paste the game under Paste.</p>
                   : list.games.slice(0, list.shown).map((g) => <ImportedRow key={g.id} game={g} onOpen={open} />)}
                 {(list.shown < list.games.length || list.more) && (
                   <button type="button" className="btn ghost" style={{ width: "100%", marginTop: 10 }} disabled={loading === site} onClick={() => showOlder(site)}>
@@ -489,7 +489,7 @@ export default function GameReviewPage({ onBack, sweetheart, onReview, onImport,
             <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" className="ml-auto transition-transform group-open:rotate-180"><path d="M7.41 8.59 12 13.17l4.59-4.58L18 10l-6 6-6-6z" /></svg>
           </summary>
           <p className={"m-0 mt-1 text-sm leading-relaxed " + T.mutedLabel}>
-            Type a Chess.com or Lichess username and their latest finished games show up. Tap one and every move gets graded: your accuracy, your best moves and your mistakes, then practice the ones you missed. No password or sign-in needed, and the name is remembered on this device. A game from anywhere else can come in as a PGN or a link with Paste a game.
+            Type a Chess.com or Lichess username and their latest finished games show up. Tap one and every move gets graded: your accuracy, your best moves and your mistakes, then practice the ones you missed. No password or account needed, and the name is remembered on this device. A game from anywhere else can come in as a PGN or a link, under Paste.
           </p>
         </details>
       </div>

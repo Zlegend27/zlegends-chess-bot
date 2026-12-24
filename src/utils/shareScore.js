@@ -6,6 +6,6 @@ export function dailyShareText(streak) {
 }
 
 export function rushShareText(solved, seconds) {
-  const run = seconds == null ? "Puzzle Rush with no timer" : `a ${seconds / 60}-minute Puzzle Rush`;
+  const run = seconds == null ? "Puzzle Rush with no clock" : `a ${seconds / 60}-minute Puzzle Rush`;
   return `I solved ${solved} chess puzzle${solved === 1 ? "" : "s"} in ${run}. Can you beat that?`;
 }
