@@ -3,7 +3,8 @@ import SubPage from "./SubPage";
 import AccountAvatar, { FaceAvatar } from "./AccountAvatar";
 import AccountSection from "./AccountSection";
 import AccuracyChart from "./AccuracyChart";
-import ProveChessCom from "./ProveChessCom";
+import ConnectChessCom from "./ConnectChessCom";
+import VerifiedMark from "./VerifiedMark";
 import { getUiTheme } from "../utils/uiTheme";
 import { fetchAccountStats } from "../utils/gameImport";
 import { isSameName, provenPictures, removeProof } from "../utils/chesscomLink";
@@ -21,7 +22,7 @@ const photoName = (url) => (/googleusercontent\.com/.test(url) ? "Google" : /dis
    name and picture, if you've said which player you are; only you see those
    until you prove the account is yours. */
 export default function ProfilePage({
-  userId, profile, account, link, onLink, onFindChessCom, rating, puzzleRank, streak, displayName, playerName, onSaveName,
+  userId, profile, account, link, onLink, rating, puzzleRank, streak, displayName, playerName, onSaveName,
   avatar, onSaveAvatar, onEditAvatar, onOpenReview, onPractice, onReview, onYourGames, onPuzzleRank, onBack, onSignIn, onSignOut,
   unsaved, onRetrySave, sweetheart,
 }) {
@@ -60,7 +61,7 @@ export default function ProfilePage({
 
   /* Whether the linked name has been proved theirs: null until known. */
   const [proven, setProven] = useState(null);
-  const [proving, setProving] = useState(false);
+  const [connecting, setConnecting] = useState(false);
   useEffect(() => {
     setProven(null);
     if (!userId || !linkName) return undefined;
@@ -68,13 +69,13 @@ export default function ProfilePage({
     provenPictures([userId]).then((found) => { if (current) setProven(isSameName(found[userId]?.username, linkName)); });
     return () => { current = false; };
   }, [userId, linkName]);
-  const onProved = () => {
+  const onVerified = (username) => {
     setProven(true);
-    if (!displayName) onSaveName(linkName);
+    if (!displayName) onSaveName(username.slice(0, 24));
   };
   const unlink = async () => {
     if (proven) await removeProof(userId);
-    if (!(await onLink(null))) setPicNote("Couldn't remove it. Try again in a moment.");
+    if (!(await onLink(null))) setPicNote("Couldn't disconnect. Try again in a moment.");
   };
 
   const [reviews, setReviews] = useState(null);
@@ -168,7 +169,7 @@ export default function ProfilePage({
           {profile?.avatarUrl && option("discord", photoName(profile.avatarUrl), <img src={profile.avatarUrl} alt="" referrerPolicy="no-referrer" className="size-[60px] rounded-full object-cover" />)}
           {option("pixel", "Avatar", <FaceAvatar avatar={avatar} size={60} />)}
           {!link && (
-            <button type="button" onClick={onFindChessCom} className={tile + "border-dashed border-[var(--violet)]/60"}>
+            <button type="button" onClick={() => setConnecting(true)} aria-label="Connect Chess.com" className={tile + "border-dashed border-[var(--violet)]/60"}>
               <span aria-hidden="true" className={"flex size-[60px] items-center justify-center text-3xl " + T.interactiveText}>+</span>
               <span className={"text-sm font-bold " + T.dimText}>Chess.com</span>
             </button>
@@ -177,12 +178,15 @@ export default function ProfilePage({
         {picNote && <p className="m-0 text-sm" role="alert" style={{ color: "var(--magenta)" }}>{picNote}</p>}
         {userId && kind === "chesscom" && proven === false && (
           <p className={"m-0 text-sm " + T.dimText}>
-            Other players see your avatar until you <button type="button" className={textButton} onClick={() => setProving(true)}>prove this account is yours</button>.
+            Other players see your avatar until you <button type="button" className={textButton} onClick={() => setConnecting(true)}>get verified</button>.
           </p>
         )}
         {linkName && (
-          <p className={"m-0 text-sm " + T.dimText}>
-            {linkName} on Chess.com{proven ? ", proved yours" : ""} · <button type="button" className={textButton} onClick={unlink}>Remove</button>
+          <p className={"m-0 flex flex-wrap items-center gap-x-1.5 text-sm " + T.dimText}>
+            {proven && <VerifiedMark size={16} />}
+            <span>{proven ? "Verified" : "Connected"} as {linkName} ·</span>
+            {userId && proven === false && kind !== "chesscom" && <><button type="button" className={textButton} onClick={() => setConnecting(true)}>Get verified</button><span>·</span></>}
+            <button type="button" className={textButton} onClick={unlink}>Disconnect</button>
           </p>
         )}
       </div>
@@ -250,7 +254,7 @@ export default function ProfilePage({
           <AccountSection account={account} onSignIn={onSignIn} onSignOut={onSignOut} onNote={() => setAccountOpen(true)} T={T} />
         </div>
       )}
-      <ProveChessCom open={proving} username={linkName} onClose={() => setProving(false)} onProved={onProved} />
+      <ConnectChessCom open={connecting} player={link} signedIn={!!userId} onClose={() => setConnecting(false)} onConnect={onLink} onVerified={onVerified} onSignIn={onSignIn} />
     </SubPage>
   );
 }
