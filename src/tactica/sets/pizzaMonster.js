@@ -205,7 +205,7 @@ export function buildPizzaMonster(ts) {
       hand.add(finger);
     }
     group.add(hand);
-    const shoulder = new THREE.Vector3(side * 2.9, 3.5, 0.3);
+    const shoulder = new THREE.Vector3(side * 1.75, 3.3, 0);
     const home = new THREE.Vector3(side * 4.1, 1.5, 1.6);
     return { side, rope, drips, hand, shoulder, home, at: home.clone(), goal: home.clone(), speed: 6 };
   });

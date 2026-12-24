@@ -44,6 +44,7 @@
    dark edge, so they stay sharp on a phone (at 11px in the dim cream they
    looked soft over the scene). */
 .tactica .tc-label { font-family: var(--tc-font-display); font-weight: 700; font-size: 12px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--tc-cream); text-shadow: 0 1px 0 rgba(0, 0, 0, 0.85); -webkit-font-smoothing: antialiased; }
+.tactica .tc-where { white-space: nowrap; font-size: 11px; letter-spacing: 0.05em; }
 
 /* Every Tactica control: no native chrome, the site's cyan focus ring. */
 .tactica button { font: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; }

@@ -4,14 +4,13 @@
    dressTrashBin(tacticaScene) and add the returned update to its everyFrame
    list. */
 import * as THREE from "three";
-import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { play as playSound } from "../sound.js";
 import { buildPizzaMonster } from "./pizzaMonster.js";
-import { dress, sky, prop } from "./art.js";
+import { dress, sky } from "./art.js";
+import { bakedWorld } from "./baked.js";
 
 const BIN_R = 10.5, BIN_BOTTOM = -4.2, BIN_TOP = 12;
 const HOLE = new THREE.Vector3(-1.4, 5.4, -BIN_R + 0.45);
-const BOARD_HALF = 4.6;
 const HOLE_LIGHT = 150;
 
 function rng(seed) {
@@ -35,65 +34,6 @@ function canvasTexture(w, h, paint, repeat = [1, 1]) {
   return t;
 }
 
-/* Galvanised steel gone grimy: blotches, rust streaks running down, scuffs. */
-function wallTexture() {
-  const r = rng(41);
-  return canvasTexture(1024, 512, (g, w, h) => {
-    g.fillStyle = "#6b7075"; g.fillRect(0, 0, w, h);
-    for (let i = 0; i < 260; i++) {
-      g.globalAlpha = 0.05 + r() * 0.1;
-      g.fillStyle = r() < 0.5 ? "#3a3d40" : "#8d9296";
-      const x = r() * w, y = r() * h, s = 10 + r() * 80;
-      g.beginPath(); g.ellipse(x, y, s, s * (0.4 + r()), r() * 3, 0, Math.PI * 2); g.fill();
-    }
-    for (let i = 0; i < 40; i++) {
-      g.globalAlpha = 0.08 + r() * 0.2;
-      g.fillStyle = r() < 0.6 ? "#6b3d1d" : "#3b2a1a";
-      const x = r() * w, y = r() * h * 0.6, len = 60 + r() * 260, wd = 2 + r() * 8;
-      g.fillRect(x, y, wd, len);
-    }
-    g.strokeStyle = "#a8adb2";
-    for (let i = 0; i < 80; i++) {
-      g.globalAlpha = 0.1 + r() * 0.2; g.lineWidth = 0.5 + r();
-      const x = r() * w, y = r() * h;
-      g.beginPath(); g.moveTo(x, y); g.lineTo(x + (r() - 0.5) * 60, y + (r() - 0.5) * 20); g.stroke();
-    }
-    const grime = g.createLinearGradient(0, 0, 0, h);
-    grime.addColorStop(0, "rgba(0,0,0,0)"); grime.addColorStop(1, "rgba(20,14,8,0.55)");
-    g.globalAlpha = 1; g.fillStyle = grime; g.fillRect(0, 0, w, h);
-  }, [3, 1]);
-}
-
-/* The ribbed wall, seen from inside, with a few dents. */
-function buildWall() {
-  const geo = new THREE.CylinderGeometry(BIN_R, BIN_R * 0.97, BIN_TOP - BIN_BOTTOM, 128, 90, true);
-  geo.translate(0, (BIN_TOP + BIN_BOTTOM) / 2, 0);
-  const p = geo.getAttribute("position");
-  const dents = [[2.4, 5, 1.4], [-1.1, 1, 1.8], [0.4, 9, 1.1]];
-  for (let i = 0; i < p.count; i++) {
-    const x = p.getX(i), y = p.getY(i), z = p.getZ(i);
-    const th = Math.atan2(x, z), r0 = Math.hypot(x, z);
-    let r = r0 + 0.14 * Math.sin(y * 2.3);
-    for (const [dt, dy, s] of dents) {
-      const d = Math.hypot(Math.atan2(Math.sin(th - dt), Math.cos(th - dt)) * BIN_R, y - dy);
-      if (d < s) r -= 0.35 * (1 - d / s) * (1 - d / s);
-    }
-    p.setX(i, Math.sin(th) * r); p.setZ(i, Math.cos(th) * r);
-  }
-  geo.computeVertexNormals();
-  const mat = new THREE.MeshStandardMaterial({ map: wallTexture(), metalness: 0.45, roughness: 0.7, side: THREE.BackSide });
-  /* Rusty corrugated iron, laid on when it arrives (the drawn one stands in). */
-  dress(mat, "bin", "wall", { repeat: [10, 4], normal: 1.6, tint: "#d8c8b8" });
-  const wall = new THREE.Mesh(geo, mat);
-  wall.receiveShadow = true;
-  const floor = new THREE.Mesh(new THREE.CircleGeometry(BIN_R, 64), new THREE.MeshStandardMaterial({ color: "#1b1712", roughness: 1 }));
-  floor.rotation.x = -Math.PI / 2;
-  floor.position.y = BIN_BOTTOM;
-  const group = new THREE.Group();
-  group.add(wall, floor);
-  return group;
-}
-
 /* Height of the garbage pile under a point: a broad mound peaking under
    the board, lumpy. */
 function moundHeight(x, z) {
@@ -101,19 +41,6 @@ function moundHeight(x, z) {
   const base = -0.55 - Math.max(0, d - 4.8) * 0.42;
   const lumps = 0.25 * Math.sin(x * 1.3 + 1) * Math.cos(z * 1.1) + 0.15 * Math.sin(x * 2.7 + z * 1.9);
   return Math.max(BIN_BOTTOM + 0.4, base + (d > 4.8 ? lumps : 0));
-}
-
-function buildMound() {
-  const geo = new THREE.PlaneGeometry(BIN_R * 2, BIN_R * 2, 90, 90);
-  geo.rotateX(-Math.PI / 2);
-  const p = geo.getAttribute("position");
-  for (let i = 0; i < p.count; i++) p.setY(i, moundHeight(p.getX(i), p.getZ(i)) - 0.15);
-  geo.computeVertexNormals();
-  /* Compacted junk: dark with flecks of paper and plastic, and wet patches. */
-  const debris = debrisTexture();
-  const mesh = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ map: debris, bumpMap: debris, bumpScale: 1.5, roughness: 0.7 }));
-  mesh.receiveShadow = true;
-  return mesh;
 }
 
 /* ---------- The garbage ----------
@@ -145,103 +72,6 @@ function newsprintTexture() {
   });
 }
 
-/* Corrugated cardboard: ruled flutes, packing tape and a printed box icon. */
-function cardboardTexture() {
-  const r = rng(8);
-  return tex(512, 512, (g, w, h) => {
-    g.fillStyle = "#a57b4b"; g.fillRect(0, 0, w, h);
-    g.globalAlpha = 0.12; g.fillStyle = "#6e4e2a";
-    for (let x = 0; x < w; x += 8) g.fillRect(x, 0, 3, h);
-    g.globalAlpha = 0.55; g.fillStyle = "#c9a56c"; g.fillRect(0, h * 0.45, w, 46);
-    g.globalAlpha = 0.6; g.strokeStyle = "#3a2a18"; g.lineWidth = 6;
-    g.strokeRect(w * 0.12, h * 0.12, 90, 70);
-    g.beginPath(); g.moveTo(w * 0.12, h * 0.12); g.lineTo(w * 0.12 + 45, h * 0.12 - 30); g.lineTo(w * 0.12 + 90, h * 0.12); g.stroke();
-    for (let i = 0; i < 8; i++) {
-      g.globalAlpha = 0.2 + r() * 0.2; g.fillStyle = "#5a3e1f";
-      g.beginPath(); g.ellipse(r() * w, r() * h, 20 + r() * 60, 10 + r() * 40, r() * 3, 0, Math.PI * 2); g.fill();
-    }
-    g.globalAlpha = 1;
-  });
-}
-
-/* A can label: two-tone body, a bold stripe, a round logo and a white band. */
-function canTexture(base, stripe, seed) {
-  const r = rng(seed);
-  return tex(512, 256, (g, w, h) => {
-    g.fillStyle = base; g.fillRect(0, 0, w, h);
-    g.fillStyle = stripe; g.beginPath(); g.moveTo(0, h * 0.62); g.bezierCurveTo(w * 0.3, h * 0.35, w * 0.6, h * 0.9, w, h * 0.55); g.lineTo(w, h * 0.75); g.bezierCurveTo(w * 0.6, h, w * 0.3, h * 0.5, 0, h * 0.8); g.fill();
-    g.fillStyle = "#f4f1ea"; g.beginPath(); g.arc(w * 0.3, h * 0.38, 46, 0, Math.PI * 2); g.fill();
-    g.fillStyle = base; g.beginPath(); g.arc(w * 0.3, h * 0.38, 30, 0, Math.PI * 2); g.fill();
-    g.fillStyle = "rgba(255,255,255,0.85)"; g.fillRect(w * 0.55, h * 0.2, 150, 18); g.fillRect(w * 0.55, h * 0.3, 100, 10);
-    g.globalAlpha = 0.25; g.fillStyle = "#000";
-    for (let i = 0; i < 30; i++) g.fillRect(r() * w, r() * h, 1 + r() * 3, 1 + r() * 6);
-    g.globalAlpha = 1;
-  });
-}
-
-/* Spotty banana skin. */
-function peelTexture() {
-  const r = rng(12);
-  return tex(256, 256, (g, w, h) => {
-    g.fillStyle = "#d8b236"; g.fillRect(0, 0, w, h);
-    g.fillStyle = "#4a3416";
-    for (let i = 0; i < 90; i++) { g.globalAlpha = 0.4 + r() * 0.5; g.beginPath(); g.arc(r() * w, r() * h, 1 + r() * 6, 0, Math.PI * 2); g.fill(); }
-    g.globalAlpha = 0.35; g.fillStyle = "#7a5a1e"; g.fillRect(0, 0, w, h * 0.15);
-    g.globalAlpha = 1;
-  });
-}
-
-/* Compacted junk for the pile's surface: dark, with flecks of paper and
-   plastic, and darker wet patches. */
-function debrisTexture() {
-  const r = rng(31);
-  return tex(1024, 1024, (g, w, h) => {
-    g.fillStyle = "#1a1714"; g.fillRect(0, 0, w, h);
-    const flecks = ["#d8d1c0", "#9b7448", "#3a5f8a", "#a83a2c", "#c9c2b0", "#2d2a26", "#55606a"];
-    for (let i = 0; i < 2200; i++) {
-      g.globalAlpha = 0.25 + r() * 0.5;
-      g.fillStyle = flecks[Math.floor(r() * flecks.length)];
-      g.save(); g.translate(r() * w, r() * h); g.rotate(r() * 3);
-      g.fillRect(-2, -1, 3 + r() * 14, 2 + r() * 8);
-      g.restore();
-    }
-    for (let i = 0; i < 40; i++) {
-      g.globalAlpha = 0.35; g.fillStyle = "#0a0806";
-      g.beginPath(); g.ellipse(r() * w, r() * h, 30 + r() * 90, 20 + r() * 60, r() * 3, 0, Math.PI * 2); g.fill();
-    }
-    g.globalAlpha = 1;
-  }, [5, 5]);
-}
-
-function rubbishMaterials() {
-  const flat = { flatShading: true };
-  return {
-    paper: new THREE.MeshStandardMaterial({ map: newsprintTexture(), color: "#b8b2a6", roughness: 0.92 }),
-    plainPaper: new THREE.MeshStandardMaterial({ color: "#a8a196", roughness: 0.95 }),
-    card: new THREE.MeshStandardMaterial({ map: cardboardTexture(), roughness: 0.95 }),
-    cans: [["#b3141e", "#f2f2f2"], ["#1d4f9c", "#9fd0ff"], ["#1f7a3a", "#e6d34a"], ["#2a2a2a", "#e0592a"]].map(([b, s], i) =>
-      new THREE.MeshStandardMaterial({ map: canTexture(b, s, 40 + i), color: "#a8a097", metalness: 0.6, roughness: 0.45 })),
-    tin: new THREE.MeshStandardMaterial({ color: "#c9ced3", metalness: 0.9, roughness: 0.3 }),
-    glassGreen: new THREE.MeshStandardMaterial({ color: "#2e6a3a", roughness: 0.08, metalness: 0.1, transparent: true, opacity: 0.72 }),
-    glassBrown: new THREE.MeshStandardMaterial({ color: "#5a3414", roughness: 0.08, metalness: 0.1, transparent: true, opacity: 0.78 }),
-    label: new THREE.MeshStandardMaterial({ color: "#e8d9a8", roughness: 0.8 }),
-    cap: new THREE.MeshStandardMaterial({ color: "#c9a14a", metalness: 0.8, roughness: 0.35 }),
-    styro: new THREE.MeshStandardMaterial({ color: "#f1efe9", roughness: 0.85 }),
-    cupRed: new THREE.MeshStandardMaterial({ color: "#c94f3b", roughness: 0.7, side: THREE.DoubleSide }),
-    lid: new THREE.MeshStandardMaterial({ color: "#f3f1ec", roughness: 0.5 }),
-    sleeve: new THREE.MeshStandardMaterial({ color: "#8a6440", roughness: 0.9 }),
-    peel: new THREE.MeshStandardMaterial({ map: peelTexture(), color: "#8a7a52", roughness: 0.75 }),
-    crust: new THREE.MeshStandardMaterial({ color: "#b8823f", roughness: 0.85 }),
-    eggshell: new THREE.MeshStandardMaterial({ color: "#efe6d8", roughness: 0.7, side: THREE.DoubleSide }),
-    core: new THREE.MeshStandardMaterial({ color: "#e9d8a6", roughness: 0.8 }),
-    rot: new THREE.MeshStandardMaterial({ color: "#6b4a22", roughness: 0.8 }),
-    foilPacket: new THREE.MeshStandardMaterial({ color: "#5a2a3e", metalness: 0.45, roughness: 0.5 }),
-    foilPacket2: new THREE.MeshStandardMaterial({ color: "#5e4c26", metalness: 0.45, roughness: 0.5 }),
-    shopBag: new THREE.MeshStandardMaterial({ color: "#f4f4f4", roughness: 0.35, transparent: true, opacity: 0.82, side: THREE.DoubleSide, ...flat }),
-    spill: new THREE.MeshStandardMaterial({ color: "#2a1608", roughness: 0.05, metalness: 0.1, transparent: true, opacity: 0.85 }),
-  };
-}
-
 /* Bends a shape's vertices with random waves so it reads as crumpled. */
 function crumple(geo, amount, seed) {
   const r = rng(seed);
@@ -257,245 +87,7 @@ function crumple(geo, amount, seed) {
   return geo;
 }
 
-/* Each maker returns [mesh, height above the ground it rests on], built at
-   real size. "flat" items are low enough to sit between camera and board. */
-function makeRubbish(M) {
-  const mesh = (g, m) => new THREE.Mesh(g, m);
-  const group = (...ms) => { const gr = new THREE.Group(); gr.add(...ms); return gr; };
-  return {
-    paperBall: (r, s) => [mesh(crumple(new THREE.IcosahedronGeometry(0.8, 2), 0.32, s), r() < 0.6 ? M.paper : M.plainPaper), 0.6],
-    paperSheet: (r, s) => {
-      const g = new THREE.PlaneGeometry(2.6, 3.4, 10, 12); g.rotateX(-Math.PI / 2);
-      const p = g.getAttribute("position");
-      for (let i = 0; i < p.count; i++) p.setY(i, Math.sin(p.getX(i) * 2.3 + s) * 0.18 + Math.cos(p.getZ(i) * 3.1) * 0.12 + Math.abs(Math.sin(p.getX(i) * 5 + p.getZ(i) * 4)) * 0.08);
-      g.computeVertexNormals();
-      const m = mesh(g, M.paper); m.material = M.paper; return [m, 0.2];
-    },
-    canStanding: (r) => {
-      const label = mesh(new THREE.CylinderGeometry(0.74, 0.74, 2.3, 28, 1, true), M.cans[Math.floor(r() * M.cans.length)]);
-      const top = mesh(new THREE.CylinderGeometry(0.62, 0.74, 0.2, 28), M.tin); top.position.y = 1.25;
-      const bottom = mesh(new THREE.CylinderGeometry(0.74, 0.6, 0.2, 28), M.tin); bottom.position.y = -1.25;
-      return [group(label, top, bottom), 1.35];
-    },
-    canLying: (r) => {
-      const label = mesh(new THREE.CylinderGeometry(0.74, 0.74, 2.3, 28, 1, true), M.cans[Math.floor(r() * M.cans.length)]);
-      const top = mesh(new THREE.CylinderGeometry(0.62, 0.74, 0.2, 28), M.tin); top.position.y = 1.25;
-      const bottom = mesh(new THREE.CylinderGeometry(0.74, 0.6, 0.2, 28), M.tin); bottom.position.y = -1.25;
-      const g = group(label, top, bottom); g.rotation.z = Math.PI / 2; return [g, 0.72];
-    },
-    canCrushed: (r, s) => {
-      const geo = new THREE.CylinderGeometry(0.8, 0.8, 1.0, 28, 8, true);
-      const p = geo.getAttribute("position");
-      for (let i = 0; i < p.count; i++) {
-        const x = p.getX(i), y = p.getY(i), z = p.getZ(i);
-        const fold = 1 + 0.18 * Math.sin(y * 9 + s) * Math.cos(Math.atan2(x, z) * 3);
-        p.setXYZ(i, x * fold, y, z * fold * 0.75);
-      }
-      geo.computeVertexNormals();
-      const body = mesh(geo, M.cans[Math.floor(r() * M.cans.length)]);
-      const lid = mesh(new THREE.CylinderGeometry(0.66, 0.66, 0.1, 24), M.tin); lid.position.y = 0.52; lid.rotation.z = 0.25;
-      const g = group(body, lid); g.rotation.z = Math.PI / 2; return [g, 0.55];
-    },
-    bottle: (r) => {
-      const pts = [[0, 0], [0.7, 0], [0.74, 0.15], [0.74, 2.6], [0.6, 3.2], [0.28, 3.7], [0.26, 4.2], [0, 4.2]].map(([x, y]) => new THREE.Vector2(x, y));
-      const glass = mesh(new THREE.LatheGeometry(pts, 24), r() < 0.5 ? M.glassGreen : M.glassBrown);
-      const label = mesh(new THREE.CylinderGeometry(0.76, 0.76, 1.3, 24, 1, true), M.label); label.position.y = 1.4;
-      const cap = mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.22, 16), M.cap); cap.position.y = 4.3;
-      const g = group(glass, label, cap); g.rotation.z = Math.PI / 2; g.position.x = -2.1; return [group(g), 0.75];
-    },
-    cardboard: (r, s, flatOnly) => {
-      const w = 3.2 + r() * 2.4, d = 2.6 + r() * 1.8;
-      const a = mesh(new THREE.BoxGeometry(w, 0.14, d), M.card);
-      const b = mesh(new THREE.BoxGeometry(w, 0.14, d * 0.6), M.card);
-      b.position.set(0, d * 0.25, d / 2 + 0.05); b.rotation.x = -0.9 - r() * 0.5;
-      /* Only some get a folded-up flap; the caller keeps those off the
-         player's side. */
-      return [s % 3 === 0 && !flatOnly ? group(a, b) : a, 0.12];
-    },
-    cup: (r) => {
-      const body = mesh(new THREE.CylinderGeometry(0.95, 0.68, 2.6, 24, 1, true), r() < 0.5 ? M.cupRed : M.styro);
-      const lid = mesh(new THREE.CylinderGeometry(1.0, 1.0, 0.18, 24), M.lid); lid.position.y = 1.35;
-      const sleeve = mesh(new THREE.CylinderGeometry(0.9, 0.82, 0.9, 24, 1, true), M.sleeve); sleeve.position.y = 0.1;
-      const g = group(body, lid, sleeve); g.rotation.z = Math.PI / 2 + 0.1; return [g, 0.9];
-    },
-    takeout: (r) => {
-      const base = mesh(new THREE.BoxGeometry(3, 1.1, 3), M.styro);
-      const lid = mesh(new THREE.BoxGeometry(3, 0.25, 3), M.styro);
-      lid.position.set(0, 0.9, -1.6); lid.rotation.x = 1.2 + r() * 0.4;
-      return [group(base, lid), 0.55];
-    },
-    packet: (r, s) => {
-      const g = crumple(new THREE.SphereGeometry(1, 14, 10), 0.22, s); g.scale(1.5, 0.28, 2.0);
-      return [mesh(g, r() < 0.5 ? M.foilPacket : M.foilPacket2), 0.25];
-    },
-    shoppingBag: (r, s) => {
-      const g = crumple(new THREE.SphereGeometry(1, 18, 12), 0.35, s); g.scale(2.0, 0.9, 1.7);
-      return [mesh(g, M.shopBag), 0.6];
-    },
-    peel: (r) => {
-      const parts = [];
-      for (let i = 0; i < 4; i++) {
-        const strip = mesh(new THREE.CapsuleGeometry(0.28, 1.6, 4, 10), M.peel);
-        strip.scale.set(1.6, 1, 0.35);
-        const a = (i / 4) * Math.PI * 2 + r() * 0.3;
-        strip.rotation.set(Math.PI / 2 - 0.25, a, 0);
-        strip.position.set(Math.sin(a) * 0.9, 0.12, Math.cos(a) * 0.9);
-        parts.push(strip);
-      }
-      const stem = mesh(new THREE.CylinderGeometry(0.16, 0.22, 0.6, 8), M.rot); stem.position.y = 0.3;
-      return [group(...parts, stem), 0.15];
-    },
-    crust: (r) => {
-      const g = new THREE.TorusGeometry(1.9, 0.26, 8, 20, 1.2 + r() * 0.8); g.rotateX(Math.PI / 2);
-      return [mesh(g, M.crust), 0.24];
-    },
-    eggshell: (r) => {
-      const half = (x) => { const m = mesh(new THREE.SphereGeometry(0.48, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2), M.eggshell); m.position.x = x; m.rotation.x = Math.PI + r() * 0.6; return m; };
-      return [group(half(-0.5), half(0.55)), 0.35];
-    },
-    appleCore: () => {
-      const pts = [[0, 0], [0.55, 0.1], [0.32, 0.6], [0.28, 1.0], [0.55, 1.5], [0, 1.6]].map(([x, y]) => new THREE.Vector2(x, y));
-      const core = mesh(new THREE.LatheGeometry(pts, 16), M.core);
-      const g = group(core); g.rotation.z = 1.4; return [g, 0.55];
-    },
-  };
-}
-
 /* Everything that may sit between the camera and the board is flat. */
-/* Cans, bottles, cups and boxes come from photographed models now (below);
-   the drawn mix keeps the paper, card and food scraps that fill the gaps. */
-const FLAT = ["paperSheet", "cardboard", "packet", "peel", "crust", "eggshell"];
-const TALL = ["paperBall", "paperBall", "shoppingBag", "appleCore"];
-
-/* Builds the heaps, then bakes every small piece into one mesh per
-   material. */
-function fillWithRubbish(set) {
-  const M = rubbishMaterials();
-  const make = makeRubbish(M);
-  const r = rng(77);
-  const loose = new THREE.Group();
-  const placed = [];
-  /* Heaps: a handful of clusters round the board, plus some strays. */
-  const centres = [];
-  for (let i = 0; i < 11; i++) {
-    const a = (i / 11) * Math.PI * 2 + r() * 0.3, d = 6.2 + r() * 2.8;
-    centres.push([Math.sin(a) * d, Math.cos(a) * d]);
-  }
-  for (let i = 0; i < 120; i++) {
-    let x, z;
-    if (i < 64) {
-      const [cx, cz] = centres[i % centres.length];
-      x = cx + (r() - 0.5) * 3.4; z = cz + (r() - 0.5) * 3.4;
-    } else {
-      const a = r() * Math.PI * 2, d = 5 + r() * 4.8;
-      x = Math.sin(a) * d; z = Math.cos(a) * d;
-    }
-    const dist = Math.hypot(x, z);
-    /* Real-size items are big, so their centres keep well clear of the board. */
-    if (dist > BIN_R - 0.9 || (Math.abs(x) < BOARD_HALF + 1.4 && Math.abs(z) < BOARD_HALF + 1.4)) continue;
-    /* On the player's side only flat things; tall things go behind the
-       board or out to the far sides. */
-    const front = z > 0;
-    const tallOk = z < -BOARD_HALF - 1 || Math.abs(x) > BOARD_HALF + 2.5;
-    const pool = front || !tallOk ? FLAT : r() < 0.6 ? TALL : FLAT;
-    const kind = pool[Math.floor(r() * pool.length)];
-    const [obj, lift] = make[kind](r, i, front);
-    const holder = new THREE.Group();
-    holder.add(obj);
-    /* Pile up: each item rests a little higher where others already lie. */
-    const under = placed.filter(([px, pz]) => Math.hypot(px - x, pz - z) < 1.6).length;
-    holder.position.set(x, moundHeight(x, z) + lift + Math.min(under, 4) * 0.22 - 0.1, z);
-    holder.rotation.set((r() - 0.5) * 0.5, r() * Math.PI * 2, (r() - 0.5) * 0.5);
-    holder.scale.setScalar(0.6 + r() * 0.25);
-    loose.add(holder);
-    placed.push([x, z]);
-  }
-  /* Spilled soda by the board's edge. */
-  for (const [x, z, s] of [[5.6, 1.2, 1.6], [-5.4, -2.6, 1.2], [3.2, -5.6, 1.4]]) {
-    const g = new THREE.CircleGeometry(s, 24);
-    const p = g.getAttribute("position");
-    for (let i = 1; i < p.count; i++) { const k = 0.75 + Math.sin(i * 1.7) * 0.2; p.setX(i, p.getX(i) * k); p.setY(i, p.getY(i) * k * 0.8); }
-    const m = new THREE.Mesh(g, M.spill);
-    m.rotation.x = -Math.PI / 2;
-    m.position.set(x, moundHeight(x, z) + 0.02, z);
-    loose.add(m);
-  }
-  /* Bake: merge everything by material. */
-  loose.updateMatrixWorld(true);
-  const byMaterial = new Map();
-  loose.traverse((o) => {
-    if (!o.isMesh) return;
-    let g = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone();
-    g.applyMatrix4(o.matrixWorld);
-    for (const name of Object.keys(g.attributes)) if (!["position", "normal", "uv"].includes(name)) g.deleteAttribute(name);
-    if (!g.getAttribute("uv")) g.setAttribute("uv", new THREE.BufferAttribute(new Float32Array(g.getAttribute("position").count * 2), 2));
-    if (!byMaterial.has(o.material)) byMaterial.set(o.material, []);
-    byMaterial.get(o.material).push(g);
-  });
-  for (const [material, geos] of byMaterial) {
-    const merged = mergeGeometries(geos, false);
-    if (!merged) continue;
-    const m = new THREE.Mesh(merged, material);
-    m.castShadow = !material.transparent;
-    m.receiveShadow = true;
-    set.add(m);
-  }
-}
-
-/* Photographed rubbish (Poly Haven), laid on as it loads. Tall things
-   stand behind the board and out to the sides; only low things (a pack, a
-   flat tin, a lying can) sit on the player's side. Dull reflections, so
-   nothing shines like chrome in the dark. [model, size, x, z, turn, how,
-   part] where how is "lie" (on its side) or "stand". */
-const REAL_RUBBISH = [
-  /* Bin bags piled round the back and sides. */
-  ["trashbag", 5.6, -6.3, -6.0, 0.4], ["trashbag", 5.2, -2.0, -8.6, 2.2], ["trashbag", 5.0, 2.6, -8.4, 1.1],
-  ["trashbag", 5.4, 6.6, -5.6, 2.1], ["trashbag", 4.8, -8.6, -1.6, 3.0], ["trashbag", 4.6, 8.7, -0.8, 0.7],
-  ["cement_bag", 5.4, -7.6, 2.6, 0.9, "lie"],
-  ["cardboard_box_01", 4.4, 7.7, 3.2, 0.5],
-  ["plastic_bottle_gallon", 4.2, 4.6, -7.4, 0.9],
-  ["bleach_bottle", 4.6, -4.4, -7.8, 2.6, "lie"],
-  ["wine_bottles_01", 5.6, 7.9, -3.2, 1.9, "lie", "wine_bottles_01_bordeaux"],
-  ["wine_bottles_01", 5.4, -8.2, 0.6, 0.4, "lie", "wine_bottles_01_burgundy"],
-  ["spray_paint_bottles", 4.0, -6.9, 4.6, 1.3, "lie", "spray_paint_bottles_dirty"],
-  ["long_life_food", 4.0, 0.6, -7.6, 0.2, "stand", "long_life_food_milk"],
-  ["long_life_food", 2.6, -3.0, -7.4, 0.7, "stand", "long_life_food_beans"],
-  ["can_rusted", 2.7, 8.0, 1.4, 1.2, "lie"],
-  ["russian_food_cans_01", 1.7, 1.6, -7.2, 0],
-  /* Low things on the player's side. */
-  ["long_life_food", 2.4, 5.6, 6.6, 1.4, "lie", "long_life_food_tomatoes"],
-  ["long_life_food", 1.6, -5.2, 6.8, 0.3, "stand", "long_life_food_sardines"],
-  ["cigarette_pack", 1.9, 2.4, 7.4, 0.8, "lie"],
-  ["can_rusted", 2.5, -2.4, 7.6, 2.0, "lie"],
-];
-function placeRealRubbish(ts, set) {
-  for (const [id, size, x, z, turn, how, part] of REAL_RUBBISH) {
-    const lying = how === "lie";
-    const y = moundHeight(x, z) + (lying ? size * 0.22 : -0.1);
-    prop(ts, set, id, { size, at: [x, y, z], rot: lying ? [0, turn, Math.PI / 2] : [0.08, turn, -0.06], tint: "#b8b0a6", env: 0.25, part, sink: lying ? 0 : 0.02 });
-  }
-}
-
-/* The flattened pizza box the board rests on, grease stains and all. */
-function pizzaBox() {
-  const top = canvasTexture(512, 512, (g, w, h) => {
-    g.fillStyle = "#a47a4c"; g.fillRect(0, 0, w, h);
-    const r = rng(3);
-    for (let i = 0; i < 9; i++) {
-      g.globalAlpha = 0.25 + r() * 0.2;
-      g.fillStyle = "#6e4a24";
-      g.beginPath(); g.ellipse(r() * w, r() * h, 20 + r() * 50, 15 + r() * 40, r() * 3, 0, Math.PI * 2); g.fill();
-    }
-    g.globalAlpha = 0.5; g.strokeStyle = "#7d5a32"; g.lineWidth = 6;
-    g.strokeRect(18, 18, w - 36, h - 36);
-  });
-  const m = new THREE.Mesh(new THREE.BoxGeometry(9.8, 0.14, 9.8), new THREE.MeshStandardMaterial({ map: top, roughness: 0.95 }));
-  m.position.y = -0.47;
-  m.rotation.y = 0.06;
-  m.receiveShadow = true;
-  return m;
-}
-
 /* The hole: torn metal round a bright opening, a glow, the light itself and
    the shaft of light with dust drifting in it. */
 function buildHole(scene, target) {
@@ -513,14 +105,17 @@ function buildHole(scene, target) {
   opening.position.copy(HOLE);
   opening.lookAt(HOLE.clone().add(inward));
   group.add(opening);
-  /* Curled-in shards of metal round the edge. */
-  for (let i = 0; i < 11; i++) {
-    const a = (i / 11) * Math.PI * 2 + r() * 0.3;
-    const shard = new THREE.Mesh(new THREE.ConeGeometry(0.09, 0.4 + r() * 0.3, 4), new THREE.MeshStandardMaterial({ color: "#555a5e", metalness: 0.7, roughness: 0.5 }));
-    shard.position.copy(HOLE).add(new THREE.Vector3(Math.cos(a) * 0.72, Math.sin(a) * 0.58, 0.12));
-    shard.rotation.set(Math.PI / 2 + 0.6, 0, -a + Math.PI / 2);
-    group.add(shard);
+  /* The torn metal round it: bent, rusted, in ragged tongues. */
+  const lip = new THREE.Shape();
+  for (let i = 0; i < 44; i++) {
+    const a = (i / 44) * Math.PI * 2, p = pts[Math.floor(i / 2)], k = i % 2 ? 1.08 + r() * 0.12 : 1.3 + r() * 0.5;
+    const x = p.x * k + Math.cos(a) * 0.04, y = p.y * k;
+    if (i) lip.lineTo(x, y); else lip.moveTo(x, y);
   }
+  lip.holes.push(new THREE.Path(pts.map((p) => p.clone().multiplyScalar(0.94))));
+  const torn = new THREE.Mesh(new THREE.ShapeGeometry(lip), new THREE.MeshStandardMaterial({ color: "#2b1a10", metalness: 0.4, roughness: 0.7, side: THREE.DoubleSide }));
+  torn.position.copy(HOLE).add(new THREE.Vector3(0, 0, 0.05));
+  group.add(torn);
   const glowTex = canvasTexture(128, 128, (g, w) => {
     const grad = g.createRadialGradient(w / 2, w / 2, 0, w / 2, w / 2, w / 2);
     grad.addColorStop(0, "rgba(255,240,200,0.9)"); grad.addColorStop(0.35, "rgba(255,220,160,0.35)"); grad.addColorStop(1, "rgba(255,200,120,0)");
@@ -549,7 +144,7 @@ function buildHole(scene, target) {
   const from = light.position.clone(), dir = target.clone().sub(from);
   const len = dir.length();
   const radius = Math.tan(0.3) * len;
-  const coneGeo = new THREE.CylinderGeometry(radius, 0.45, len, 48, 1, true);
+  const coneGeo = new THREE.CylinderGeometry(0.45, radius, len, 48, 1, true);
   coneGeo.translate(0, -len / 2, 0);
   const shaftMat = new THREE.ShaderMaterial({
     transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
@@ -558,7 +153,7 @@ function buildHole(scene, target) {
       void main() { vAlong = -position.y; vec4 mv = modelViewMatrix * vec4(position, 1.0);
         vN = normalize(normalMatrix * normal); vView = normalize(-mv.xyz); gl_Position = projectionMatrix * mv; }`,
     fragmentShader: `uniform vec3 color; uniform float strength; varying float vAlong; varying vec3 vN; varying vec3 vView;
-      void main() { float edge = pow(abs(dot(vN, vView)), 1.6); float fade = 1.0 - smoothstep(0.0, ${len.toFixed(2)}, vAlong) * 0.75;
+      void main() { float edge = pow(abs(dot(vN, vView)), 1.6); float fade = 1.0 - smoothstep(0.0, ${(len * 0.78).toFixed(2)}, vAlong);
         gl_FragColor = vec4(color * strength * edge * fade, 1.0); }`,
   });
   const shaft = new THREE.Mesh(coneGeo, shaftMat);
@@ -631,16 +226,19 @@ function buildFly() {
   return { fly, wings };
 }
 
-function buildFlies(scene, count = 7) {
+function buildFlies(scene, camera, count = 7) {
   const r = rng(99);
+  /* Over the heap, never over the board, where they got between the player
+     and the pieces. */
+  const spot = (q) => { const a = q() * Math.PI * 2, d = 6.6 + q() * 1.6; return new THREE.Vector3(Math.sin(a) * d, 0.8 + q() * 2.4, Math.cos(a) * d); };
   const flies = [];
   for (let i = 0; i < count; i++) {
     const { fly, wings } = buildFly();
     scene.add(fly);
     flies.push({
       fly, wings,
-      c: new THREE.Vector3((r() - 0.5) * 7, 1.2 + r() * 2.2, (r() - 0.5) * 7),
-      rx: 1 + r() * 2.2, rz: 1 + r() * 2.2, ry: 0.3 + r() * 0.6,
+      c: spot(r),
+      rx: 0.4 + r() * 1, rz: 0.4 + r() * 1, ry: 0.3 + r() * 0.6,
       fx: 0.6 + r() * 0.9, fz: 0.5 + r() * 0.9, fy: 1.2 + r() * 1.5, ph: r() * 6.28,
       dart: 0, last: new THREE.Vector3(),
     });
@@ -651,7 +249,7 @@ function buildFlies(scene, count = 7) {
       f.dart -= dt;
       if (f.dart < 0) {
         f.dart = 2 + Math.random() * 4;
-        f.target = new THREE.Vector3((Math.random() - 0.5) * 8, 0.9 + Math.random() * 2.8, (Math.random() - 0.5) * 8);
+        f.target = spot(Math.random);
       }
       if (f.target) f.c.lerp(f.target, 1 - Math.exp(-dt * 1.2));
       const p = new THREE.Vector3(
@@ -662,6 +260,7 @@ function buildFlies(scene, count = 7) {
       const v = p.clone().sub(f.last);
       if (v.lengthSq() > 1e-8) f.fly.lookAt(p.clone().add(v));
       f.fly.position.copy(p);
+      f.fly.visible = p.distanceToSquared(camera.position) > 20;
       f.last.copy(p);
       for (const w of f.wings) w.hinge.rotation.z = w.s * (0.5 + Math.sin(t * 140 + f.ph) * 0.6);
     }
@@ -748,6 +347,16 @@ function buildSnow() {
   return { group, update };
 }
 
+/* The light on the baked bin: as it is, gone sickly, and in snow. */
+const BIN_LIGHT = { far: 1.25, ground: 1.6, tint: "#ffffff" };
+const INTENSE_LIGHT = { far: 0.95, ground: 1.35, tint: "#dfeab4" };
+const SNOW_LIGHT = { far: 1.1, ground: 1.7, tint: "#c4d8f4" };
+/* Where a line of sight from the middle of the bin meets its wall or lid. */
+function onBin(dir, eye) {
+  const across = Math.hypot(dir.x, dir.z), k = Math.min((BIN_R - 0.1) / across, dir.y > 0 ? (BIN_TOP - eye[1]) / dir.y : Infinity);
+  return new THREE.Vector3(...eye).addScaledVector(dir, k);
+}
+
 export function dressTrashBin(ts) {
   const scene = ts.scene;
   /* Dark inside the bin: dim the scene's own lights and reflections. */
@@ -787,17 +396,15 @@ export function dressTrashBin(ts) {
   scene.add(bounce);
 
   const set = new THREE.Group();
-  set.add(buildWall(), buildMound(), pizzaBox());
-  fillWithRubbish(set);
-  placeRealRubbish(ts, set);
+  /* The wall, the lid and the heap are lit in Blender and laid on the bin's
+     own shape. */
+  const world = bakedWorld(ts, "bin", { eye: [0, 4, 0], el: [-40, 52], at: onBin, mid: false, ...BIN_LIGHT });
+  set.add(world.group);
   scene.add(set);
-  /* The stronger room reflections are for the pieces' polish; the bin and
-     its rubbish keep the dim reflections they had, so the bin stays dark. */
-  set.traverse((o) => { if (o.isMesh && o.material && "envMapIntensity" in o.material) o.material.envMapIntensity = 0.35; });
   const hole = buildHole(scene, new THREE.Vector3(0.3, 0, 0.8));
   const flyGroup = new THREE.Group();
   scene.add(flyGroup);
-  const flies = buildFlies(flyGroup);
+  const flies = buildFlies(flyGroup, ts.camera);
   /* The bin's look: warm, with the light through the hole glowing. */
   const BIN_LOOK = { glow: 0.32, glowFrom: 1.2, vignette: 0.5, tint: "#fff3e4" };
   const SNOW_LOOK = { glow: 0.2, glowFrom: 1.3, vignette: 0.45, tint: "#e6eeff" };
@@ -819,11 +426,14 @@ export function dressTrashBin(ts) {
     }
   };
   castAll();
-  let t = 0;
+  let t = 0, open = 1;
+  /* The baked bin follows the light in it. */
+  const light = () => { const b = snowing ? SNOW_LIGHT : intense ? INTENSE_LIGHT : BIN_LIGHT, k = 0.12 + 0.88 * open; world.set({ far: b.far * k, ground: b.ground * k, tint: b.tint }); };
   return {
     update(dt) {
       t += dt;
       hole.updateDust(t);
+      world.update(dt);
       monster?.update(dt);
       if (intense && !snowing) hole.light.intensity = HOLE_LIGHT * (0.8 + 0.2 * Math.sin(t * 13) * Math.sin(t * 7.3));
       if (snowing) snow.update(t, dt);
@@ -834,6 +444,8 @@ export function dressTrashBin(ts) {
      *  in play), for the films: the crack of light opening. */
     setHoleLight(k) {
       hole.light.intensity = HOLE_LIGHT * Math.max(0, k);
+      open = Math.max(0, Math.min(1, k));
+      light();
       ts.wake?.();
     },
     /** Where the light comes in, for the films' camera. */
@@ -843,6 +455,7 @@ export function dressTrashBin(ts) {
       if (on === intense) return;
       intense = on;
       if (!on && !snowing) hole.light.intensity = HOLE_LIGHT;
+      light();
       look();
       ts.wake?.();
     },
@@ -885,6 +498,8 @@ export function dressTrashBin(ts) {
      *  dark (the opening), 1 is the bin as played in. */
     setLight(k) {
       hole.light.intensity = HOLE_LIGHT * k;
+      open = Math.max(0, Math.min(1, k));
+      light();
       hole.shaftMat.uniforms.strength.value = 0.42 * k;
       hole.glow.material.opacity = k;
       hole.dust.material.opacity = 0.8 * k;
@@ -900,6 +515,7 @@ export function dressTrashBin(ts) {
       if (on && !snow) { snow = buildSnow(); scene.add(snow.group); }
       if (snow) snow.group.visible = on;
       flyGroup.visible = !on;
+      light();
       hole.light.intensity = on ? 45 : HOLE_LIGHT;
       fill.intensity = on ? 30 : 60;
       for (const h of hemi) { h.intensity = on ? 0.42 : 0.3; h.color.set(on ? "#e6efff" : "#fff6ea"); }

@@ -12,42 +12,13 @@ import * as THREE from "three";
 import { setFlies, setWind, play as playSound } from "../sound.js";
 import { buildDemon } from "./demon.js";
 import { strike, prepareLightning } from "./lightning.js";
-import { dress, sky, skyMood, prop } from "./art.js";
+import { sky, prop } from "./art.js";
+import { bakedWorld } from "./baked.js";
 
 function rng(seed) {
   let s = seed % 2147483647;
   if (s <= 0) s += 2147483646;
   return () => { s = (s * 16807) % 2147483647; return (s - 1) / 2147483646; };
-}
-
-/* Stone with red runes cut into it. Two maps: the stone, and the runes'
-   glow. */
-function runeTextures() {
-  const make = (glow) => {
-    const c = document.createElement("canvas");
-    c.width = c.height = 512;
-    const g = c.getContext("2d");
-    g.fillStyle = glow ? "#000" : "#17141a"; g.fillRect(0, 0, 512, 512);
-    const r = rng(glow ? 7 : 3);
-    if (!glow) for (let i = 0; i < 200; i++) { g.fillStyle = r() < 0.5 ? "rgba(0,0,0,0.4)" : "rgba(70,60,80,0.25)"; g.fillRect(r() * 512, r() * 512, 2 + r() * 20, 2 + r() * 6); }
-    /* A ring of runes round the edge, and a circle. */
-    g.strokeStyle = glow ? "#ff2a2a" : "#0a080c"; g.lineWidth = 5;
-    g.beginPath(); g.arc(256, 256, 236, 0, Math.PI * 2); g.stroke();
-    g.beginPath(); g.arc(256, 256, 214, 0, Math.PI * 2); g.stroke();
-    const r2 = rng(11);
-    g.lineWidth = 4; g.lineCap = "round";
-    for (let i = 0; i < 24; i++) {
-      const a = (i / 24) * Math.PI * 2, cx = 256 + Math.cos(a) * 225, cy = 256 + Math.sin(a) * 225;
-      g.save(); g.translate(cx, cy); g.rotate(a + Math.PI / 2);
-      g.beginPath();
-      for (let k = 0; k < 3; k++) { const x0 = (r2() - 0.5) * 12, y0 = (r2() - 0.5) * 12; g.moveTo(x0, y0); g.lineTo(x0 + (r2() - 0.5) * 14, y0 + (r2() - 0.5) * 14); }
-      g.stroke(); g.restore();
-    }
-    const t = new THREE.CanvasTexture(c);
-    t.colorSpace = THREE.SRGBColorSpace;
-    return t;
-  };
-  return { map: make(false), glow: make(true) };
 }
 
 function softDot() {
@@ -58,6 +29,26 @@ function softDot() {
   grad.addColorStop(0, "rgba(255,255,255,1)"); grad.addColorStop(1, "rgba(255,255,255,0)");
   g.fillStyle = grad; g.fillRect(0, 0, 64, 64);
   return new THREE.CanvasTexture(c);
+}
+
+/* The red moon's face: seas, craters, and darker toward its edge. */
+function moonFace() {
+  const c = document.createElement("canvas");
+  c.width = c.height = 256;
+  const g = c.getContext("2d"), r = rng(29);
+  g.fillStyle = "#d8402c"; g.fillRect(0, 0, 256, 256);
+  for (let i = 0; i < 90; i++) {
+    const x = r() * 256, y = r() * 256, s = 4 + r() * r() * 60, grad = g.createRadialGradient(x, y, 0, x, y, s);
+    const dark = r() < 0.65;
+    grad.addColorStop(0, dark ? "rgba(70,6,14,0.5)" : "rgba(255,150,100,0.35)"); grad.addColorStop(1, "rgba(120,20,20,0)");
+    g.fillStyle = grad; g.fillRect(x - s, y - s, s * 2, s * 2);
+  }
+  const edge = g.createRadialGradient(128, 128, 70, 128, 128, 128);
+  edge.addColorStop(0, "rgba(40,0,10,0)"); edge.addColorStop(1, "rgba(40,0,10,0.75)");
+  g.fillStyle = edge; g.fillRect(0, 0, 256, 256);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
 }
 
 const SWORDS = ["antique_estoc", "antique_katana_01", "wooden_handle_saber"];
@@ -79,11 +70,12 @@ function flameTexture() {
 
 export function dressDemonRealm(ts) {
   const scene = ts.scene;
-  const SKY = "#0b0810", SKY_RAGE = "#1a0508";
+  const SKY = "#241033", SKY_RAGE = "#300a18";
   scene.background = new THREE.Color(SKY);
-  scene.fog = new THREE.FogExp2("#0d0912", 0.024);
-  /* A real night sky of stars, dimmed. */
-  sky(ts, "demon", { background: true, intensity: 0.3 });
+  scene.fog = new THREE.FogExp2("#2a1236", 0.010);
+  /* A real night sky lights the pieces; the storm seen is the baked one. */
+  sky(ts, "demon");
+  const world = bakedWorld(ts, "demon", { far: 1.3, ground: 1, mid: false, el: [-55, 50] });
   scene.environmentIntensity = 0.55;
   scene.traverse((o) => {
     if (o.isHemisphereLight) { o.intensity = 0.4; o.color.set("#7a6aa0"); o.groundColor.set("#2a0a10"); }
@@ -118,20 +110,11 @@ export function dressDemonRealm(ts) {
   scene.add(set);
   const r = rng(13);
 
-  /* The slab: a thick disc of black stone, its underside breaking away
-     into the void. */
-  const tex = runeTextures();
-  const top = new THREE.MeshStandardMaterial({ map: tex.map, roughness: 0.8, metalness: 0.2, emissive: "#ff2a2a", emissiveMap: tex.glow, emissiveIntensity: 1.4 });
-  const stone = new THREE.MeshStandardMaterial({ color: "#141118", roughness: 0.9, flatShading: true });
-  dress(top, "demon", "floor", { repeat: 2.2, tint: "#6a6070", normal: 1.4 });
-  dress(stone, "demon", "pillar", { maps: ["diff", "nor"], repeat: 1.5, tint: "#3a3440", normal: 1.4 });
-  const slab = new THREE.Mesh(new THREE.CylinderGeometry(7.2, 6.4, 1.2, 10), [stone, top, stone]);
-  slab.position.y = -1.02;
-  slab.receiveShadow = true;
-  set.add(slab);
-  const under = new THREE.Mesh(new THREE.ConeGeometry(6.4, 9, 10), stone);
+  /* What hangs below the slab, out of sight unless the camera drops. */
+  const stone = new THREE.MeshStandardMaterial({ color: "#1d1624", roughness: 0.9, flatShading: true });
+  const under = new THREE.Mesh(new THREE.ConeGeometry(7.4, 9, 24, 4), stone);
   under.rotation.x = Math.PI;
-  under.position.y = -6.1;
+  under.position.y = -7.2;
   set.add(under);
 
   /* Weapons stuck in the ground round the board: swords, spears, axes. */
@@ -203,44 +186,26 @@ export function dressDemonRealm(ts) {
   prop(ts, set, "bull_head", { size: 1.4, at: [-5.2, -0.45, -4.6], rot: [0, 0.75, 0], tint: "#7a6a6a" });
   prop(ts, set, "bull_head", { size: 1.4, at: [5.2, -0.45, -4.6], rot: [0, -0.75, 0], tint: "#7a6a6a" });
 
-  /* Broken pillars and rocks floating in the void, turning slowly. */
-  const floaters = [];
-  for (let i = 0; i < 16; i++) {
-    const a = r() * Math.PI * 2, d = 14 + r() * 35;
-    const geo = r() < 0.5 ? new THREE.CylinderGeometry(0.8 + r(), 1 + r(), 3 + r() * 8, 7) : new THREE.DodecahedronGeometry(1 + r() * 2.5, 0);
-    const mesh = new THREE.Mesh(geo, stone);
-    mesh.position.set(Math.cos(a) * d, -2 + r() * 14, Math.sin(a) * d - 10);
-    mesh.rotation.set(r() * 3, r() * 3, r() * 3);
-    set.add(mesh);
-    floaters.push({ mesh, ph: r() * 6, base: mesh.position.y, spin: (r() - 0.5) * 0.1 });
-  }
   /* Chains hanging out of the dark. */
   const link = new THREE.TorusGeometry(0.16, 0.05, 6, 10);
   const linkMat = new THREE.MeshStandardMaterial({ color: "#3a3640", metalness: 0.9, roughness: 0.4 });
   const chains = [];
   for (const [x, z] of [[-9, -6], [10, -4], [-6, -14], [7, -16]]) {
-    const chain = new THREE.Group();
-    for (let k = 0; k < 40; k++) { const l = new THREE.Mesh(link, linkMat); l.position.y = -k * 0.26; l.rotation.y = k % 2 ? Math.PI / 2 : 0; chain.add(l); }
-    chain.position.set(x, 12, z);
+    /* Up past the top of the view, one draw for all its links. */
+    const LINKS = 92, chain = new THREE.InstancedMesh(link, linkMat, LINKS), at = new THREE.Matrix4();
+    for (let k = 0; k < LINKS; k++) chain.setMatrixAt(k, at.makeRotationY(k % 2 ? Math.PI / 2 : 0).setPosition(0, -k * 0.26, 0));
+    chain.position.set(x, 25.5, z);
     set.add(chain);
     chains.push({ chain, ph: r() * 6 });
   }
 
-  /* The storm: a dark spiral of cloud overhead, and a red moon that
-     rises in the second half. */
-  const cloudMat = new THREE.SpriteMaterial({ map: softDot(), color: "#2a2236", transparent: true, depthWrite: false, opacity: 0.7 });
-  const clouds = Array.from({ length: 26 }, (_, i) => {
-    const s = new THREE.Sprite(cloudMat);
-    s.scale.setScalar(18 + r() * 20);
-    set.add(s);
-    return { s, a: (i / 26) * Math.PI * 2, d: 18 + r() * 40, h: 22 + r() * 10 };
-  });
+  /* A red moon that rises in the second half. */
   const moon = new THREE.Group();
-  moon.add(new THREE.Mesh(new THREE.CircleGeometry(7, 32), new THREE.MeshBasicMaterial({ color: "#c41a1a", fog: false })));
+  moon.add(new THREE.Mesh(new THREE.CircleGeometry(7, 48), new THREE.MeshBasicMaterial({ map: moonFace(), fog: false })));
   const moonGlow = new THREE.Sprite(new THREE.SpriteMaterial({ map: softDot(), color: "#ff2a1a", transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0.6, fog: false }));
   moonGlow.scale.setScalar(36);
   moon.add(moonGlow);
-  moon.position.set(-18, -20, -90);
+  moon.position.set(-30, -20, -72);
   moon.lookAt(0, 0, 0);
   moon.visible = false; // hidden until it starts to rise
   set.add(moon);
@@ -280,12 +245,10 @@ export function dressDemonRealm(ts) {
   return {
     update(dt) {
       t += dt;
-      top.emissiveIntensity = 1.1 + 0.4 * Math.sin(t * 1.7) + (intense ? 0.5 : 0);
+      world.update(dt);
       runeLight.intensity = 8 + 3 * Math.sin(t * 1.7);
-      for (const f of floaters) { f.mesh.position.y = f.base + Math.sin(t * 0.4 + f.ph) * 0.6; f.mesh.rotation.y += dt * f.spin; }
       for (const f of flames) { const k = 0.85 + 0.15 * Math.sin(t * 11 + f.ph) * Math.sin(t * 6.3 + f.ph * 2); f.flame.scale.set(0.16 * (2 - k), 0.3 * k, 1); f.halo.material.opacity = 0.3 * k; }
       for (const c of chains) c.chain.rotation.z = Math.sin(t * 0.6 + c.ph) * 0.04;
-      for (const c of clouds) { const a = c.a + t * (intense ? 0.05 : 0.02); c.s.position.set(Math.cos(a) * c.d, c.h, Math.sin(a) * c.d - 10); }
       moonUp += ((intense ? 1 : 0) - moonUp) * Math.min(1, dt * 0.4);
       moon.position.y = -20 + moonUp * 34;
       moon.visible = moonUp > 0.02;
@@ -315,7 +278,8 @@ export function dressDemonRealm(ts) {
     setIntense(on) {
       if (on === intense) return;
       intense = on;
-      skyMood(scene, on ? SKY_RAGE : SKY, on ? 0.2 : 0.3);
+      scene.background.set(on ? SKY_RAGE : SKY);
+      world.set(on ? { far: 0.78, ground: 1.1, tint: "#ffb3b8" } : { far: 1.3, ground: 1, tint: "#ffffff" });
       setWind(true, on ? 0.8 : 0.45);
       ts.setLook?.(on ? RAGE_LOOK : LOOK);
       ts.wake?.();

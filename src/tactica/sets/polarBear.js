@@ -112,7 +112,7 @@ const SPOTS = [
   { pos: new THREE.Vector3(-9, -0.55, -34), scale: 1.6, rear: 0, turn: 0.5 },
   { pos: new THREE.Vector3(5, -0.55, -19), scale: 1.6, rear: 0, turn: -0.3 },
   /* Up out of the water at the back of our floe, leaning over the board. */
-  { pos: new THREE.Vector3(0, -1.7, -9.8), scale: 1.15, rear: 1, turn: 0 },
+  { pos: new THREE.Vector3(0, -4.1, -10.2), scale: 1.4, rear: 1, turn: 0 },
 ];
 
 /* His coat: thousands of short strands drawn on a canvas, made into a

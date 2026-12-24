@@ -80,7 +80,7 @@ export function sky(ts, world, { background = false, intensity = 1, blur = 0 } =
     pmrem.dispose();
     if (background) {
       ts.scene.background = hdr;
-      ts.scene.backgroundIntensity = ts.scene.userData.skyIntensity ?? intensity;
+      ts.scene.backgroundIntensity = intensity;
       ts.scene.backgroundBlurriness = blur;
     }
     ts.wake?.();
@@ -187,11 +187,3 @@ export function prop(ts, parent, id, { size = 1, at = [0, 0, 0], rot = [0, 0, 0]
   return holder;
 }
 
-/** Changes a world's mood: sets the flat colour while the sky is still
- *  loading (or missing), or dims/brightens the photographed sky once it is
- *  there. The sky remembers the brightness if it arrives later. */
-export function skyMood(scene, color, intensity) {
-  scene.userData.skyIntensity = intensity;
-  if (scene.background?.isColor) scene.background.set(color);
-  else if (scene.background) scene.backgroundIntensity = intensity;
-}

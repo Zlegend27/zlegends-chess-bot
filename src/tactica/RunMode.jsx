@@ -1266,7 +1266,7 @@ export default function RunMode({ pieceImgSrc, sweetheart, best, onBest, display
   const squareName = (sq) => `${"abcdefgh"[sq % 8]}${((sq / 8) | 0) + 1}`;
   const pieceName = (sq) => ["", "Pawn", "Knight", "Bishop", "Rook", "Queen", "King"][escape ? escape.state.mine.get(sq) : Math.abs(eng.pieceAt(sq))] + ` on ${squareName(sq)}`;
   const isAttack = chosen != null && captures.includes(chosen);
-  const hint = busy ? "…" : view === "board" ? (escape ? "Reach the light. Don't stop where a guard strikes." : "Tap a character to take a closer look")
+  const hint = busy ? "" : view === "board" ? (escape ? "Reach the light. Don't stop where a guard strikes." : floor <= 2 ? "Tap a character to take a closer look" : "")
     : !targets.length ? "This one can't move"
     : chosen != null ? (isAttack ? `Tap ${squareName(chosen)} again to strike` : `Tap ${squareName(chosen)} again to move`)
     : "Tap a glowing square, or drag there";
@@ -1294,7 +1294,7 @@ export default function RunMode({ pieceImgSrc, sweetheart, best, onBest, display
               <div className="flex items-center gap-2.5">
                 <MenuButton open={menuOpen} onClick={() => (menuOpen ? closePause() : openPause())} />
                 <div>
-                  <div className="tc-label">{escape ? "Bonus" : `${worldOf(floor).name} · Floor ${floor}`}</div>
+                  <div className="tc-label tc-where">{escape ? "Bonus" : `${worldOf(floor).name} · Floor ${floor}`}</div>
                   <div className="tc-display text-[15px]">{escape ? "Escape to the light" : isBossFloor(floor) ? worldOf(floor).boss : `Phase ${phase + 1} of ${phases}`}</div>
                 </div>
               </div>
