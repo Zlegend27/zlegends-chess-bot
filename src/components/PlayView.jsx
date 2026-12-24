@@ -85,7 +85,7 @@ function RankClock({ startRef, running }) {
   return <span className="rankClock">{Math.floor(s / 60)}:{String(s % 60).padStart(2, "0")}</span>;
 }
 
-export default function PlayView({ dailyStreak, rankMode, rank, rankDone, rankLoading, rankStartRef, startRankPuzzle, showRankSolution, mateFxProps, rechecking, betterMoveLine, rankTestNote, Tray, activeOpening, activePuzzle, analysisBusy, analysisContent, analysisLabel, analysisMove, analyzing, arrowLine, bestArrow, boardColorId, boardRef, boardVars, botColor, botLine, botMood, botTaken, colorPick, curMoveIdx, difficultyIdx, difficultyRef, displayName, dragCellSize, dragFrom, dragPos, eng, evalLabel, evalPawns, exitMissedAttempt, exitPractice, exitPuzzle, exitReplay, exitRush, endRush, formatClock, gameStyle, gradeDetail, gradeProgress, grading, hideEvalBar, hideRushSummary, hinting, inChk, liveOpening, missedAttempt, mode, moveGrades, moveList, nameDraft, nameEditOpen, newGame, newGameConfirm, onCopyPgn, onDifficultyChange, onHint, openLeaderboard, openReviewPage, pairs, pastedGame, pauseSpectate, pgnToast, pieceImgSrc, pieceSetId, playMove, playerAdvantageCp, playerColor, playerShare, practice, practiceMove, practiceNext, practiceReveal, promo, puzzleBand, puzzleFeedback, puzzleMove, puzzleSolved, pz, quizDoneToast, quizMove, quizOpening, rankBotAssessedElo, rankBotGames, playerRating, replayFull, replayIndex, replayPlaying, replayStep, result, resumeSpectate, reviewSpectateGame, spectateFromFen, spectateFen, reviewIndex, reviewInfo, reviewMissedPuzzle, reviewing, rows, rushBandIdx, rushDuration, rushMilestone, rushMissed, rushMissedSolved = [], playAgain, rushMistakes, rushMode, rushResult, rushSolved, rushSummaryOpen, rushTimeLeft, saveDisplayName, setBotLine, setColorPick, setNameDraft, setNameEditOpen, setNewGameConfirm, setPlayerColor, setPromo, setReplayIndex, setReviewIndex, setRushSummaryOpen, setShareLinkFallback, setShareToast, setSiteView, shareLinkFallback, shareToast, spectateBlackIdx, spectateMode, spectateOpeningId, spectatePaused, spectateWhiteIdx, startPuzzle, startQuiz, startSpectate, status, stopSpectate, sweetheart, thinking, toggleAnalyze, toggleReplayPlay, uiT, undo, youDiff, youTaken, onQuit, profile, accountAvatar, signedIn, onSignIn }) {
+export default function PlayView({ dailyStreak, rankMode, rank, rankDone, rankLoading, rankStartRef, startRankPuzzle, showRankSolution, mateFxProps, rechecking, betterMoveLine, rankTestNote, Tray, activeOpening, activePuzzle, analysisBusy, analysisContent, analysisLabel, analysisMove, analyzing, arrowLine, bestArrow, boardColorId, boardRef, boardVars, botColor, botLine, botMood, botTaken, colorPick, curMoveIdx, difficultyIdx, difficultyRef, displayName, playerName, dragCellSize, dragFrom, dragPos, eng, evalLabel, evalPawns, exitMissedAttempt, exitPractice, exitPuzzle, exitReplay, exitRush, endRush, formatClock, gameStyle, gradeDetail, gradeProgress, grading, hideEvalBar, hideRushSummary, hinting, inChk, liveOpening, missedAttempt, mode, moveGrades, moveList, nameDraft, nameEditOpen, newGame, newGameConfirm, onCopyPgn, onDifficultyChange, onHint, openLeaderboard, openReviewPage, pairs, pastedGame, pauseSpectate, pgnToast, pieceImgSrc, pieceSetId, playMove, playerAdvantageCp, playerColor, playerShare, practice, practiceMove, practiceNext, practiceReveal, promo, puzzleBand, puzzleFeedback, puzzleMove, puzzleSolved, pz, quizDoneToast, quizMove, quizOpening, rankBotAssessedElo, rankBotGames, playerRating, replayFull, replayIndex, replayPlaying, replayStep, result, resumeSpectate, reviewSpectateGame, spectateFromFen, spectateFen, reviewIndex, reviewInfo, reviewMissedPuzzle, reviewing, rows, rushBandIdx, rushDuration, rushMilestone, rushMissed, rushMissedSolved = [], playAgain, rushMistakes, rushMode, rushResult, rushSolved, rushSummaryOpen, rushTimeLeft, saveDisplayName, setBotLine, setColorPick, setNameDraft, setNameEditOpen, setNewGameConfirm, setPlayerColor, setPromo, setReplayIndex, setReviewIndex, setRushSummaryOpen, setShareLinkFallback, setShareToast, setSiteView, shareLinkFallback, shareToast, spectateBlackIdx, spectateMode, spectateOpeningId, spectatePaused, spectateWhiteIdx, startPuzzle, startQuiz, startSpectate, status, stopSpectate, sweetheart, thinking, toggleAnalyze, toggleReplayPlay, uiT, undo, youDiff, youTaken, onQuit, profile, accountAvatar, signedIn, onSignIn }) {
   /* No zoom on the game screen at all (useNoZoom): pinching beside the
      board used to zoom the page mid-game and push the board off screen. */
   useNoZoom();
@@ -125,7 +125,7 @@ export default function PlayView({ dailyStreak, rankMode, rank, rankDone, rankLo
           {rushMode ? (
             <div className="card rushHud">
               {rushDuration == null ? (
-                <div className="rushClock rushClockInfinite" aria-label="No timer">&#8734;</div>
+                <div className="rushClock rushClockInfinite" aria-label="No clock">&#8734;</div>
               ) : (
                 <div className={"rushClock" + (rushTimeLeft <= 10 ? " low" : "")}>{formatClock(rushTimeLeft)}</div>
               )}
@@ -329,7 +329,7 @@ export default function PlayView({ dailyStreak, rankMode, rank, rankDone, rankLo
             </div>
             <div className="cardMeta">
               <div className="cardName you" style={{ display: "flex", alignItems: "center", gap: 6 }}>
-                <span>{pastedGame && reviewInfo ? (playerColor === 1 ? reviewInfo.white : reviewInfo.black) : spectateMode ? `${DIFFICULTIES[playerColor === 1 ? spectateWhiteIdx : spectateBlackIdx].label} (${playerColor === 1 ? "White" : "Black"})` : (displayName || "Challenger")}</span>
+                <span>{pastedGame && reviewInfo ? (playerColor === 1 ? reviewInfo.white : reviewInfo.black) : spectateMode ? `${DIFFICULTIES[playerColor === 1 ? spectateWhiteIdx : spectateBlackIdx].label} (${playerColor === 1 ? "White" : "Black"})` : (playerName || "Challenger")}</span>
                 {!spectateMode && !pastedGame && (
                   <button className="nameEditBtn" onClick={() => { setNameDraft(displayName); setNameEditOpen(true); }} title="Edit your name" aria-label="Edit your name">✎</button>
                 )}
@@ -736,7 +736,7 @@ export default function PlayView({ dailyStreak, rankMode, rank, rankDone, rankLo
         <Modal open onClose={hideRushSummary} closeLabel="Close results" maxWidth={400} style={{ width: "min(400px, 92vw)", minWidth: undefined, color: "var(--white)" }}>
           <div className="boxHead">Puzzle Rush · {RUSH_DURATIONS.find(d => d.seconds === rushDuration)?.label}</div>
           <p className="rushReason" role="status">
-            {rushResult.reason === "time" ? "Time's up." : rushResult.reason === "ended" ? "You ended the run." : "Three misses ends the run."}
+            {rushResult.reason === "time" ? "Time's up." : rushResult.reason === "ended" ? "You ended the run." : "Three misses end the run."}
           </p>
           <div className="rushScore">
             <span className="rushScoreNum">{rushResult.solved}</span>
@@ -762,7 +762,8 @@ export default function PlayView({ dailyStreak, rankMode, rank, rankDone, rankLo
           )}
           <button type="button" className="btn gold" style={{ width: "100%" }} onClick={playAgain}>Play again</button>
           <div className="rushEndLinks">
-            <button type="button" className="btn ghost" onClick={() => openLeaderboard(rushDuration ?? 60)}>Leaderboard</button>
+            {/* Runs with no clock aren't on a leaderboard. */}
+            {rushDuration != null && <button type="button" className="btn ghost" onClick={() => openLeaderboard(rushDuration)}>Leaderboard</button>}
             {rushResult.solved > 0 && (
               <ShareScoreButton kind="rush" path="/rush" text={rushShareText(rushResult.solved, rushDuration)} onFallback={setShareLinkFallback} />
             )}

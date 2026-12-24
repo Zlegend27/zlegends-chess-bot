@@ -6,8 +6,8 @@ import AccountSection from "./AccountSection";
 
 /* Your profile: your name, your profile picture (your account's photo or
    the avatar you built; the builder is its own page), your games, and your
-   account (which logins open it; see AccountSection). The rating isn't
-   shown here; it stays hidden until it's calibrated. */
+   account (which logins open it; see AccountSection). Both
+   ratings are here too, once there's something to show. */
 export default function ProfilePage({ puzzleRank, onPuzzleRank, profile, account, rating, displayName, onSaveName, onBack, onSignIn, onSignOut, onYourGames, avatar, onSaveAvatar, onEditAvatar, sweetheart }) {
   const T = getUiTheme(sweetheart);
   const [draft, setDraft] = useState(displayName);
@@ -72,7 +72,7 @@ export default function ProfilePage({ puzzleRank, onPuzzleRank, profile, account
           <button type="button" className="btn gold" onClick={save} disabled={!dirty}>Save</button>
         </div>
         <p className={"m-0 text-xs " + T.dimText} role="status">
-          {saved ? "Saved. It shows on your board and the Rush leaderboard." : "Shown on your board and the Puzzle Rush leaderboard."}
+          {saved ? "Saved. It shows on your board, in 1v1 and on the leaderboards." : "Shown on your board, in 1v1 and on the leaderboards."}
         </p>
       </div>
 
@@ -86,7 +86,7 @@ export default function ProfilePage({ puzzleRank, onPuzzleRank, profile, account
         ) : (
           <div className="flex items-center gap-3">
             <FaceAvatar avatar={avatar} size={64} />
-            <p className={"m-0 text-sm " + T.dimText}>Your avatar&apos;s face is your picture across the site.</p>
+            <p className={"m-0 text-sm " + T.dimText}>{profile ? "Your avatar's face is your picture across the site." : "Build an avatar and log in to use it as your picture."}</p>
           </div>
         )}
         <button type="button" className="btn ghost" style={{ width: "100%" }} onClick={onEditAvatar}>{profile ? "Edit your avatar" : "Build an avatar"}</button>

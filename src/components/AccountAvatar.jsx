@@ -1,3 +1,4 @@
+import { pixelPaths } from "../utils/pixelPaths";
 import { spriteFor, normalizeAvatar, BACKDROPS, HEAD_ROWS } from "../utils/avatar";
 
 /** The face of a built character on its backdrop colour, as a round
@@ -5,20 +6,15 @@ import { spriteFor, normalizeAvatar, BACKDROPS, HEAD_ROWS } from "../utils/avata
 export function FaceAvatar({ avatar, size = 36, className = "" }) {
   const a = normalizeAvatar(avatar);
   const { rows, pal } = spriteFor(a);
-  const rects = [];
   /* Head rows plus the shoulders under them. */
-  rows.slice(0, HEAD_ROWS + 3).forEach((row, y) => {
-    for (let x = 0; x < row.length; x++) {
-      if (row[x] !== ".") rects.push(<rect key={`${x}-${y}`} x={x} y={y} width="1.02" height="1.02" fill={pal[row[x]]} />);
-    }
-  });
+  const top = rows.slice(0, HEAD_ROWS + 3);
   return (
     <svg
       viewBox="1 -1.5 14 14" width={size} height={size} aria-hidden="true"
       className={"flex-none rounded-full " + className}
       style={{ background: BACKDROPS[a.bg], shapeRendering: "crispEdges" }}
     >
-      {rects}
+      {pixelPaths(top, 0.02).map(({ ch, d }) => <path key={ch} d={d} fill={pal[ch]} />)}
     </svg>
   );
 }

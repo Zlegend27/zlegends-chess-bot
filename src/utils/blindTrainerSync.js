@@ -4,7 +4,13 @@
    progress stays on the device. Never throws. */
 import { getSupabase } from "./supabase";
 import { storedSession } from "./restApi";
-import { STAGES } from "./blindPath";
+import { STAGES, emptyPath } from "./blindPath";
+import { loadSetting, saveSetting } from "./storage";
+import { heldBySomeoneElse } from "./puzzleRankSync";
+
+/* Whose progress this device is holding, so one account's isn't merged into
+   another that signs in on the same device. */
+const OWNER = "blindTrainingOwner";
 
 /* How far along a stage is, for choosing between two records of it. */
 const reach = (r) => (r ? (r.done ? 1000 : 0) + (r.step || 0) * 10 + Math.min(9, r.sessions || 0) : -1);
@@ -35,7 +41,9 @@ export async function syncTraining(local) {
     const { data, error } = await supabase.from("blind_training").select("data").eq("user_id", userId).maybeSingle();
     /* No table yet (013 not run): stay on the device. */
     if (error) return null;
-    const merged = mergeTraining(local, data?.data || null);
+    const mine = heldBySomeoneElse(loadSetting(OWNER, null), userId) ? { path: emptyPath(), streak: { last: null, count: 0 } } : local;
+    const merged = mergeTraining(mine, data?.data || null);
+    saveSetting(OWNER, userId);
     await supabase.from("blind_training").upsert({ user_id: userId, data: { version: 2, path: merged.path, streak: merged.streak }, updated_at: new Date().toISOString() });
     return merged;
   } catch {

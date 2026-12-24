@@ -273,7 +273,7 @@ export const GUIDES = [
       { h2: "5. Play someone at your level" },
       { p: "Reviewing works best on games against opponents near your level, where the mistakes are the ones you'll really face. Rank Bot, the Zlegend2700 bot, plays like a person at your level and adjusts as you play, and your games against it set your rating." },
       { h2: "Make it a habit" },
-      { p: "Review every serious game, even the wins: winning positions you let slip are just as instructive. Game Review reads your games straight from your Chess.com or Lichess username, grades every move with Stockfish running in your browser, and gives an accuracy score tuned to match Chess.com's. It's free and unlimited." },
+      { p: "Review every serious game, even the wins: winning positions you let slip are just as instructive. Game Review reads your games straight from your Chess.com or Lichess username, grades every move with Stockfish running in your browser, and gives an accuracy score tuned to land near Chess.com's. It's free and unlimited." },
       { cta: "Review your last game", href: "/review" },
     ],
     related: ["/review", "/play"],
