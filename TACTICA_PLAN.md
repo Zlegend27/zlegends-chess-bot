@@ -30,7 +30,10 @@ numbers come from a real iPhone.
 | Bosses | `scripts/tactica-bosses/build.py` | `public/tactica/bosses/` |
 | Character portraits (menu, Bonds) | `scripts/tactica-portraits.mjs` | `public/tactica/portraits/` |
 
-Change a shape in its script, not in the game's code.
+Change a shape in its script, not in the game's code. Two more scripts keep new
+art light: `scripts/lighten-models.mjs` (scenery models) and
+`scripts/shrink-skies.py` (the sky photos that light each world). Run them on
+anything new.
 
 **Rules the owner has set:** rich wood with team-colour rings (blue White, red
 Black), no capes; the selected piece and where it can go are always easy to
@@ -39,8 +42,18 @@ pick out; how to play is written for beginners, with no notation; no AI music.
 **Rules for phones:** no glass or see-through (transmission) materials; never
 cover the whole canvas with a page element; build a world's shaders behind a
 cover, and never throw materials away mid-game; FXAA, not multisampling, on
-phones; keep a full 32-piece board at or under about 685 draws and 1.28 million
-triangles.
+phones. A mid-game board with 22 characters now takes 110 to 160 draws and
+300,000 to 425,000 triangles, depending on the world (it was 315 to 460, and
+590,000 to 890,000); keep new work near that.
+
+**How it stays fast:** each character is one shape with one material
+(`pieces/onePiece.js`), so a character costs one draw plus its shadow, and a
+lighter shape is used far away and for shadows. Glow, colour and tone are one
+full-screen step, not four (`finish.js`). Scenery made of many small things is
+drawn in one go (`sets/billboards.js`). Scenery in the demon's realm casts no
+shadow. The first world's pictures are sent for while the code is still
+arriving (`headStart.js`). When changing a character's lighter shape, compare it
+close up with the full one: too light and the rook's battlements look dented.
 
 ## Why
 
