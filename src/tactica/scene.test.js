@@ -1,4 +1,5 @@
-import { describe, test, expect } from "vitest";
+import { describe, test, expect, vi } from "vitest";
+import * as THREE from "three";
 import { TacticaScene } from "./scene";
 
 /* What a tap means (TacticaScene.throughTo), without a 3D view: `hits` are
@@ -51,5 +52,29 @@ describe("Tactica taps", () => {
   test("an empty spot is just the square", () => {
     const state = board({ white: ["c1"], held: "c1", targets: ["e3"] });
     expect(tap(state, [], "h8")).toBe(sq("h8"));
+  });
+});
+
+/* Floor 4 of the Run went black: between the bonus escape after floor 3 and
+   the next floor there was no character to look at, and the camera was sent
+   to a square that doesn't exist. */
+describe("Tactica camera", () => {
+  const camera = () => Object.assign(Object.create(TacticaScene.prototype), {
+    goalPos: new THREE.Vector3(0, 11, 8), goalLook: new THREE.Vector3(0, 0, 0.6), wake: () => {},
+  });
+
+  test("a close view with no character shows the whole board", () => {
+    const scene = camera();
+    scene.showBoard = vi.fn();
+    scene.showReach(undefined, []);
+    expect(scene.showBoard).toHaveBeenCalledOnce();
+  });
+
+  test("a view that isn't a real place is ignored", () => {
+    const scene = camera();
+    scene.moveCamera(new THREE.Vector3(NaN, 1, 1), new THREE.Vector3());
+    scene.moveCamera(new THREE.Vector3(), new THREE.Vector3(0, NaN, 0));
+    expect(scene.goalPos.toArray()).toEqual([0, 11, 8]);
+    expect(scene.goalLook.toArray()).toEqual([0, 0, 0.6]);
   });
 });
