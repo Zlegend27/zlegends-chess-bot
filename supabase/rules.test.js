@@ -185,7 +185,7 @@ describe("the Rush leaderboard", () => {
   });
 });
 
-describe("the Rogue Chess Run leaderboard", () => {
+describe("the Chess Run leaderboard", () => {
   test("anyone can add a run; the board shows it without the browser's id; the table stays closed", async () => {
     await as(null, async () => {
       await db.query("insert into run_scores (client_id, display_name, score, floor) values ('runner-pc-1', 'Rae', 23, 17)");

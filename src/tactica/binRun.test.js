@@ -34,7 +34,7 @@ describe("the worlds", () => {
   });
 });
 
-describe("the Rogue Chess Run", () => {
+describe("the Chess Run", () => {
   test("the bin warms up on 2 puzzles, then each world sets its own count; a boss floor is one battle", () => {
     expect([1, 3, 4, 9, 10, 11, 15, 16, 19, 20, 21, 29, 30, 31, 36, 40].map(phasesForFloor))
       .toEqual([2, 2, 3, 3, 1, 3, 3, 4, 4, 1, 4, 4, 1, 4, 5, 1]);

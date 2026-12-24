@@ -1,4 +1,4 @@
-/* The Rogue Chess Run's worlds: four places of ten floors each, forty floors
+/* The Chess Run's worlds: four places of ten floors each, forty floors
    in all, and then the run is won. A world has two halves of five floors:
    the second half is harder and (once the scenes are built) its background
    steps up after a short animation. A world with a boss ends on a boss

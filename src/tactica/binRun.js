@@ -1,4 +1,4 @@
-/* The Rogue Chess Run's rules, kept apart from the 3D so they can be tested.
+/* The Chess Run's rules, kept apart from the 3D so they can be tested.
    A run is forty floors across four worlds (worlds.js); each floor is a
    battle of a few puzzle phases, all played as the same colour. A world's
    first and sixth floors are story floors: the world opens, then steps up.

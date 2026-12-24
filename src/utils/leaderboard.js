@@ -78,7 +78,7 @@ export async function fetchLeaderboard(duration, limit = 10, mode = "rush") {
   }
 }
 
-/** A finished Rogue Chess Run (Chess Tactica), started from floor 1. Its
+/** A finished Chess Run (Chess Tactica), started from floor 1. Its
  *  score is floors cleared, a challenged floor counting double. Saved only
  *  once supabase/010_run_leaderboard.sql has been run; quietly dropped
  *  before that. Never throws. */
@@ -99,7 +99,7 @@ export async function submitRunScore({ score, floor, won = false, hard = false, 
   }
 }
 
-/** The top Rogue Chess Run players: best score first, then the furthest
+/** The top Chess Run players: best score first, then the furthest
  *  floor, then whoever got there first; one row per player (their best).
  *  LOAD_FAILED when it couldn't be fetched (or before 010 has been run). */
 export async function fetchRunLeaderboard(limit = 10) {

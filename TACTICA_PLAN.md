@@ -29,6 +29,7 @@ numbers come from a real iPhone.
 | Worlds | `scripts/tactica-worlds.py` | `public/tactica/worlds/` |
 | Bosses | `scripts/tactica-bosses/build.py` | `public/tactica/bosses/` |
 | Character portraits (menu, Bonds) | `scripts/tactica-portraits.mjs` | `public/tactica/portraits/` |
+| Chess Run button | `scripts/tactica-run-art.py` | `public/tactica/portraits/run.webp` |
 
 Change a shape in its script, not in the game's code. Two more scripts keep new
 art light: `scripts/lighten-models.mjs` (scenery models) and

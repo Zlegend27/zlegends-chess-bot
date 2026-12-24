@@ -164,8 +164,6 @@
 /* While Settings or Bonds is open the menu is only holding its place. */
 .tactica .tc-front:is([data-page="settings"], [data-page="bonds"]) :is(.tc-front-menu, .tc-logo) { visibility: hidden; }
 .tactica .tc-front:is([data-page="settings"], [data-page="bonds"]) .tc-front-shade { background: rgba(10, 5, 2, 0.78); }
-.tactica .tc-brass.tc-run { width: 100%; }
-.tactica .tc-brass.tc-run > .tc-face { font-size: clamp(19px, 5.8vw, 23px); padding: 16px 12px; text-align: center; white-space: nowrap; }
 /* A mode: a carved niche with its character standing up out of it. */
 .tactica .tc-tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
 .tactica .tc-tile { position: relative; display: flex; flex-direction: column; align-items: center; border: 0; padding: 0; border-radius: 12px; color: var(--tc-cream);
@@ -180,6 +178,15 @@
   .tactica .tc-tile:hover .tc-portrait { transform: scale(1.09); }
   .tactica .tc-dock button:hover { color: var(--tc-gold-hi); }
 }
+/* The Chess Run: the same tile, wide, with the run's four worlds behind its
+   characters, and its name on a gold plate: the one gold thing here. */
+.tactica .tc-tile.tc-run { width: 100%; --cast: 92px; background: url("/tactica/portraits/run.webp") center top / 100% 74% no-repeat, var(--tc-wood-deep);
+  box-shadow: inset 0 0 0 2.5px var(--tc-gold), 0 4px 0 var(--tc-wood-edge), 0 8px 14px rgba(0, 0, 0, 0.45), 0 0 26px rgba(255, 200, 100, 0.32); }
+.tactica .tc-run-cast { display: flex; justify-content: space-evenly; align-self: stretch; height: calc(var(--cast) * 0.76); margin-top: calc(var(--cast) * -0.16); overflow: hidden; pointer-events: none; }
+.tactica .tc-tile.tc-run .tc-portrait { width: var(--cast); max-width: none; height: var(--cast); margin: 0; filter: drop-shadow(0 0 5px rgba(10, 5, 2, 0.75)); }
+.tactica .tc-run > .tc-tile-name { margin: 0; padding: 8px; border-radius: 0 0 12px 12px; font-weight: 900; font-size: 25px; letter-spacing: 0.06em; color: var(--tc-ink); text-shadow: 0 1px 0 rgba(255, 255, 255, 0.45);
+  background: radial-gradient(120% 150% at 30% 0%, var(--tc-gold-hi), var(--tc-gold) 50%, var(--tc-gold-lo)); box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.55), inset 0 0 0 2px var(--tc-brass-deep), 0 -2px 0 rgba(38, 18, 10, 0.6); }
+.tactica .tc-tile.tc-run:active { box-shadow: inset 0 0 0 2.5px var(--tc-gold), 0 1px 0 var(--tc-wood-edge); }
 /* The small row: everything that isn't a game. */
 .tactica .tc-dock { display: flex; margin-top: 10px; }
 .tactica .tc-dock button { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; min-height: 54px; border: 0; padding: 4px 0; background: transparent; border-radius: 10px; color: var(--tc-cream); font-weight: 700; font-size: 13px; }
@@ -207,9 +214,10 @@
   .tactica .tc-logo span { font-size: 13px; }
   .tactica .tc-logo b { font-size: 40px; }
   .tactica .tc-front-modes { gap: 22px; }
-  .tactica .tc-brass.tc-run > .tc-face { padding: 11px; font-size: 19px; }
   .tactica .tc-front-heading { min-height: 46px; }
-  .tactica .tc-tile .tc-portrait { max-width: 76px; }
+  .tactica .tc-tile .tc-portrait { max-width: 66px; }
+  .tactica .tc-tile.tc-run { --cast: 66px; }
+  .tactica .tc-run > .tc-tile-name { padding: 4px; font-size: 20px; }
   .tactica .tc-dock { margin-top: 6px; }
   .tactica .tc-dock button { min-height: 46px; }
 }
@@ -218,8 +226,9 @@
   .tactica .tc-logo { top: 12px; }
   .tactica .tc-logo b { font-size: 46px; }
   .tactica .tc-front-modes { gap: 24px; }
-  .tactica .tc-tile .tc-portrait { max-width: 80px; }
-  .tactica .tc-brass.tc-run > .tc-face { padding: 13px 12px; }
+  .tactica .tc-tile .tc-portrait { max-width: 74px; }
+  .tactica .tc-tile.tc-run { --cast: 74px; }
+  .tactica .tc-run > .tc-tile-name { padding: 6px; font-size: 22px; }
 }
 @media (prefers-reduced-motion: reduce) { .tactica .tc-tile, .tactica .tc-tile .tc-portrait { transition: none; } .tactica .tc-sheet { animation: none; } }
 

@@ -8,8 +8,8 @@ import { loadSetting } from "../utils/storage";
 import { loadStory, saveStory, bondsOpen, redEyes, isHard, hardLocked, canSwitchHard, setHardSwitch, resetBond } from "./story";
 
 /* Chess Tactica's front screen: your six characters lined up in the world
-   your run has reached (menuStage.js), the title, one gold button for the
-   Run, and the other modes under it, each with its character. Bonds,
+   your run has reached (menuStage.js), the title, the Chess Run
+   as the one gold tile, and the other modes under it, each with its character. Bonds,
    Memories, Settings and Exit are the small row at the bottom. On a wide
    screen the menu stands on the left and the characters on the right. */
 const MODES = [
@@ -159,7 +159,10 @@ export default function MenuScreen({ onPick, onExit, onOpening, blitzBest, sweet
           </nav>
         ) : (
           <nav aria-label="Tactica modes" className="tc-front-modes">
-            <button type="button" className="tc-brass tc-run" onClick={() => onPick("run")}><span className="tc-edge" /><span className="tc-face">Rogue Chess Run</span></button>
+            <button type="button" className="tc-tile tc-run" onClick={() => onPick("run")}>
+              <span className="tc-run-cast"><Portrait kind="rook" /><Portrait kind="queen" /><Portrait kind="bishop" /></span>
+              <span className="tc-tile-name">Chess Run</span>
+            </button>
             <Tiles modes={MODES} best={blitzBest} onPick={(id) => (id === "regular" ? setPage("regular") : onPick(id))} />
           </nav>
         )}

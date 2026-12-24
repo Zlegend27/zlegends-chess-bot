@@ -102,8 +102,8 @@ function TacticaPageInner({ pieceImgSrc, sweetheart, player, start = null, onExi
     unlock();
     const button = e.target.closest?.("button");
     if (!button || button.disabled) return;
-    if (button.classList.contains("tc-brass")) play("brass", { volume: 0.7 });
-    else if (button.classList.contains("tc-plank") || button.classList.contains("tc-round")) play("plank", { volume: 0.35 });
+    if (button.matches(".tc-brass, .tc-run")) play("brass", { volume: 0.7 });
+    else if (button.matches(".tc-plank, .tc-round, .tc-tile, .tc-dock button")) play("plank", { volume: 0.35 });
     else if (button.classList.contains("tc-frame")) play("tap", { volume: 0.4 });
   };
 

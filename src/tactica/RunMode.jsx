@@ -45,7 +45,7 @@ const HURT_MS = 800;
 /* How long the card of tactics stays between two floors, unless tapped. */
 const FLOOR_CARD_MS = 2400;
 
-/* The Rogue Chess Run: forty floors across four worlds (worlds.js), and
+/* The Chess Run: forty floors across four worlds (worlds.js), and
    then the run is won. Each floor is a battle of a few real puzzles
    (phases), played as one colour, with one shared health bar for the whole
    run. A world's last floor can be a boss floor: one long puzzle. A run
@@ -1021,7 +1021,7 @@ export default function RunMode({ pieceImgSrc, sweetheart, best, onBest, display
       wrong: runRef.current.wrong, rushes: runRef.current.rushes, streak: runRef.current.bestStreak, undos: runRef.current.undos, challenge: effect?.kind === "challenge" ? effect.id : null,
     });
     if (beat) onBest(score);
-    /* Full runs go on the Rogue Chess Run leaderboard. */
+    /* Full runs go on the Chess Run leaderboard. */
     /* A run paused more than once doesn't go on the leaderboard. */
     if (fullRun && score > 0 && (runRef.current.pauses ?? 0) <= 1) submitRunScore({ score, floor, won: ending === "won", hard, displayName });
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -1545,7 +1545,7 @@ export default function RunMode({ pieceImgSrc, sweetheart, best, onBest, display
 
       {stage === "intro" && (
         <div className="tc-scrim absolute inset-0 flex flex-col items-center justify-center gap-4 p-6 text-center">
-          <h2 className="tc-title m-0 text-[30px]">Rogue Chess Run</h2>
+          <h2 className="tc-title m-0 text-[30px]">Chess Run</h2>
           <p className="m-0 max-w-[32ch] text-base text-[var(--tc-cream-dim)]">{LAST_FLOOR} floors through {WORLDS.length} worlds. Each floor is a battle of real puzzles, and your team shares one health bar for the whole run.</p>
           {/* A first run learns the rules by playing: no list to read first. */}
           {!firstRun && <ul className="tc-panel m-0 max-w-[34ch] list-none space-y-2 p-4 text-left text-sm">
@@ -1676,7 +1676,7 @@ export default function RunMode({ pieceImgSrc, sweetheart, best, onBest, display
           {ending !== "won" && worldIndex(floor) > 0 && (
             <button type="button" className="tc-plank tc-center tc-small" onClick={() => startRun(worldIndex(floor))}>Try {worldOf(floor).name} again · floor {firstFloorOf(worldIndex(floor))}</button>
           )}
-          {fullRun && onLeaderboard && <button type="button" className="tc-link" onClick={onLeaderboard}>See the Rogue Run leaderboard</button>}
+          {fullRun && onLeaderboard && <button type="button" className="tc-link" onClick={onLeaderboard}>See the Chess Run leaderboard</button>}
           <button type="button" className="tc-link" onClick={onExit}>Back to the menu</button>
         </div>
       )}

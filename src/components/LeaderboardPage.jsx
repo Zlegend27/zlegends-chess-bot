@@ -16,7 +16,7 @@ const getRankAccent = (sweetheart) => ({
 const BOARDS = [
   { id: "rush", label: "Puzzle Rush" },
   { id: "tactica", label: "Tactica Rush" },
-  { id: "run", label: "Rogue Run" },
+  { id: "run", label: "Chess Run" },
 ];
 
 /** The two Rush leaderboards (Puzzle Rush, and Puzzle Rush Tactica, which
