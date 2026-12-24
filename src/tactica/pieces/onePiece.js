@@ -14,6 +14,9 @@ import { MeshoptSimplifier } from "three/examples/jsm/libs/meshopt_simplifier.mo
 /* How far the lighter versions may stray from the real shape, in the model's
    units (a square is about 1.3 of them). */
 const FAR_ERROR = 0.004, SHADOW_ERROR = 0.02;
+/* How much the way the surface faces counts, then its colours. Less for the
+   first and the rook's battlements come out visibly dented. */
+const FAR_LOOK = [0.6, 0.6, 0.6, 0.05, 0.05, 0.05];
 /* The lighter one is used once a character is drawn smaller than this: the
    height of one model unit, in pixels on the screen. */
 const FAR_PX = 190;
@@ -110,7 +113,7 @@ export function addLighter(geometry, casts) {
     for (let i = 0; i < position.count; i++) {
       looks.set([normal.getX(i), normal.getY(i), normal.getZ(i), look.getX(i), look.getY(i), look.itemSize > 2 ? look.getZ(i) : 0], i * 6);
     }
-    const [far] = simplifier.simplifyWithAttributes(full, position.array, 3, looks, 6, [0.02, 0.02, 0.02, 0.05, 0.05, 0.05], null, 0, FAR_ERROR, ["ErrorAbsolute"]);
+    const [far] = simplifier.simplifyWithAttributes(full, position.array, 3, looks, 6, FAR_LOOK, null, 0, FAR_ERROR, ["ErrorAbsolute"]);
     const [shadow] = solid ? simplifier.simplify(full.slice(0, solid), position.array, 3, 0, SHADOW_ERROR, ["ErrorAbsolute", "Prune"]) : [full.slice(0, 0)];
     ranges.far = [full.length, far.length];
     ranges.shadow = [full.length + far.length, shadow.length];
