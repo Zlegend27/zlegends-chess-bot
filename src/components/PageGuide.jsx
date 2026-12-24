@@ -55,7 +55,7 @@ export default function PageGuide({ page, className = "" }) {
     <BotBubble
       line={line}
       className={className}
-      avatar={sweetheart ? <img src="/sweetheart-still.png" alt="" width="52" height="40" className="h-10 w-auto shrink-0" /> : null}
+      avatar={sweetheart ? <img src="/sweetheart-still.webp" alt="" width="52" height="40" className="h-10 w-auto shrink-0" /> : null}
       onDismiss={() => { hiddenThisVisit.add(page); setHidden(true); }}
     />
   );
