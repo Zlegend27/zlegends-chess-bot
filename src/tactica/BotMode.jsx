@@ -248,7 +248,7 @@ export default function BotMode({ pieceImgSrc, sweetheart, onExit, self = false 
     eng.make(move);
     scene?.syncPieces(piecesNow());
     /* Check: the king's moment of fear, before anyone moves on. */
-    if (eng.inCheckNow() && !gameResult(eng)) await scene?.kingScare(kingSquare(eng), to);
+    if (eng.inCheckNow() && !gameResult(eng)) await scene?.kingScare(kingSquare(eng), to, { quick: captured != null });
     return san;
   };
 

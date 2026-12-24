@@ -13,6 +13,7 @@ import { OutputPass } from "three/examples/jsm/postprocessing/OutputPass.js";
 import { FXAAShader } from "three/examples/jsm/shaders/FXAAShader.js";
 import { woodTexture, eyeMaterial } from "./pieces/pawn.js";
 import { KINDS, BUILD, clipsFor, reactionFor, attackEffects, PAWN_ATTACK_END } from "./pieces/attacks.js";
+import { beatOf, speedAt } from "./pieces/timing.js";
 import { play as playSound, ATTACK_CUES, buzz } from "./sound.js";
 import { artSettled } from "./sets/art.js";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
@@ -22,9 +23,8 @@ import { clone as cloneSkinned } from "three/examples/jsm/utils/SkeletonUtils.js
 const PIECE_SCALE = 0.78;
 /* Hit-stop: when an attack connects, attacker and victim hold still for a
    moment (heavier hitters longer) while the camera kicks, so the blow lands
-   instead of passing through. Times are when each attack's blow lands (see
-   ATTACK_CUES), and the hold in ms. */
-const IMPACT = { pawn: [0.6, 60], knight: [1.18, 110], bishop: [0.9, 80], rook: [1.7, 100], queen: [0.8, 70], king: [1.95, 120] };
+   instead of passing through. When it lands and how long it holds are in
+   pieces/timing.js. */
 const IMPACT_KICK = { pawn: 0.05, knight: 0.11, bishop: 0.07, rook: 0.09, queen: 0.07, king: 0.12 };
 /* How tall each character's invisible tap area is, so a short pawn doesn't
    cover the squares behind it. Roughly the height of the model on the board. */
@@ -68,9 +68,11 @@ const CAPTURE_MS = 320;
 const QUICK_MOVE_MS = 170, QUICK_CAPTURE_MS = 120;
 /* Battle animations: armies regrouping between phases, an enemy rush, and a
    scared character after a quiet punishing reply. */
-const REGROUP_MS = 700, RUSH_MS = 900, SCARE_MS = 1300;
-/* Fast modes play the full attack cinematics this many times faster. */
-const QUICK_ATTACK_SPEED = 3;
+const REGROUP_MS = 550, RUSH_MS = 900, SCARE_MS = 750;
+/* A king in check: after a capture and after a quiet move. */
+const CHECK_QUICK_MS = 420, CHECK_MS = 720;
+/* The pawn's step onto the square it has just taken. */
+const STEP_MS = 190, QUICK_STEP_MS = 110;
 const KNIGHT_HOP = 1.1;
 /* Bond looks: the warm glow's colour, its strength by level (index = level),
    and the collar ring that sits in the base groove every piece shares
@@ -127,7 +129,7 @@ const HUD_PAD_PX = 6;
 const Y_AXIS = new THREE.Vector3(0, 1, 0);
 const turnAround = (pivot, point, angle) => point.clone().sub(pivot).applyAxisAngle(Y_AXIS, angle).add(pivot);
 /* The attack shot settles faster, so it is in place before the hit. */
-const ATTACK_SMOOTH = 0.2;
+const ATTACK_SMOOTH = 0.11;
 /* The attack shot: how far behind and above the player's piece the camera
    sits, how far to the side so that piece doesn't hide the other, and how far
    along the line it looks. */
@@ -1629,7 +1631,7 @@ export class TacticaScene {
    *  each character walks (with a little hop) to the nearest square its kind
    *  and colour needs in the new position; any left over shrink away and any
    *  new ones grow in. Resolves when they have settled. */
-  regroupTo(pieces) {
+  regroupTo(pieces, ms = REGROUP_MS) {
     this.generation = (this.generation ?? 0) + 1;
     this.stopAttacks();
     const fast = reducedMotion();
@@ -1657,7 +1659,7 @@ export class TacticaScene {
     }
     const grown = added.map((p) => { this.addPiece(p); const e = this.pieces.get(p.sq); e.group.scale.setScalar(0.001); return e; });
     return new Promise((resolve) => {
-      this.tween(fast ? 0 : REGROUP_MS, (t) => {
+      this.tween(fast ? 0 : ms, (t) => {
         const k = ease(t);
         for (const m of moves) {
           m.e.group.position.lerpVectors(m.from, m.to, k);
@@ -1851,11 +1853,28 @@ export class TacticaScene {
     });
   }
 
-  /** Check! The camera cuts close on the king's face: he glances about,
-   *  eyes wide, then scurries a few nervous hops away from `threatSq`,
-   *  trembles, and shuffles back to his square as the camera returns.
-   *  About a second and a half; modes wait for it before carrying on. */
-  async kingScare(kingSq, threatSq) {
+  /** A red ring closing on a square: this one is in danger. */
+  dangerRing(sq, ms) {
+    const ring = new THREE.Mesh(
+      (this.ringShape ??= new THREE.RingGeometry(0.4, 0.5, 40)),
+      new THREE.MeshBasicMaterial({ color: "#F05348", transparent: true, opacity: 0, depthWrite: false, depthTest: false, side: THREE.DoubleSide }),
+    );
+    ring.rotation.x = -Math.PI / 2;
+    ring.position.copy(this.worldOf(sq)).setY(0.05);
+    ring.renderOrder = 9;
+    this.scene.add(ring);
+    this.tween(ms, (t) => {
+      ring.scale.setScalar(1 + 0.9 * (1 - ease(Math.min(1, t * 2.2))));
+      ring.material.opacity = 0.95 * Math.min(1, t * 6) * Math.min(1, (1 - t) * 4);
+    }, () => { this.scene.remove(ring); });
+  }
+
+  /** Check! The king jumps, eyes wide, and shivers, with a red ring on his
+   *  square. After a capture (`quick`) it is one short beat, the camera only
+   *  swinging over if he is out of view, so the blow and the check read as
+   *  one thing; after a quiet move the camera leans in on him first. Modes
+   *  wait for it before carrying on. */
+  async kingScare(kingSq, threatSq, { quick = false } = {}) {
     const king = this.pieces.get(kingSq);
     if (!king || reducedMotion() || this.kingScaring) return;
     this.kingScaring = true;
@@ -1866,72 +1885,64 @@ export class TacticaScene {
     if (away.lengthSq() < 1e-4) away.set(0, 0, 1);
     away.normalize();
     const h = king.holder, g = king.group, baseTurn = h.rotation.y;
-    const face = new THREE.Vector3(Math.sin(baseTurn), 0, Math.cos(baseTurn));
-    const prev = { pos: this.goalPos.clone(), look: this.goalLook.clone(), smooth: this.smooth };
     const eyes = [];
     king.model.traverse((o) => { if (o.name === "eyeR" || o.name === "eyeL") eyes.push([o, o.scale.clone()]); });
-    const tween = (ms, step) => new Promise((r) => this.tween(ms, step, r));
-    /* Close on his face, a little to the side. */
-    this.moveCamera(at.clone().addScaledVector(face, 2.4).add(new THREE.Vector3(0.6, 1.35, 0)), at.clone().setY(0.95), 0.16);
-    playSound("heartbeat", { volume: 0.8 });
-    await tween(260, () => {});
-    /* The glance: left, right, left, eyes wide. */
-    playSound("squeak", { volume: 0.6 });
-    await tween(720, (k) => {
-      h.rotation.y = baseTurn + Math.sin(k * Math.PI * 3) * 0.55;
-      const wide = 1 + 0.45 * Math.sin(Math.min(1, k * 3) * Math.PI / 2);
-      for (const [o, s] of eyes) o.scale.copy(s).multiplyScalar(wide);
-    });
-    /* Skedaddle: quick hops away from the threat. */
-    for (let i = 0; i < 3; i++) playSound("step", { volume: 0.55, delay: i * 0.13 });
-    await tween(420, (k) => {
-      g.position.copy(at).addScaledVector(away, 0.42 * Math.min(1, k * 1.2));
-      g.position.y = Math.abs(Math.sin(k * Math.PI * 3)) * 0.14;
-      h.rotation.y = baseTurn + Math.sin(k * Math.PI * 6) * 0.15;
-    });
-    await tween(300, (k) => { h.rotation.z = Math.sin(k * 70) * 0.05 * (1 - k); });
+    const prev = { pos: this.goalPos.clone(), look: this.goalLook.clone(), smooth: this.smooth };
+    const ms = quick ? CHECK_QUICK_MS : CHECK_MS;
+    if (!quick) {
+      const face = new THREE.Vector3(Math.sin(baseTurn), 0, Math.cos(baseTurn));
+      this.moveCamera(at.clone().addScaledVector(face, 2.6).add(new THREE.Vector3(0.6, 1.5, 0)), at.clone().setY(0.85), ATTACK_SMOOTH);
+    }
+    /* Out of the shot of the blow: swing round just enough to see him. */
+    if (quick && !this.inView(kingSq)) { this.frameMove(threat, at); this.smooth = ATTACK_SMOOTH; }
+    playSound(quick ? "squeak" : "heartbeat", { volume: 0.7 });
+    if (!quick) playSound("squeak", { volume: 0.5, delay: 0.15 });
+    this.dangerRing(kingSq, ms);
+    /* A new board mid-scare (a reset) moves him itself: leave him to it. */
+    const generation = this.generation;
+    await new Promise((done) => this.tween(ms, (k) => {
+      if (generation !== this.generation) return;
+      const off = Math.sin(Math.PI * Math.min(1, k * 1.15));
+      g.position.copy(at).addScaledVector(away, 0.22 * off);
+      g.position.y = Math.max(0, Math.sin(Math.PI * Math.min(1, k * 2.4))) * 0.22;
+      h.rotation.y = baseTurn + Math.sin(k * Math.PI * 4) * 0.3 * (1 - k);
+      h.rotation.z = Math.sin(k * 60) * 0.05 * (1 - k);
+      for (const [o, s] of eyes) o.scale.copy(s).multiplyScalar(1 + 0.45 * Math.sin(Math.PI * k));
+    }, done));
+    if (generation === this.generation) { g.position.copy(at); h.rotation.y = baseTurn; }
     h.rotation.z = 0;
-    /* Back to his square, eyes back, camera back. */
-    this.moveCamera(prev.pos, prev.look, prev.smooth ?? CAMERA_SMOOTH);
-    const from = g.position.clone();
-    await tween(320, (k) => {
-      g.position.lerpVectors(from, at, ease(k));
-      h.rotation.y = baseTurn;
-      for (const [o, s] of eyes) o.scale.copy(s).multiplyScalar(1 + 0.45 * (1 - k));
-    });
-    g.position.copy(at);
     for (const [o, s] of eyes) o.scale.copy(s);
-    h.rotation.y = baseTurn;
+    if (!quick) this.moveCamera(prev.pos, prev.look, prev.smooth ?? CAMERA_SMOOTH);
     this.moving--;
     this.kingScaring = false;
     if (!this.moving && !this.active.length) { const view = this.pendingView; this.pendingView = null; view?.(); }
   }
 
-  /** After a quiet punishing reply: the camera shows the threat, then closes
-   *  in on the threatened character, which trembles, scared stiff. */
+  /** After a quiet punishing reply: one shot of the threat, an arrow from
+   *  the attacker to the character it now threatens, which trembles. */
   scare(threatSq, victimSq) {
-    playSound("creak", { volume: 0.6, delay: 0.6 });
     const victim = this.pieces.get(victimSq);
     if (!victim || reducedMotion()) return Promise.resolve();
+    playSound("creak", { volume: 0.6 });
     this.frameMove(this.worldOf(threatSq), this.worldOf(victimSq));
-    const at = this.worldOf(victimSq);
-    const toward = this.worldOf(threatSq).sub(at).setY(0).normalize();
+    this.smooth = ATTACK_SMOOTH;
+    const hints = this.lastHints ?? [];
+    this.setHints([{ from: threatSq, to: victimSq, color: "#F05348" }]);
+    this.dangerRing(victimSq, SCARE_MS);
+    const baseY = victim.holder.rotation.y, baseScale = victim.model.scale.x;
     return new Promise((resolve) => {
-      setTimeout(() => {
-        this.moveCamera(at.clone().addScaledVector(toward, -1.9).add(new THREE.Vector3(0.4, 1.3, 0)), at.clone().setY(0.6), 0.25);
-        const baseY = victim.holder.rotation.y, baseScale = victim.model.scale.x;
-        this.tween(SCARE_MS, (t) => {
-          const shiver = Math.sin(t * 90) * 0.06 * (1 - t * 0.3);
-          victim.holder.rotation.z = shiver;
-          victim.holder.rotation.y = baseY + shiver * 0.5;
-          victim.model.scale.setScalar(baseScale * (1 - 0.06 * Math.sin(Math.PI * Math.min(1, t * 3))));
-        }, () => {
-          victim.holder.rotation.z = 0;
-          victim.holder.rotation.y = baseY;
-          victim.model.scale.setScalar(baseScale);
-          resolve();
-        });
-      }, 650);
+      this.tween(SCARE_MS, (t) => {
+        const shiver = Math.sin(t * 60) * 0.06 * (1 - t * 0.3);
+        victim.holder.rotation.z = shiver;
+        victim.holder.rotation.y = baseY + shiver * 0.5;
+        victim.model.scale.setScalar(baseScale * (1 - 0.06 * Math.sin(Math.PI * Math.min(1, t * 3))));
+      }, () => {
+        victim.holder.rotation.z = 0;
+        victim.holder.rotation.y = baseY;
+        victim.model.scale.setScalar(baseScale);
+        this.setHints(hints);
+        resolve();
+      });
     });
   }
 
@@ -1952,7 +1963,7 @@ export class TacticaScene {
 
   /** Moves a character; a knight leaps. `pace` sets how much of a capture
    *  plays: "full" plays the attacker's own attack on the victim, "quick"
-   *  the same attack at QUICK_ATTACK_SPEED with short slides, "off" just a
+   *  the same attack in about half the time with short slides, "off" just a
    *  short slide and the victim pops away (as with reduced motion). With
    *  `camera` (the default) the camera may frame the move: at full pace it
    *  follows with `follow` and gives captures a head-on shot; otherwise it
@@ -1978,7 +1989,7 @@ export class TacticaScene {
     };
     const full = pace === "full", quick = !full;
     if (victim && pace !== "off" && !reducedMotion()) {
-      return this.attack(mover, victim, from, to, { speed: full ? 1 : QUICK_ATTACK_SPEED, shot: camera && full, current }).then(finish);
+      return this.attack(mover, victim, from, to, { pace: full ? "full" : "quick", shot: camera && full, current }).then(finish);
     }
     /* A dropped character lands from where it was let go, without a leap. */
     const a = mover.group.position.clone(), b = this.worldOf(to);
@@ -2087,7 +2098,7 @@ export class TacticaScene {
 
   /** The attacker plays its attack at the victim's square, the victim its
    *  reaction, and the effects run on the attack's clock. */
-  attack(mover, victim, from, to, { speed = 1, shot = true, current = () => true } = {}) {
+  attack(mover, victim, from, to, { pace = "full", shot = true, current = () => true } = {}) {
     const a = this.worldOf(from), b = this.worldOf(to);
     /* A dragged character goes back to its square to make its attack. */
     mover.group.position.copy(a);
@@ -2103,15 +2114,17 @@ export class TacticaScene {
     const act = mover.mixer.clipAction(clip);
     act.setLoop(THREE.LoopOnce, 1);
     act.clampWhenFinished = true;
-    act.timeScale = speed;
+    const beat = beatOf(mover.kind, pace), quick = pace !== "full";
+    act.timeScale = speedAt(beat, 0);
     act.play();
     const reaction = reactionFor(mover.kind, victim.model);
+    let r = null;
     if (reaction) {
       victim.idle.stop();
-      const r = victim.mixer.clipAction(reaction);
+      r = victim.mixer.clipAction(reaction);
       r.setLoop(THREE.LoopOnce, 1);
       r.clampWhenFinished = true;
-      r.timeScale = speed;
+      r.timeScale = act.timeScale;
       r.play();
     }
     const fx = attackEffects(mover.kind, {
@@ -2124,15 +2137,15 @@ export class TacticaScene {
     if (shot) this.attackShot(from, to, mover.colour === this.nearColour, leapRoom);
     return new Promise((resolve) => {
       this.active.push({
-        act, fx, end, mover, victim,
+        act, react: r, beat, quick, fx, end, mover, victim, at: b,
         /* Each attack's sounds, on the attack's own clock. */
-        cues: ATTACK_CUES[mover.kind] ?? [], cueAt: 0, loud: speed > 1 ? 0.8 : 1,
+        cues: ATTACK_CUES[mover.kind] ?? [], cueAt: 0, loud: quick ? 0.8 : 1,
         done: () => {
           fx.dispose();
           if (mover.kind !== "pawn" || !current()) { resolve(); return; }
           /* The pawn steps onto the square once its slash is done. */
           const start = mover.group.position.clone();
-          this.tween(speed > 1 ? QUICK_MOVE_MS : MOVE_MS, (t) => { if (current()) mover.group.position.lerpVectors(start, b, ease(t)); }, resolve);
+          this.tween(quick ? QUICK_STEP_MS : STEP_MS, (t) => { if (current()) mover.group.position.lerpVectors(start, b, ease(t)); }, resolve);
         },
       });
       this.wake();
@@ -2475,7 +2488,25 @@ export class TacticaScene {
     if (ratio > 1) {
       this.renderer.setPixelRatio(Math.max(1, ratio - 0.25));
       this.resize();
-    } else if (this.post) this.post = false;
+    } else if (this.post) this.dropPost();
+  }
+
+  /** Stops the finishing passes. Drawn straight to the screen, every material
+   *  needs another shader (see compileFor): built all at once by the next
+   *  frame, they froze the game for seconds, on just the slow phones this is
+   *  for. So they are built in the background first, and the switch waits. */
+  async dropPost() {
+    if (this.dropping) return;
+    this.dropping = true;
+    const target = this.renderer.getRenderTarget();
+    const built = [];
+    this.renderer.setRenderTarget(null);
+    try {
+      built.push(this.renderer.compileAsync(this.scene, this.camera));
+      built.push(this.renderer.compileAsync(this.warmupGroup(), this.camera, this.scene));
+    } catch { /* the context is gone */ } finally { this.renderer.setRenderTarget(target); }
+    await Promise.allSettled(built);
+    if (this.running) { this.post = false; this.wake(); }
   }
 
   /** Average frame time while something is moving, for the test readout. */
@@ -2521,13 +2552,15 @@ export class TacticaScene {
       for (const entry of this.pieces.values()) if (!(entry.frozenUntil > now)) entry.mixer.update(since);
       for (const step of this.everyFrame) step(since);
       for (const run of this.active) {
-        const impact = IMPACT[run.mover.kind];
-        if (impact && !run.hit && run.act.time >= impact[0] && !reducedMotion()) {
+        if (!run.hit && run.act.time >= run.beat.hit) {
           run.hit = true;
-          const hold = impact[1] / Math.max(1, run.act.timeScale);
-          run.mover.frozenUntil = now + hold;
-          if (run.victim) run.victim.frozenUntil = now + hold;
-          this.kick = Math.max(this.kick ?? 0, (IMPACT_KICK[run.mover.kind] ?? 0.06) / Math.max(1, run.act.timeScale));
+          /* From the wind-up's speed to the follow-through's. */
+          run.act.timeScale = speedAt(run.beat, run.act.time);
+          if (run.react) run.react.timeScale = run.act.timeScale;
+          run.mover.frozenUntil = now + run.beat.hold;
+          run.victim.frozenUntil = now + run.beat.hold;
+          this.kick = Math.max(this.kick ?? 0, (IMPACT_KICK[run.mover.kind] ?? 0.06) * (run.quick ? 0.4 : 1));
+          this.sparks(run.at);
           buzz(25);
         }
         run.fx.update(run.act.time);

@@ -3,7 +3,7 @@
    steel gauntlets on both fists. Same axes as the pawn: front +Z, up +Y. */
 import * as THREE from "three";
 import { mergeGeometries, mergeVertices } from "three/examples/jsm/utils/BufferGeometryUtils.js";
-import { LATHE, PAWN_PROFILE, buildArm, chaikin, makeEye, makeMats, shadowed } from "./pawn.js";
+import { PAWN_PROFILE, buildArm, makeEye, makeMats, shadowed, turnedGeometry } from "./pawn.js";
 
 export const KNIGHT_SCALE = 1.08;
 export const COLLAR_Y = 0.92;
@@ -50,8 +50,8 @@ function buildHorseHead(mats) {
   /* A thin core with a deep rounded bevel gives a carved, pillowy cross-section. */
   const half = 0.035, bevel = 0.115;
   let geo = new THREE.ExtrudeGeometry(headOutline(), {
-    depth: half * 2, curveSegments: 48, bevelEnabled: true,
-    bevelThickness: bevel, bevelSize: 0.05, bevelSegments: 10,
+    depth: half * 2, curveSegments: 14, bevelEnabled: true,
+    bevelThickness: bevel, bevelSize: 0.05, bevelSegments: 6,
   });
   /* Outline was drawn as (forward, up): turn it so forward is +Z, centred on x = 0. */
   geo.translate(0, 0, -half);
@@ -197,8 +197,7 @@ export function buildKnight(colour = "white") {
   body.name = "body";
   knight.add(body);
 
-  const profile = chaikin(PAWN_PROFILE, 2).map(([r, y]) => new THREE.Vector2(Math.max(r, 0), y));
-  body.add(shadowed(new THREE.Mesh(new THREE.LatheGeometry(profile, LATHE), mats.wood)));
+  body.add(shadowed(new THREE.Mesh(turnedGeometry(PAWN_PROFILE), mats.wood)));
   const felt = shadowed(new THREE.Mesh(new THREE.CylinderGeometry(0.475, 0.475, 0.03, 64), mats.felt));
   felt.position.y = 0.015;
   body.add(felt);

@@ -297,7 +297,7 @@ function VersusGame({ supabase, me, match, signedIn, sweetheart, pieceImgSrc, on
         playSound("metal", { volume: 0.7, delay: 0.1 });
         /* The checked king's moment of fear (the board is still catching up). */
         animatingRef.current = true;
-        try { await sceneRef.current?.kingScare(kingSquare(shown), to); } finally { animatingRef.current = false; }
+        try { await sceneRef.current?.kingScare(kingSquare(shown), to, { quick: captured != null }); } finally { animatingRef.current = false; }
         if (!aliveRef.current) return;
       }
       const stillHere = friendlySquares(shown, myColor).indexOf(to);

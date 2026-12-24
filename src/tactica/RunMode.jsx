@@ -29,6 +29,9 @@ import { poolNear, expandPuzzle, warmPool } from "./puzzlePool";
 /* How much of each move's animation the floor clock still counts (see
    pauseTimer in RunMode). */
 const ANIMATION_GRACE_MS = 1000;
+/* The breath before the enemy answers a good move, and how long the pieces
+   take to go back after a wrong one. */
+const REPLY_PAUSE_MS = 160, RESET_MS = 400;
 
 /* The Rogue Chess Run: forty floors across four worlds (worlds.js), and
    then the run is won. Each floor is a battle of a few real puzzles
@@ -950,19 +953,27 @@ export default function RunMode({ pieceImgSrc, sweetheart, best, onBest, display
     eng.make(move);
     scene?.syncPieces(piecesNow());
     /* Check: the king's moment of fear. */
-    if (eng.inCheckNow() && eng.legalMoves().length) await scene?.kingScare(kingSquare(eng), to);
+    if (eng.inCheckNow() && eng.legalMoves().length) await scene?.kingScare(kingSquare(eng), to, { quick: captured != null });
     if (run !== runIdRef.current) return null;
     return { from, to, captured };
   };
 
-  /** The enemy's best answer to a wrong move, searched by Stockfish in its
-   *  worker so the game keeps running smoothly; the built-in engine is the
+  /** Starts the search for the enemy's best answer to a wrong move while that
+   *  move is still playing out, so the punishment follows straight on.
+   *  Stockfish runs in its worker, so the game keeps running smoothly. */
+  const lookForReply = (move) => {
+    eng.make(move);
+    const fen = eng.fen();
+    eng.unmake();
+    /* Never wait on it for long: a stuck engine falls back too. */
+    return Promise.race([stockfishBestMove(fen, 2600, 300), wait(2500).then(() => ({ uci: null }))]).catch(() => ({ uci: null }));
+  };
+  /** The answer found, on the board as it is now; the built-in engine is the
    *  fallback if Stockfish can't answer. */
-  const punishingReply = async () => {
+  const punishingReply = async (looking) => {
     const fen = eng.fen();
     try {
-      /* Never wait on it for long: a stuck engine falls back too. */
-      const { uci } = await Promise.race([stockfishBestMove(fen, 2600, 300), wait(2500).then(() => ({ uci: null }))]);
+      const { uci } = await looking;
       const move = uci ? eng.moveFromUci(uci) : null;
       if (move) return move;
     } catch { /* fall back below */ }
@@ -1110,9 +1121,10 @@ export default function RunMode({ pieceImgSrc, sweetheart, best, onBest, display
         /* Wrong: the move is played, the enemy punishes it with its best
            reply, then everything goes back for another try. */
         const before = eng.fen();
+        const looking = lookForReply(move);
         await animate(move);
         if (gone()) return;
-        const reply = await punishingReply();
+        const reply = await punishingReply(looking);
         if (gone()) return;
         if (reply) {
           const r = await animate(reply);
@@ -1130,10 +1142,10 @@ export default function RunMode({ pieceImgSrc, sweetheart, best, onBest, display
         say(`${verdict.san} was punished · −${cost}%`, "bad");
         const left = takeDamage(cost);
         if (left <= 0) { await wait(700); if (!gone()) endRun(); return; }
-        await wait(500);
+        await wait(200);
         if (gone()) return;
         eng.loadFen(before);
-        await sceneRef.current?.regroupTo(piecesNow());
+        await sceneRef.current?.regroupTo(piecesNow(), RESET_MS);
         if (gone()) return;
         setTick((t) => t + 1);
         setView(effect?.id === "nomap" ? "close" : "board");
@@ -1153,7 +1165,7 @@ export default function RunMode({ pieceImgSrc, sweetheart, best, onBest, display
         await nextAfterPhase();
         return;
       }
-      await wait(350);
+      await wait(REPLY_PAUSE_MS);
       if (gone()) return;
       const reply = eng.legalMoves().find((m) => eng.sanOf(m) === verdict.reply);
       if (reply) await animate(reply);
