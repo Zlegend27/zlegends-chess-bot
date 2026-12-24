@@ -13,6 +13,10 @@ puts the whole Tactica update live once, when all of it is finished.
 the four bosses remade in Blender; the guided start, one-tap moves with undo,
 streaks, and why a move was wrong (Phases 1 and 2).
 
+**Front screen (branch `claude/project-thread-dwq8oj`):** the six characters
+lined up in the world the run has reached (`src/tactica/menuStage.js`), in place
+of the pawn swinging at the queen.
+
 **Not done:** the abilities in Phase 3 (the owner picks them); weapons and hit
 effects; the opening film still uses the old yellow pieces; none of the speed
 numbers come from a real iPhone.
@@ -24,6 +28,7 @@ numbers come from a real iPhone.
 | Characters | `scripts/tactica-pieces.py` | `public/tactica/pieces.glb` |
 | Worlds | `scripts/tactica-worlds.py` | `public/tactica/worlds/` |
 | Bosses | `scripts/tactica-bosses/build.py` | `public/tactica/bosses/` |
+| Character portraits (menu, Bonds) | `scripts/tactica-portraits.mjs` | `public/tactica/portraits/` |
 
 Change a shape in its script, not in the game's code.
 
