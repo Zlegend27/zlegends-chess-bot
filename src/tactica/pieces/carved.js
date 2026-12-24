@@ -7,6 +7,7 @@
 import * as THREE from "three";
 import { glbLoader } from "../sets/art.js";
 import { makeMats, shadowed } from "./pawn.js";
+import { simplifierReady } from "./onePiece.js";
 
 const URL = "/tactica/pieces.glb";
 /* part name ("pawn_head") -> [{ look, geometry }]; "pawn_eyeR" -> position. */
@@ -42,7 +43,7 @@ export function loadCarved(ms = 10000) {
     parts = p;
     spots = s;
   }).catch(() => { loading = null; });
-  return Promise.race([loading, new Promise((r) => setTimeout(r, ms))]);
+  return Promise.race([Promise.all([loading, simplifierReady]), new Promise((r) => setTimeout(r, ms))]);
 }
 
 /* The file is packed as small whole numbers; the game merges parts, which

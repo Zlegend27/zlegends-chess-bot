@@ -5,13 +5,9 @@
    can't be affected by anything drawn here. */
 import * as THREE from "three";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
-import { EffectComposer } from "three/examples/jsm/postprocessing/EffectComposer.js";
-import { RenderPass } from "three/examples/jsm/postprocessing/RenderPass.js";
-import { UnrealBloomPass } from "three/examples/jsm/postprocessing/UnrealBloomPass.js";
-import { ShaderPass } from "three/examples/jsm/postprocessing/ShaderPass.js";
-import { OutputPass } from "three/examples/jsm/postprocessing/OutputPass.js";
-import { FXAAShader } from "three/examples/jsm/shaders/FXAAShader.js";
-import { woodTexture, eyeMaterial } from "./pieces/pawn.js";
+import { finishing } from "./finish.js";
+import { woodTexture, eyeMaterial, makeMats } from "./pieces/pawn.js";
+import { PieceMesh, pieceMaterial, canJoin, bakeFinish, addLighter } from "./pieces/onePiece.js";
 import { carve } from "./pieces/carved.js";
 import { KINDS, BUILD, clipsFor, reactionFor, attackEffects, PAWN_ATTACK_END } from "./pieces/attacks.js";
 import { beatOf, speedAt } from "./pieces/timing.js";
@@ -32,28 +28,13 @@ const IMPACT_KICK = { pawn: 0.05, knight: 0.11, bishop: 0.07, rook: 0.09, queen:
 const TAP_HEIGHT = { pawn: 1.1, knight: 1.4, bishop: 1.55, rook: 1.25, queen: 1.65, king: 1.75 };
 /* The chess set's colours (Dubrovnik II): squares and the board frame. */
 export const SET_BOARD = { light: "#EED6B0", dark: "#8A5229", frame: "#5C3317" };
-/* The finishing pass over every frame: the picture darkens toward its
-   corners so the eye stays on the board, and takes a slight colour cast
-   from the world it's in (warm in the bin, cold in the snow). */
-const GRADE_SHADER = {
-  uniforms: { tDiffuse: { value: null }, vignette: { value: 0.45 }, tint: { value: new THREE.Color("#ffffff") }, contrast: { value: 1.06 }, saturation: { value: 1 } },
-  vertexShader: `varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
-  fragmentShader: `uniform sampler2D tDiffuse; uniform float vignette; uniform vec3 tint; uniform float contrast; uniform float saturation; varying vec2 vUv;
-    void main() {
-      vec4 c = texture2D(tDiffuse, vUv);
-      float edge = smoothstep(0.35, 0.95, length((vUv - 0.5) * vec2(1.0, 1.15)) * 1.25);
-      c.rgb *= tint * (1.0 - vignette * edge);
-      c.rgb = max(vec3(0.0), (c.rgb - 0.18) * contrast + 0.18);
-      float grey = dot(c.rgb, vec3(0.299, 0.587, 0.114));
-      c.rgb = max(vec3(0.0), mix(vec3(grey), c.rgb, saturation));
-      gl_FragColor = c;
-    }`,
-};
 /* Idle breathing only needs about 30 frames a second. */
 const IDLE_FRAME_MS = 33;
 /* The shortest gap between drawn frames (a little under 1/60 s, so a 60 Hz
    screen still gets every frame). */
 const MIN_FRAME_MS = 15;
+/* Room for a full board and those being carried off it. */
+const MAX_SPOTS = 64;
 const SWIPE_PX = 50;
 /* A quick sideways flick is a swipe to the next character even when it
    starts on one: the character isn't picked up while a sideways move is
@@ -162,10 +143,12 @@ function seeMats(o) {
 /* One model per kind and colour, built once and cloned for every piece
    (clones share geometry and materials). */
 const templates = new Map();
-/* Switch: one skinned mesh per material for each character (see skinParts). */
+/* Switch: each character as one skinned mesh (see skinParts). */
 const SKIN_PIECES = true;
 /* Named meshes no code looks up, so free to merge. */
 const MERGEABLE_NAMES = new Set(["turnedBody"]);
+/* Attack effects a character always carries, unseen until it strikes. */
+const EFFECT_PARTS = new Set(["shockwave", "dust", "streakCore", "streakGlow"]);
 /** Frees what a removed character holds on the graphics card. Every
  *  character's skeleton keeps its bone positions in a small texture there,
  *  and removing the character from the scene doesn't free it: every new
@@ -181,23 +164,23 @@ function modelFor(kind, colour) {
   const key = kind + colour;
   if (!templates.has(key)) {
     const baked = noTinyShadows(bakeStill(carve(BUILD[kind](colour), kind, colour)));
-    templates.set(key, SKIN_PIECES ? skinParts(baked) : baked);
+    templates.set(key, SKIN_PIECES ? skinParts(baked, makeMats(colour).wood.map) : baked);
   }
   return SKIN_PIECES ? cloneSkinned(templates.get(key)) : templates.get(key).clone(true);
 }
 
 /* A character is a dozen parts that move on their own (body, head, eyes,
-   shoulders, elbows, hands, weapon, shield), each made of a few meshes, so
-   it was drawn in about 25 pieces. Here every plain part that shares a
-   material becomes one skinned mesh, each vertex tied to the part it came
-   from: the parts are the skeleton's bones, so the animations still move
-   them exactly as before, and the character draws in about 10. Named meshes
-   (glows, the orb), see-through and glowing-additive ones stay as they
-   were; so do the parts' own groups, so code that finds a part by name
-   (getObjectByName("head")) and moves or scales it still works. Hiding a
-   part with .visible no longer hides its meshes: scale it to nothing
-   instead (the opening film does). */
-function skinParts(root) {
+   shoulders, elbows, hands, weapon, shield), each made of a few meshes. Here
+   every plain part becomes one skinned mesh in one material (onePiece.js),
+   each vertex tied to the part it came from: the parts are the skeleton's
+   bones, so the animations still move them exactly as before. What can't
+   join (the painted eyeballs, a shield's planks) becomes one skinned mesh
+   per material. Named meshes (glows, the orb), see-through and
+   glowing-additive ones stay as they were; so do the parts' own groups, so
+   code that finds a part by name (getObjectByName("head")) and moves or
+   scales it still works. Hiding a part with .visible no longer hides its
+   meshes: scale it to nothing instead (the opening film does). */
+function skinParts(root, grain) {
   root.updateMatrixWorld(true);
   const bones = [], index = new Map();
   root.traverse((o) => { if (!o.isMesh) { index.set(o, bones.length); bones.push(o); } });
@@ -208,15 +191,19 @@ function skinParts(root) {
     if (m.transparent || m.blending !== THREE.NormalBlending || !index.has(o.parent) || !o.geometry.attributes.position) return;
     /* Shadow casting doesn't split a group: small parts merged into one
        that casts add a few triangles to the shadow, not another draw. */
-    const key = [m.uuid, o.receiveShadow, o.renderOrder, o.userData.eyeball ?? ""].join("|");
+    const joins = canJoin(m, grain) && !o.userData.eyeball;
+    const key = joins ? "one" : [m.uuid, o.receiveShadow, o.renderOrder, o.userData.eyeball ?? ""].join("|");
     if (!buckets.has(key)) buckets.set(key, []);
     buckets.get(key).push(o);
   });
   const toRoot = root.matrixWorld.clone().invert();
   const made = [];
-  for (const list of buckets.values()) {
-    if (list.length < 2) continue;
-    const painted = list.some((o) => o.geometry.attributes.color);
+  for (const [key, list] of buckets) {
+    const one = key === "one";
+    /* Parts too small to cast a shadow go last (see addLighter). */
+    list.sort((a, b) => !!a.userData.tiny - !!b.userData.tiny);
+    let casts = 0;
+    const painted = !one && list.some((o) => o.geometry.attributes.color);
     const geos = list.map((o) => {
       /* The same attributes for all (position, normal, uv) and an index,
          so parts built different ways can merge. */
@@ -226,11 +213,13 @@ function skinParts(root) {
       else g.computeVertexNormals();
       g.setAttribute("uv", src.attributes.uv ? src.attributes.uv.clone() : new THREE.Float32BufferAttribute(new Float32Array(src.attributes.position.count * 2), 2));
       /* Carved parts carry their shade and paint in their points. */
-      if (painted) g.setAttribute("color", src.attributes.color ? src.attributes.color.clone() : new THREE.Float32BufferAttribute(new Float32Array(src.attributes.position.count * 3).fill(1), 3));
+      if (painted || (one && src.attributes.color)) g.setAttribute("color", src.attributes.color ? src.attributes.color.clone() : new THREE.Float32BufferAttribute(new Float32Array(src.attributes.position.count * 3).fill(1), 3));
+      if (one) bakeFinish(g, o.material);
       if (src.index) g.setIndex(src.index.clone());
       else g.setIndex([...Array(src.attributes.position.count).keys()]);
       g.applyMatrix4(toRoot.clone().multiply(o.matrixWorld));
       const n = g.attributes.position.count, bone = index.get(o.parent);
+      if (!o.userData.tiny) casts += n;
       const si = new Uint16Array(n * 4), sw = new Float32Array(n * 4);
       for (let i = 0; i < n; i++) { si[i * 4] = bone; sw[i * 4] = 1; }
       g.setAttribute("skinIndex", new THREE.Uint16BufferAttribute(si, 4));
@@ -239,10 +228,11 @@ function skinParts(root) {
     });
     const merged = mergeGeometries(geos, false);
     if (!merged) continue;
+    addLighter(merged, casts);
     const first = list[0];
-    const sm = new THREE.SkinnedMesh(merged, first.material);
+    const sm = new PieceMesh(merged, one ? pieceMaterial(grain) : first.material);
     sm.castShadow = list.some((o) => o.castShadow);
-    sm.receiveShadow = first.receiveShadow;
+    sm.receiveShadow = one || first.receiveShadow;
     sm.renderOrder = first.renderOrder;
     sm.userData = { ...first.userData, tiny: list.every((o) => o.userData.tiny) };
     for (const o of list) o.removeFromParent();
@@ -424,7 +414,7 @@ export class TacticaScene {
   }
 
   /** The finishing passes: bright things glow (the light through the hole,
-   *  lava, lightning, glowing squares), then the grade above. If the phone
+   *  lava, lightning, glowing squares), then the grade (finish.js). If the phone
    *  can't set this up, or later can't keep up (see adaptResolution), the
    *  scene is drawn plainly, as it always was. */
   setupPost() {
@@ -435,15 +425,7 @@ export class TacticaScene {
          was the costliest part of every frame: about 40% of the time on a
          weak graphics chip, with no visible difference at that density. */
       this.fxaa = (window.devicePixelRatio || 1) >= 1.5;
-      const target = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: this.fxaa ? 0 : 4 });
-      this.composer = new EffectComposer(this.renderer, target);
-      this.composer.addPass(new RenderPass(this.scene, this.camera));
-      this.bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.45, 0.7, 0.9);
-      this.composer.addPass(this.bloom);
-      this.grade = new ShaderPass(GRADE_SHADER);
-      this.composer.addPass(this.grade);
-      this.composer.addPass(new OutputPass());
-      if (this.fxaa) { this.fxaaPass = new ShaderPass(FXAAShader); this.composer.addPass(this.fxaaPass); }
+      Object.assign(this, finishing(this.renderer, this.scene, this.camera, this.fxaa));
       this.post = true;
     } catch {
       this.composer = null;
@@ -521,8 +503,29 @@ export class TacticaScene {
       this.scene.add(m);
       return m;
     });
-    this.shadowGeometry = new THREE.CircleGeometry(0.32, 24);
     this.shadowMaterial = new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.35, depthWrite: false });
+    /* The soft spot under each character, all in one draw. */
+    this.spots = new THREE.InstancedMesh(new THREE.CircleGeometry(0.32, 24).rotateX(-Math.PI / 2).translate(0, 0.01, 0), this.shadowMaterial, MAX_SPOTS);
+    this.spots.count = 0;
+    this.spots.frustumCulled = false;
+    this.spots.renderOrder = -0.5;
+    this.scene.add(this.spots);
+    this.standing = new Set();
+  }
+
+  /** Puts the spots under the characters where they are now: those being
+   *  carried off the board too, until they have left the scene. */
+  placeSpots() {
+    let n = 0;
+    for (const group of this.standing) {
+      if (!group.parent) { this.standing.delete(group); continue; }
+      if (!group.visible || n >= MAX_SPOTS) continue;
+      group.updateMatrix();
+      this.spots.setMatrixAt(n++, group.matrix);
+    }
+    this.spots.count = n;
+    this.spots.visible = n > 0;
+    this.spots.instanceMatrix.needsUpdate = true;
   }
 
   /** Replaces every character with `pieces`: [{ sq, type, white }], type
@@ -552,9 +555,6 @@ export class TacticaScene {
       const holder = new THREE.Group();
       holder.add(model);
       holder.rotation.y = colour === this.nearColour ? Math.PI : 0;
-      const shadow = new THREE.Mesh(this.shadowGeometry, this.shadowMaterial);
-      shadow.rotation.x = -Math.PI / 2;
-      shadow.position.y = 0.01;
       /* An invisible column to tap or drag the character by. */
       this.hitGeometry ??= new THREE.CylinderGeometry(0.36, 0.38, 1, 12);
       this.hitMaterial ??= new THREE.MeshBasicMaterial({ visible: false });
@@ -563,14 +563,17 @@ export class TacticaScene {
       hit.scale.y = tapHeight;
       hit.position.y = tapHeight / 2;
       hit.userData.sq = piece.sq;
-      group.add(shadow, holder, hit);
+      group.add(holder, hit);
+      this.standing.add(group);
       group.position.copy(this.worldOf(piece.sq));
       this.scene.add(group);
       const mixer = new THREE.AnimationMixer(model);
       const idle = mixer.clipAction(idleFor(kind));
       idle.play();
       idle.time = Math.random() * idle.getClip().duration;
-      const entry = { group, holder, model, hit, kind, colour, mixer, idle };
+      const effects = [];
+      model.traverse((o) => { if (EFFECT_PARTS.has(o.name)) effects.push(o); });
+      const entry = { group, holder, model, hit, kind, colour, mixer, idle, effects };
       this.pieces.set(piece.sq, entry);
       this.decorate(entry);
       this.spiritLook(entry);
@@ -2510,8 +2513,6 @@ export class TacticaScene {
     if (this.composer) {
       this.composer.setPixelRatio(this.renderer.getPixelRatio());
       this.composer.setSize(w, h);
-      const r = this.renderer.getPixelRatio();
-      this.fxaaPass?.material.uniforms.resolution.value.set(1 / (w * r), 1 / (h * r));
     }
     this.camera.aspect = w / h;
     this.camera.fov = w < h ? 62 : 45;
@@ -2610,6 +2611,7 @@ export class TacticaScene {
       }
       /* Characters in a hit-stop hold their pose. */
       for (const entry of this.pieces.values()) if (!(entry.frozenUntil > now)) entry.mixer.update(since);
+      for (const entry of this.pieces.values()) for (const o of entry.effects) o.visible = o.material.opacity > 0.002;
       for (const step of this.everyFrame) step(since);
       for (const run of this.active) {
         if (!run.hit && run.act.time >= run.beat.hit) {
@@ -2667,6 +2669,7 @@ export class TacticaScene {
       }
       if (this.kick) { this.kick *= Math.exp(-since * 14); if (this.kick < 0.003) this.kick = 0; else this.wake(); }
       this.camera.lookAt(this.camLook);
+      this.placeSpots();
       this.updateFades(since);
       this.updateSeeThrough(since);
       this.reportView();

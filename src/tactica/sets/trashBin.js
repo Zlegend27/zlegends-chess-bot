@@ -4,6 +4,7 @@
    dressTrashBin(tacticaScene) and add the returned update to its everyFrame
    list. */
 import * as THREE from "three";
+import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { play as playSound } from "../sound.js";
 import { buildPizzaMonster } from "./pizzaMonster.js";
 import { dress, sky } from "./art.js";
@@ -197,32 +198,39 @@ function buildHole(scene, target) {
 
 /* A housefly: dark iridescent body, red eyes, two see-through wings that
    flap fast. It wanders in loops round the board, now and then darting. */
+let flyKit = null;
 function buildFly() {
+  /* The same shapes for every fly, and its body, head and eyes in one. */
+  flyKit ??= (() => {
+    const part = (radius, wide, color, place) => {
+      const g = place(new THREE.SphereGeometry(radius, wide, 8)), c = new THREE.Color(color), n = g.attributes.position.count;
+      g.setAttribute("color", new THREE.Float32BufferAttribute(Array.from({ length: n }, () => [c.r, c.g, c.b]).flat(), 3));
+      return g;
+    };
+    return {
+      body: mergeGeometries([
+        part(0.05, 12, "#1d2b22", (g) => g.scale(0.9, 0.8, 1.5)),
+        part(0.035, 10, "#1d2b22", (g) => g.translate(0, 0, 0.07)),
+        ...[-1, 1].map((s) => part(0.022, 10, "#7a1e14", (g) => g.translate(s * 0.025, 0.012, 0.08))),
+      ]),
+      shell: new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0.6, roughness: 0.3 }),
+      wing: new THREE.PlaneGeometry(0.14, 0.055),
+      wingMat: new THREE.MeshStandardMaterial({ color: "#cfe3ff", transparent: true, opacity: 0.35, side: THREE.DoubleSide, roughness: 0.2, depthWrite: false }),
+    };
+  })();
   const fly = new THREE.Group();
-  const shell = new THREE.MeshStandardMaterial({ color: "#1d2b22", metalness: 0.6, roughness: 0.3 });
-  const body = new THREE.Mesh(new THREE.SphereGeometry(0.05, 12, 8), shell);
-  body.scale.set(0.9, 0.8, 1.5);
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.035, 10, 8), shell);
-  head.position.z = 0.07;
-  const eyeMat = new THREE.MeshStandardMaterial({ color: "#7a1e14", roughness: 0.4 });
-  for (const s of [-1, 1]) {
-    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.022, 10, 8), eyeMat);
-    eye.position.set(s * 0.025, 0.012, 0.08);
-    fly.add(eye);
-  }
-  const wingMat = new THREE.MeshStandardMaterial({ color: "#cfe3ff", transparent: true, opacity: 0.35, side: THREE.DoubleSide, roughness: 0.2, depthWrite: false });
   const wings = [];
   for (const s of [-1, 1]) {
     const hinge = new THREE.Group();
     hinge.position.set(s * 0.02, 0.035, 0.0);
-    const wing = new THREE.Mesh(new THREE.PlaneGeometry(0.14, 0.055), wingMat);
+    const wing = new THREE.Mesh(flyKit.wing, flyKit.wingMat);
     wing.position.x = s * 0.07;
     wing.rotation.x = -Math.PI / 2;
     hinge.add(wing);
     fly.add(hinge);
     wings.push({ hinge, s });
   }
-  fly.add(body, head);
+  fly.add(new THREE.Mesh(flyKit.body, flyKit.shell));
   return { fly, wings };
 }
 
@@ -421,7 +429,7 @@ export function dressTrashBin(ts) {
   const castAll = () => {
     for (const e of ts.pieces.values()) {
       if (e.casts) continue;
-      e.model.traverse((o) => { if (o.isMesh && !o.userData.tiny) o.castShadow = true; });
+      e.model.traverse((o) => { if (o.isMesh && !o.userData.tiny && !o.material.transparent) o.castShadow = true; });
       e.casts = true;
     }
   };

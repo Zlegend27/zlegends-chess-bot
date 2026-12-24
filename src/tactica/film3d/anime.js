@@ -7,6 +7,7 @@
    Both cache what they make, so a material or shape used by many parts is
    converted once. */
 import * as THREE from "three";
+import { PieceToonMaterial } from "../pieces/onePiece.js";
 
 let bands = null;
 /** Three bands of light (shadow, mid, lit), hard-edged. */
@@ -24,7 +25,7 @@ const toonCache = new Map();
 function toToon(m) {
   if (!m || !(m.isMeshStandardMaterial || m.isMeshPhysicalMaterial || m.isMeshLambertMaterial || m.isMeshPhongMaterial)) return m;
   if (toonCache.has(m.uuid)) return toonCache.get(m.uuid);
-  const t = new THREE.MeshToonMaterial({
+  const t = new (m.isPieceMaterial ? PieceToonMaterial : THREE.MeshToonMaterial)({
     color: m.color, map: m.map, gradientMap: gradient(),
     emissive: m.emissive, emissiveMap: m.emissiveMap, emissiveIntensity: m.emissiveIntensity,
     normalMap: m.normalMap, normalScale: m.normalScale, alphaMap: m.alphaMap,

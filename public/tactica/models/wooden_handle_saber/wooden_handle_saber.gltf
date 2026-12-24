@@ -1,7 +1,10 @@
 {
   "asset": {
     "generator": "Khronos glTF Blender I/O v3.6.27",
-    "version": "2.0"
+    "version": "2.0",
+    "extras": {
+      "lightened": 0.0012
+    }
   },
   "scene": 0,
   "scenes": [
@@ -86,61 +89,61 @@
     {
       "bufferView": 0,
       "componentType": 5126,
-      "count": 2675,
-      "max": [
-        0.012846441939473152,
-        0.839275062084198,
-        0.057083677500486374
-      ],
+      "count": 558,
+      "type": "VEC3",
       "min": [
         -0.012846197001636028,
-        -0.09618058800697327,
-        -0.06570485979318619
+        -0.09571830928325653,
+        -0.06513962894678116
       ],
-      "type": "VEC3"
+      "max": [
+        0.012567303143441677,
+        0.839275062084198,
+        0.05658538267016411
+      ]
     },
     {
       "bufferView": 1,
       "componentType": 5126,
-      "count": 2675,
+      "count": 558,
       "type": "VEC3"
     },
     {
       "bufferView": 2,
       "componentType": 5126,
-      "count": 2675,
+      "count": 558,
       "type": "VEC2"
     },
     {
       "bufferView": 3,
       "componentType": 5123,
-      "count": 12093,
+      "count": 1758,
       "type": "SCALAR"
     }
   ],
   "bufferViews": [
     {
       "buffer": 0,
-      "byteLength": 32100,
       "byteOffset": 0,
+      "byteLength": 6696,
       "target": 34962
     },
     {
       "buffer": 0,
-      "byteLength": 32100,
-      "byteOffset": 32100,
+      "byteOffset": 6696,
+      "byteLength": 6696,
       "target": 34962
     },
     {
       "buffer": 0,
-      "byteLength": 21400,
-      "byteOffset": 64200,
+      "byteOffset": 13392,
+      "byteLength": 4464,
       "target": 34962
     },
     {
       "buffer": 0,
-      "byteLength": 24186,
-      "byteOffset": 85600,
+      "byteOffset": 17856,
+      "byteLength": 3516,
       "target": 34963
     }
   ],
@@ -152,7 +155,7 @@
   ],
   "buffers": [
     {
-      "byteLength": 109788,
+      "byteLength": 21372,
       "uri": "wooden_handle_saber.bin"
     }
   ]

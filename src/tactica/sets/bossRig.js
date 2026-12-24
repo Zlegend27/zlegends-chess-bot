@@ -12,6 +12,7 @@
    nothing, so the battle never waits on it. Each frame a boss calls
    begin(dt), poses his bones, and that's all. */
 import * as THREE from "three";
+import { lighterShadow } from "../pieces/onePiece.js";
 import { track, glbLoader } from "./art.js";
 
 const V = () => new THREE.Vector3(), Q = () => new THREE.Quaternion();
@@ -115,6 +116,7 @@ export function bossRig(ts, id, parent, { rim = "#ffffff", rimStrength = 1, glow
         rig.material ??= bossPaint(o.material, { rim, rimStrength, glow, fill });
         o.material = rig.material;
         o.castShadow = true;
+        lighterShadow(o);
         o.frustumCulled = false;
         /* Its see-through copy (scene.js) still hides its own far side, so a
            faded boss reads as one shape and not an x-ray. */

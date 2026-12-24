@@ -143,7 +143,7 @@ const tinted = new Map();
  *  its longest side is `size`, at `at`, turned by `rot`. `tint` multiplies
  *  its colours (snow on rocks, soot in the volcano). Returns the holder at
  *  once, so it can be moved before the model arrives. */
-export function prop(ts, parent, id, { size = 1, at = [0, 0, 0], rot = [0, 0, 0], tint = null, sink = 0, upright = false, flip = false, part = null, env = null } = {}) {
+export function prop(ts, parent, id, { size = 1, at = [0, 0, 0], rot = [0, 0, 0], tint = null, sink = 0, upright = false, flip = false, part = null, env = null, casts = true } = {}) {
   const holder = new THREE.Group();
   holder.position.set(...at);
   holder.rotation.set(...rot);
@@ -153,6 +153,9 @@ export function prop(ts, parent, id, { size = 1, at = [0, 0, 0], rot = [0, 0, 0]
     const copy = tpl.clone(true);
     /* `part`: some files hold several variants in one spot (four bottles,
        four tins); keep only the one named. */
+    /* `casts`: scenery whose shadow lands on nothing that shows one (only the
+       board and the characters do) needn't be drawn into the shadows. */
+    if (!casts) copy.traverse((o) => { o.castShadow = false; });
     if (part) copy.traverse((o) => { if (o.isMesh && !o.name.startsWith(part)) o.visible = false; });
     const s = tpl.userData.size, long = Math.max(s.x, s.y, s.z);
     copy.scale.setScalar(size / long);

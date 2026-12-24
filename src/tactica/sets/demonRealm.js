@@ -9,6 +9,8 @@
    worlds: update(dt), setSnow(), setIntense(on), setBoss(level), monster,
    omen(), omenView, bossView, dispose(). */
 import * as THREE from "three";
+import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
+import { billboards } from "./billboards.js";
 import { setFlies, setWind, play as playSound } from "../sound.js";
 import { buildDemon } from "./demon.js";
 import { strike, prepareLightning } from "./lightning.js";
@@ -127,7 +129,7 @@ export function dressDemonRealm(ts) {
        spears stay drawn. */
     if (kind !== 1) {
       const [id, size] = kind === 0 ? [SWORDS[(i / 3) % SWORDS.length | 0], 2.3] : [AXES[(i / 3) % AXES.length | 0], 1.6];
-      prop(ts, set, id, { size, at: [Math.cos(a) * d, -0.45, Math.sin(a) * d], rot: [(r() - 0.5) * 0.5, r() * 6, (r() - 0.5) * 0.5], upright: true, flip: FLIP.has(id), sink: kind === 0 ? 0.22 : 0.12, tint: "#b0a8a8" });
+      prop(ts, set, id, { size, at: [Math.cos(a) * d, -0.45, Math.sin(a) * d], rot: [(r() - 0.5) * 0.5, r() * 6, (r() - 0.5) * 0.5], upright: true, flip: FLIP.has(id), sink: kind === 0 ? 0.22 : 0.12, tint: "#b0a8a8", casts: false });
       continue;
     }
     const w = new THREE.Group();
@@ -136,55 +138,44 @@ export function dressDemonRealm(ts) {
     else { const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 2, 5), rust); pole.position.y = 0.3; w.add(pole); const head = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.45, 0.04), steel); head.position.set(0.25, 1.15, 0); w.add(head); }
     w.position.set(Math.cos(a) * d, -0.5, Math.sin(a) * d);
     w.rotation.set((r() - 0.5) * 0.5, r() * 6, (r() - 0.5) * 0.5);
-    w.traverse((o) => { if (o.isMesh) o.castShadow = true; });
     set.add(w);
   }
 
   /* Candles on iron stands round the circle, in twos and threes, burning
      low, wax run down their sides. Their flames are glow only (no lights),
-     to stay light on phones. */
+     to stay light on phones; all the iron is one draw, all the wax another,
+     and so are the flames and the halos round them. */
   const iron = new THREE.MeshStandardMaterial({ color: "#2a2628", roughness: 0.55, metalness: 0.8 });
   const wax = new THREE.MeshStandardMaterial({ color: "#d9cdb0", roughness: 0.6, emissive: "#3a2008", emissiveIntensity: 0.6 });
   const standGeo = new THREE.LatheGeometry([[0, 0], [0.22, 0], [0.24, 0.05], [0.08, 0.12], [0.05, 0.6], [0.09, 0.66], [0.16, 0.7], [0.16, 0.74], [0, 0.74]].map(([x, y]) => new THREE.Vector2(x, y)), 12);
-  const flameMat = new THREE.SpriteMaterial({ map: flameTexture(), color: "#ffb35a", transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
-  const haloMat = new THREE.SpriteMaterial({ map: softDot(), color: "#ff7a2a", transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0.35 });
-  const flames = [];
+  const flames = [], irons = [], waxes = [];
   for (let c = 0; c < 9; c++) {
     const a = (c / 9) * Math.PI * 2 + 0.17, d = 6.55;
-    const cluster = new THREE.Group();
-    cluster.position.set(Math.cos(a) * d, -0.42, Math.sin(a) * d);
-    cluster.rotation.y = r() * 6;
+    const cluster = new THREE.Matrix4().makeRotationY(r() * 6).setPosition(Math.cos(a) * d, -0.42, Math.sin(a) * d);
     const n = 2 + (c % 2);
     for (let k = 0; k < n; k++) {
-      const stand = new THREE.Group();
       const h = 0.55 + r() * 0.6;
-      stand.position.set((k - (n - 1) / 2) * 0.42, 0, (r() - 0.5) * 0.3);
-      const base = new THREE.Mesh(standGeo, iron);
-      base.scale.set(1, 0.8 + r() * 0.5, 1);
-      const top = 0.74 * base.scale.y;
-      const candle = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.08, h, 10), wax);
-      candle.position.y = top + h / 2;
-      const drip = new THREE.Mesh(new THREE.CapsuleGeometry(0.025, h * 0.4, 3, 6), wax);
-      drip.position.set(0.07, top + h * 0.55, 0);
-      const flame = new THREE.Sprite(flameMat);
-      flame.position.y = top + h + 0.14;
-      flame.scale.set(0.16, 0.3, 1);
-      const halo = new THREE.Sprite(haloMat);
-      halo.position.y = top + h + 0.12;
-      halo.scale.setScalar(0.9);
-      stand.add(base, candle, drip, flame, halo);
-      cluster.add(stand);
-      flames.push({ flame, halo, ph: r() * 6 });
+      const stand = cluster.clone().multiply(new THREE.Matrix4().makeTranslation((k - (n - 1) / 2) * 0.42, 0, (r() - 0.5) * 0.3));
+      const tall = 0.8 + r() * 0.5, top = 0.74 * tall;
+      irons.push(standGeo.clone().scale(1, tall, 1).applyMatrix4(stand));
+      waxes.push(new THREE.CylinderGeometry(0.07, 0.08, h, 10).translate(0, top + h / 2, 0).applyMatrix4(stand));
+      waxes.push(new THREE.CapsuleGeometry(0.025, h * 0.4, 3, 6).translate(0.07, top + h * 0.55, 0).applyMatrix4(stand));
+      flames.push({ at: new THREE.Vector3(0, top + h, 0).applyMatrix4(stand), ph: r() * 6 });
     }
-    set.add(cluster);
   }
+  set.add(new THREE.Mesh(mergeGeometries(irons), iron), new THREE.Mesh(mergeGeometries(waxes), wax));
+  const fire = { transparent: true, depthWrite: false, blending: THREE.AdditiveBlending };
+  const halo = billboards(new THREE.MeshBasicMaterial({ ...fire, map: softDot(), color: "#ff7a2a", opacity: 0.35 }), flames.length);
+  const flame = billboards(new THREE.MeshBasicMaterial({ ...fire, map: flameTexture(), color: "#ffb35a" }), flames.length);
+  flames.forEach((f, i) => halo.put(i, f.at.x, f.at.y + 0.12, f.at.z, 0.9, 0.9));
+  set.add(halo, flame);
 
   /* Two old statues standing in the dark behind the board, and horned heads
      set on the slab rim. */
-  prop(ts, set, "gothic_statue", { size: 7, at: [-11, -1.6, -13], rot: [0, 0.6, 0], tint: "#6a6070" });
-  prop(ts, set, "gothic_statue", { size: 7, at: [11, -1.6, -13], rot: [0, -0.6, 0], tint: "#6a6070" });
-  prop(ts, set, "bull_head", { size: 1.4, at: [-5.2, -0.45, -4.6], rot: [0, 0.75, 0], tint: "#7a6a6a" });
-  prop(ts, set, "bull_head", { size: 1.4, at: [5.2, -0.45, -4.6], rot: [0, -0.75, 0], tint: "#7a6a6a" });
+  prop(ts, set, "gothic_statue", { size: 7, at: [-11, -1.6, -13], rot: [0, 0.6, 0], tint: "#6a6070", casts: false });
+  prop(ts, set, "gothic_statue", { size: 7, at: [11, -1.6, -13], rot: [0, -0.6, 0], tint: "#6a6070", casts: false });
+  prop(ts, set, "bull_head", { size: 1.4, at: [-5.2, -0.45, -4.6], rot: [0, 0.75, 0], tint: "#7a6a6a", casts: false });
+  prop(ts, set, "bull_head", { size: 1.4, at: [5.2, -0.45, -4.6], rot: [0, -0.75, 0], tint: "#7a6a6a", casts: false });
 
   /* Chains hanging out of the dark. */
   const link = new THREE.TorusGeometry(0.16, 0.05, 6, 10);
@@ -231,7 +222,7 @@ export function dressDemonRealm(ts) {
   const castAll = () => {
     for (const e of ts.pieces.values()) {
       if (e.casts) continue;
-      e.model.traverse((o) => { if (o.isMesh && !o.userData.tiny) o.castShadow = true; });
+      e.model.traverse((o) => { if (o.isMesh && !o.userData.tiny && !o.material.transparent) o.castShadow = true; });
       e.casts = true;
     }
   };
@@ -247,7 +238,7 @@ export function dressDemonRealm(ts) {
       t += dt;
       world.update(dt);
       runeLight.intensity = 8 + 3 * Math.sin(t * 1.7);
-      for (const f of flames) { const k = 0.85 + 0.15 * Math.sin(t * 11 + f.ph) * Math.sin(t * 6.3 + f.ph * 2); f.flame.scale.set(0.16 * (2 - k), 0.3 * k, 1); f.halo.material.opacity = 0.3 * k; }
+      for (const [i, f] of flames.entries()) { const k = 0.85 + 0.15 * Math.sin(t * 11 + f.ph) * Math.sin(t * 6.3 + f.ph * 2); flame.put(i, f.at.x, f.at.y + 0.14, f.at.z, 0.16 * (2 - k), 0.3 * k); halo.material.opacity = 0.3 * k; }
       for (const c of chains) c.chain.rotation.z = Math.sin(t * 0.6 + c.ph) * 0.04;
       moonUp += ((intense ? 1 : 0) - moonUp) * Math.min(1, dt * 0.4);
       moon.position.y = -20 + moonUp * 34;
