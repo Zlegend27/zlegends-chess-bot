@@ -19,14 +19,17 @@ export function FaceAvatar({ avatar, size = 36, className = "" }) {
   );
 }
 
-/* The signed-in player's profile picture, the same everywhere (header,
-   menu, profile): their account's photo if that's what they chose, else
-   the face of the character they built. Without an avatar to draw (a
-   signed-out caller) it falls back to an initial. */
+/* The player's own profile picture, the same everywhere on their screens
+   (header, menu, profile): their Chess.com picture or their account's photo
+   if that's what they chose, else the face of the character they built.
+   Without an avatar to draw it falls back to an initial. Other people are
+   drawn by PlayerSprite, which only shows a Chess.com picture once it's
+   proved. */
 export default function AccountAvatar({ profile, avatar, size = 36, className = "" }) {
   const box = { width: size, height: size };
-  if (profile?.avatarUrl && (!avatar || avatar.kind === "discord")) {
-    return <img src={profile.avatarUrl} alt="" style={box} className={"flex-none rounded-full object-cover " + className} />;
+  const photo = avatar?.kind === "chesscom" ? profile?.chesscomUrl : !avatar || avatar.kind === "discord" ? profile?.avatarUrl : null;
+  if (photo) {
+    return <img src={photo} alt="" referrerPolicy="no-referrer" style={box} className={"flex-none rounded-full object-cover " + className} />;
   }
   if (avatar) return <FaceAvatar avatar={avatar} size={size} className={className} />;
   return (

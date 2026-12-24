@@ -175,7 +175,7 @@ export default function LobbyPage({ session, profile, displayName, avatar, piece
             <ul className="m-0 flex list-none flex-col gap-2 p-0">
               {seeks.map((s) => (
                 <li key={s.table} className={`flex items-center gap-3 rounded-2xl border p-2.5 ${T.cardBorder} ${T.panelBg}`}>
-                  <PlayerSprite avatar={s.player.avatar} discordUrl={s.player.discordUrl} size={40} />
+                  <PlayerSprite avatar={s.player.avatar} discordUrl={s.player.discordUrl} playerId={s.player.id} size={40} />
                   <span className="flex min-w-0 flex-1 flex-col">
                     <span className={"truncate text-sm font-bold " + T.ink}>{s.player.name}</span>
                     <span className={"text-xs " + T.dimText}>{s.player.elo != null ? `${s.player.elo} Elo · ` : ""}{kindText(s.tc, s.ranked)}</span>
@@ -198,7 +198,7 @@ export default function LobbyPage({ session, profile, displayName, avatar, piece
           <div className="flex flex-wrap gap-3">
             {others.slice(0, 12).map((p) => (
               <div key={p.id} className="flex w-14 flex-col items-center gap-1" title={p.playing ? `${p.name} is playing` : p.name}>
-                <PlayerSprite avatar={p.avatar} discordUrl={p.discordUrl} size={36} />
+                <PlayerSprite avatar={p.avatar} discordUrl={p.discordUrl} playerId={p.id} size={36} />
                 <span className={"max-w-full truncate text-[11px] " + T.ink}>{p.name}</span>
                 {p.playing && <span className={"text-[10px] " + T.dimText}>playing</span>}
               </div>

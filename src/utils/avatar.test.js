@@ -1,5 +1,5 @@
 import { describe, test, expect } from "vitest";
-import { spriteFor, normalizeAvatar, DEFAULT_AVATAR, HAIR_STYLES, HEAD_ROWS } from "./avatar";
+import { avatarFromSession, spriteFor, normalizeAvatar, DEFAULT_AVATAR, HAIR_STYLES } from "./avatar";
 
 describe("player sprites", () => {
   test("every hair style draws a 16x24 sprite with colours for every pixel", () => {
@@ -13,10 +13,13 @@ describe("player sprites", () => {
     });
   });
 
-  test("the Discord look leaves the head empty for the picture", () => {
-    const { rows } = spriteFor(DEFAULT_AVATAR, { bodyOnly: true });
-    expect(rows.slice(0, HEAD_ROWS).join("")).toMatch(/^\.+$/);
-    expect(rows.slice(HEAD_ROWS).join("")).toMatch(/t/);
+  test("someone who never chose gets their Chess.com picture, then their account's photo, then the character", () => {
+    const session = (meta) => ({ user: { id: "a", user_metadata: meta } });
+    const link = { username: "sam", avatar: "https://images.chesscomfiles.com/a.jpg" };
+    expect(avatarFromSession(session({ picture: "x" }), link).kind).toBe("chesscom");
+    expect(avatarFromSession(session({ picture: "x" }), { username: "sam", avatar: null }).kind).toBe("discord");
+    expect(avatarFromSession(session({}))).toEqual(DEFAULT_AVATAR);
+    expect(avatarFromSession(session({ picture: "x", zl_avatar: { kind: "pixel", shirt: 2 } }), link)).toEqual({ ...DEFAULT_AVATAR, shirt: 2 });
   });
 
   test("a broken or old saved avatar falls back to valid choices", () => {

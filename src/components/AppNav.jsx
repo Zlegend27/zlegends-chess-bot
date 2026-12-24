@@ -114,7 +114,7 @@ function ProfileMenu({ profile, avatar, email, onClose, onSignIn, onSignOut, onP
           <div className="flex flex-col gap-2 p-3">
             <span className={`text-sm ${T.dimText}`}>Keep your games on every device and play 1v1.</span>
             <button type="button" role="menuitem" className="btn gold" style={{ width: "100%" }} onClick={choose(onSignIn)}>Log in</button>
-            <button type="button" role="menuitem" className={`cursor-pointer border-0 bg-transparent p-1 text-xs font-bold underline ${T.dimText}`} onClick={choose(onProfile)}>Set your name and avatar</button>
+            <button type="button" role="menuitem" className={`cursor-pointer border-0 bg-transparent p-1 text-xs font-bold underline ${T.dimText}`} onClick={choose(onProfile)}>Your profile</button>
           </div>
         )}
         <div className={divider} />
@@ -138,7 +138,7 @@ function ProfileMenu({ profile, avatar, email, onClose, onSignIn, onSignOut, onP
   );
 }
 
-export function AppHeader({ section, onSection, profile, avatar, email, sweetheart, dark, ...menuActions }) {
+export function AppHeader({ section, onSection, profile, guest = null, avatar, email, sweetheart, dark, ...menuActions }) {
   const [menuOpen, setMenuOpen] = useState(false);
   /* Bumped by nudgeAccount(): the Log in button hops once (keyed, so it replays). */
   const [hop, setHop] = useState(0);
@@ -208,8 +208,9 @@ export function AppHeader({ section, onSection, profile, avatar, email, sweethea
             aria-label={profile ? `Account menu for ${profile.name}` : "Menu"}
             className={`flex size-11 items-center justify-center rounded-full border-0 bg-transparent ${T.dimText} ${T.hoverInk} ${focus}`}
           >
-            {profile ? (
-              <AccountAvatar profile={profile} avatar={avatar} size={36} className={`ring-2 ${T.avatarRing}`} />
+            {/* `guest`: signed out, but they've picked a picture on this device. */}
+            {profile || guest ? (
+              <AccountAvatar profile={profile ?? guest} avatar={avatar} size={36} className={`ring-2 ${T.avatarRing}`} />
             ) : (
               <Icon d={PERSON_ICON} size={26} />
             )}
