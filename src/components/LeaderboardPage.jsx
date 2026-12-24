@@ -15,12 +15,12 @@ const getRankAccent = (sweetheart) => ({
 
 const BOARDS = [
   { id: "rush", label: "Puzzle Rush" },
-  { id: "tactica", label: "Tactica Rush" },
+  { id: "tactica", label: "Puzzle Rush Tactica" },
   { id: "run", label: "Chess Run" },
 ];
 
-/** The two Rush leaderboards (Puzzle Rush, and Puzzle Rush Tactica, which
- *  is always three minutes), as its own page rather than a modal -- every
+/** The leaderboards (Puzzle Rush, Puzzle Rush Tactica, which is always
+ *  three minutes, and Chess Run; named as the game names them), as its own page rather than a modal -- every
  *  "View Leaderboard" trigger in the app should navigate here (see
  *  App.jsx's openLeaderboard) instead of opening an overlay, so this is
  *  the one place that pattern lives. Self-contained: owns its own
@@ -61,7 +61,7 @@ export default function LeaderboardPage({ initialDuration = 60, initialBoard = "
       </div>
       <PageGuide page="leaderboard" className="mb-3" />
 
-      <h1 className="pageTitle w-full max-w-md">Leaderboard</h1>
+      <h1 className="pageTitle w-full max-w-md">Leaderboards</h1>
 
       <div className="mt-3 flex w-full max-w-md flex-wrap gap-2" role="group" aria-label="Which leaderboard">
         {BOARDS.map((b) => (

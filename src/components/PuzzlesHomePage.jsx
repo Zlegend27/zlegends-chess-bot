@@ -4,7 +4,7 @@ import StarField from "./StarField";
 import PixelAvatar, { TPAL, TPIX } from "./PixelAvatar";
 import { overlayOpen } from "../utils/routes";
 import { getUiTheme } from "../utils/uiTheme";
-import { currentStreak, utcDay } from "../utils/dailyStreak";
+import { currentStreak, nextDailyIn, utcDay } from "../utils/dailyStreak";
 import PageGuide from "./PageGuide";
 
 /** The Puzzles tab. Sweetheart, whose corner this is, greets you in her
@@ -28,10 +28,10 @@ export default function PuzzlesHomePage({ onBack, onDaily, onRanked, onRush, onT
   const T = getUiTheme(sweetheart);
   const streak = currentStreak(dailyStreak, utcDay());
   const modes = [
-    { id: "daily", name: "Daily Puzzle", desc: (dailySolved ? "Solved today. A new one comes tomorrow." : "One puzzle a day, the same for everyone.") + (streak > 1 ? ` ${streak} day streak.` : ""), onClick: onDaily, needsPuzzles: true },
+    { id: "daily", name: "Daily Puzzle", desc: (dailySolved ? `Solved. The next one comes in ${nextDailyIn()}.` : "One puzzle a day, the same for everyone.") + (streak > 1 ? ` ${streak} day streak.` : ""), onClick: onDaily, needsPuzzles: true },
     { id: "ranked", name: "Puzzle Rank", desc: rankLoading ? "Finding a puzzle at your level…" : rankRating != null ? `Your puzzle rating: ${rankRating}` : "Start easy and climb. Fast solves earn more.", onClick: onRanked },
     { id: "rush", name: "Puzzle Rush", desc: "Solve as many as you can on the clock.", onClick: onRush, needsPuzzles: true },
-    { id: "tactica", name: "Chess Tactica Rush", desc: "A puzzle rush in the 3D bin.", onClick: onTactica },
+    { id: "tactica", name: "Puzzle Rush Tactica", desc: "A puzzle rush in the 3D bin.", onClick: onTactica },
   ];
 
   return (

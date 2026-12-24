@@ -62,7 +62,7 @@ export default defineConfig({
         // site, and a second or two later the new service worker reloaded
         // the page to the new one: every visit after a deploy loaded twice.
         navigateFallback: null,
-        globIgnores: ['**/TacticaPage-*.js', '**/three-*.js','**/engineWorker-*.js', '**/maiaWorker-*.js', '**/ecoOpenings-*.js', '**/puzzles-*.js', 'sweetheart-*.png'],
+        globIgnores: ['**/TacticaPage-*', '**/Film3D-*.js', '**/anime-*.js', '**/{icyLake,volcano,demonRealm,landform}-*.js', '**/three-*.js', '**/engineWorker-*.js', '**/maiaWorker-*.js', '**/ecoOpenings-*.js', '**/puzzles-*.js', 'sweetheart-*.png'],
         // Stockfish's ~7MB wasm/js never changes without a version bump in
         // the file name here, so cache it long-term instead of re-fetching
         // every time a below-2000 difficulty tier is picked.

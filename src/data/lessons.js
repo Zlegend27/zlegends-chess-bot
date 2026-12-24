@@ -428,7 +428,7 @@ export const LESSONS = [
           {
             type: "narration",
             afterPly: 4,
-            text: "This is the Accelerated Dragon: ...g6 immediately, skipping ...d6 entirely. The difference from the regular Dragon matters: the whole system is built around playing ...d5 in ONE move. In the regular Dragon (...d6 first), reaching d5 costs two tempi. Here it costs one, and that tempo is worth a lot.",
+            text: "This is the Hyper-Accelerated Dragon: ...g6 on move two, skipping ...d6 entirely. The difference from the regular Dragon matters: the whole system is built around playing ...d5 in ONE move. In the regular Dragon (...d6 first), reaching d5 costs two tempi. Here it costs one, and that tempo is worth a lot.",
           },
           {
             type: "narration",

@@ -373,7 +373,7 @@ export function ConfirmMovesSetting() {
         <button type="button" className="tc-plank tc-center tc-small" style={{ width: 96 }} aria-pressed={on}
           onClick={() => { setOn(!on); saveSetting("tacticaConfirmMoves", !on); }}>{on ? "On" : "Off"}</button>
       </div>
-      <p className="m-0 text-xs text-[var(--tc-cream-dim)]">{on ? "In a Run, the first tap shows the move and the second plays it." : "In a Run, one tap plays the move, with a moment to undo it."}</p>
+      <p className="m-0 text-xs text-[var(--tc-cream-dim)]">{on ? "In Chess Run, the first tap shows the move and the second plays it." : "In Chess Run, one tap plays the move, with a moment to undo it."}</p>
     </div>
   );
 }
