@@ -124,6 +124,8 @@ export default function HomePage({ onNavigate, onEnter, onPlay, onQuickPlay, has
             </span>
           )}
         </div>
+        {/* Chess.com asks everyone who uses its public data to say this. */}
+        <div className="mt-1">Not affiliated with Chess.com or Lichess.</div>
         <details className="homeMore">
           <summary>More pages</summary>
           <nav aria-label="All pages">
