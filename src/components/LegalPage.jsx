@@ -36,7 +36,7 @@ function Privacy({ T }) {
         <p className="m-0">You can log in with Google, Discord or an email code. We then keep your email address, the name and profile picture that Google or Discord share, the name and look you choose on your profile, your games, scores and ratings, and your Blind Chess Trainer and Chess Tactica progress. Anything you did on this browser before logging in is moved onto your account.</p>
       </Section>
       <Section title="Playing other people" T={T}>
-        <p className="m-0">In the 1v1 lobbies, other players see your name, your look, your rating, and the game you&apos;re waiting for or playing. Your moves are sent to your opponent as you play, and the game is saved to your history. If you block or report a player, we keep which account it was and the reason you picked.</p>
+        <p className="m-0">In the 1v1 lobbies, other players see the name you picked (or &quot;Anonymous&quot;), your look, your rating, and the game you&apos;re waiting for or playing. Your moves are sent to your opponent as you play, and the game is saved to your history. If you block or report a player, we keep which account it was and the reason you picked.</p>
       </Section>
       <Section title="Voice in No-Look Chess" T={T}>
         <p className="m-0">No-Look Chess uses your browser&apos;s own speech recognition. Depending on the browser, your voice may be processed by the browser&apos;s maker (for example Google, in Chrome). We never receive or keep recordings, only the text described above.</p>

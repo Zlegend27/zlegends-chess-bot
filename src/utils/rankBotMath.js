@@ -1,5 +1,8 @@
+import { UNRATED_ELO } from "./lobby";
+
 /* The numbers Rank Bot's rating keeps. How he plays is in engine/shadowBot.js. */
-export const RANK_BOT_DEFAULT_ELO = 1400;
+/* Where a new player starts: the same number as ranked 1v1 (it's one rating). */
+export const RANK_BOT_DEFAULT_ELO = UNRATED_ELO;
 /* Plies (both sides) treated as the opening, which don't count as tracked
    moves. */
 export const RANK_BOT_OPENING_PLIES = 8;
