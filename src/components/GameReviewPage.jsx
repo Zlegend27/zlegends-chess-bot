@@ -403,6 +403,7 @@ export default function GameReviewPage({ onBack, sweetheart, onReview, onImport,
                     <div className="min-w-0">
                       <h2 className={"m-0 truncate text-lg font-bold " + T.ink}>{face.username}</h2>
                       {speeds.length > 0 && <div className={"text-[13px] " + T.dimText}>{speeds.map((r) => `${r.rating} ${r.label}`).join(" · ")}</div>}
+                      {isSameName(link?.username, face.username) && <div role="status" className={"text-[13px] font-bold " + T.interactiveText}>✓ Connected</div>}
                     </div>
                   </div>
                 ) : <h2 className={"m-0 text-base font-bold " + T.ink}>{list.name}&apos;s games</h2>}
@@ -416,7 +417,7 @@ export default function GameReviewPage({ onBack, sweetheart, onReview, onImport,
               <div className="flex flex-col gap-2" role="group" aria-labelledby="isThisYou">
                 <h3 id="isThisYou" className={"m-0 text-[15px] font-bold " + T.ink}>Is this you?</h3>
                 <div className="flex gap-2">
-                  <button type="button" className="btn gold" style={{ flex: 1 }} onClick={() => onLink(face)}>That&apos;s me</button>
+                  <button type="button" className="btn gold" style={{ flex: 1 }} onClick={() => onLink(face)}>Yes, connect</button>
                   <button type="button" className="btn ghost" style={{ flex: 1 }} onClick={() => { rememberNotMe(face.username); setNotMe(true); }}>Just looking</button>
                 </div>
               </div>

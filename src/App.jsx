@@ -3337,7 +3337,6 @@ export default function ZlegendsBot() {
           account={account}
           link={link}
           onLink={linkPlayer}
-          onFindChessCom={() => { saveSetting("reviewSource", "chesscom"); openReviewPage(); }}
           rating={playerRating}
           streak={currentStreak(dailyStreak, utcDay())}
           displayName={displayName}
