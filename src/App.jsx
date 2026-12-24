@@ -83,7 +83,12 @@ import "./App.css";
 /* Loaded on demand: blind mode brings its own parser/describer/speech
    stack, none of which the main board ever needs. */
 const BlindTrainerPage = lazyPage(loadBlindTrainerPage);
-const TacticaPage = lazy(() => import("./tactica/TacticaPage"));
+/* The characters' models come with the page, so no board is ever shown
+   without them (loadCarved gives up quietly on a dead connection). */
+const TacticaPage = lazy(() => Promise.all([
+  import("./tactica/TacticaPage"),
+  import("./tactica/pieces/carved.js").then((m) => m.loadCarved()),
+]).then(([page]) => page));
 
 const FILES = "abcdefgh";
 const PIECE_NAME = { 1: "pawn", 2: "knight", 3: "bishop", 4: "rook", 5: "queen", 6: "king" };

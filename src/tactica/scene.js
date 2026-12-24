@@ -12,6 +12,7 @@ import { ShaderPass } from "three/examples/jsm/postprocessing/ShaderPass.js";
 import { OutputPass } from "three/examples/jsm/postprocessing/OutputPass.js";
 import { FXAAShader } from "three/examples/jsm/shaders/FXAAShader.js";
 import { woodTexture, eyeMaterial } from "./pieces/pawn.js";
+import { carve } from "./pieces/carved.js";
 import { KINDS, BUILD, clipsFor, reactionFor, attackEffects, PAWN_ATTACK_END } from "./pieces/attacks.js";
 import { beatOf, speedAt } from "./pieces/timing.js";
 import { play as playSound, ATTACK_CUES, buzz } from "./sound.js";
@@ -179,7 +180,7 @@ export function freeBones(object) {
 function modelFor(kind, colour) {
   const key = kind + colour;
   if (!templates.has(key)) {
-    const baked = noTinyShadows(bakeStill(BUILD[kind](colour)));
+    const baked = noTinyShadows(bakeStill(carve(BUILD[kind](colour), kind, colour)));
     templates.set(key, SKIN_PIECES ? skinParts(baked) : baked);
   }
   return SKIN_PIECES ? cloneSkinned(templates.get(key)) : templates.get(key).clone(true);
@@ -215,6 +216,7 @@ function skinParts(root) {
   const made = [];
   for (const list of buckets.values()) {
     if (list.length < 2) continue;
+    const painted = list.some((o) => o.geometry.attributes.color);
     const geos = list.map((o) => {
       /* The same attributes for all (position, normal, uv) and an index,
          so parts built different ways can merge. */
@@ -223,6 +225,8 @@ function skinParts(root) {
       if (src.attributes.normal) g.setAttribute("normal", src.attributes.normal.clone());
       else g.computeVertexNormals();
       g.setAttribute("uv", src.attributes.uv ? src.attributes.uv.clone() : new THREE.Float32BufferAttribute(new Float32Array(src.attributes.position.count * 2), 2));
+      /* Carved parts carry their shade and paint in their points. */
+      if (painted) g.setAttribute("color", src.attributes.color ? src.attributes.color.clone() : new THREE.Float32BufferAttribute(new Float32Array(src.attributes.position.count * 3).fill(1), 3));
       if (src.index) g.setIndex(src.index.clone());
       else g.setIndex([...Array(src.attributes.position.count).keys()]);
       g.applyMatrix4(toRoot.clone().multiply(o.matrixWorld));
@@ -729,6 +733,8 @@ export class TacticaScene {
     const skinGeo = geometry.clone();
     skinGeo.setAttribute("skinIndex", new THREE.Uint16BufferAttribute(new Uint16Array(skinGeo.attributes.position.count * 4), 4));
     skinGeo.setAttribute("skinWeight", new THREE.Float32BufferAttribute(new Float32Array(skinGeo.attributes.position.count * 4).map((_, i) => (i % 4 ? 0 : 1)), 4));
+    /* The modelled characters are painted point by point, another layout. */
+    for (const g of [geometry, skinGeo]) g.setAttribute("color", new THREE.Float32BufferAttribute(new Float32Array(g.attributes.position.count * 3).fill(1), 3));
     const add = (material) => {
       group.add(new THREE.Mesh(geometry, material));
       const sm = new THREE.SkinnedMesh(skinGeo, material), bone = new THREE.Bone();
@@ -842,6 +848,7 @@ export class TacticaScene {
     /* The attack and bond materials, now rather than in the background. */
     this.warmed = true;
     this.compileFor(this.warmupGroup(), this.scene, true);
+    this.drawOnce(this.warmupGroup());
     /* Highlights and faded characters need characters to build on: with an
        empty board (a world just built), a stand-in of each kind and colour
        is put down for the moment and taken away again. */
@@ -854,6 +861,21 @@ export class TacticaScene {
     this.prewarmLive(true);
     if (empty) this.setPieces([]);
     this.wake();
+  }
+
+  /** Draws something once, out of sight. A graphics card finishes building a
+   *  shader only when it is first drawn with, so compiling alone still left
+   *  the first bishop's cut to freeze for up to half a second. */
+  drawOnce(object) {
+    const target = this.renderer.getRenderTarget();
+    this.scene.add(object);
+    try {
+      if (this.post && this.composer) this.renderer.setRenderTarget(this.composer.readBuffer);
+      this.renderer.render(this.scene, this.camera);
+    } finally {
+      this.renderer.setRenderTarget(target);
+      object.removeFromParent();
+    }
   }
 
   prewarmLive(now = false) {
