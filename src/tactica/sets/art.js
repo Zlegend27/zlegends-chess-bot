@@ -87,9 +87,8 @@ export function sky(ts, world, { background = false, intensity = 1, blur = 0 } =
   }));
 }
 
-/** A model loader that also reads meshopt-compressed models (the demon,
- *  polar bear and dragon were packed with gltfpack -cc -noq -kn -km -ke:
- *  smaller files, the same names, materials and raw vertex data). */
+/** A model loader that also reads meshopt-compressed models (the bosses, the
+ *  characters and the ground of each world are packed that way). */
 export const glbLoader = () => new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
 const gltfLoader = glbLoader();
 const models = new Map();

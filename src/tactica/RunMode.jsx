@@ -391,7 +391,7 @@ export default function RunMode({ pieceImgSrc, sweetheart, best, onBest, display
        at the board on the tenth. (The omen moves them itself.) */
     if (stage !== "omen") set.setBoss(!live ? 0 : isBossFloor(floor) ? 2 : w === 0 ? (floorInWorld(floor) === 9 ? 1 : 0) : isIntense(floor) ? 1 : 0);
     /* With the boss over the board, the whole-board view makes room for him. */
-    sceneRef.current?.setBossRoom(live && isBossFloor(floor) && w > 0 ? 1 : 0);
+    sceneRef.current?.setBossRoom(live && isBossFloor(floor) ? 1 : 0);
   }, [floor, stage, setKind, setReady]);
   /* For checking a floor while building: jump straight to it. */
   if (import.meta.env.DEV) window.__run = { floor: (f) => { runIdRef.current++; usedRef.current = new Set(); runRef.current = { from: f, wrong: 0, rushes: 0, cleared: 0, bosses: 0, solved: 0, undos: 0, ideas: [], startedAt: Date.now() }; setHealth(START_HEALTH); beginFloor(f, null); }, bin: () => binRef.current, scene: () => sceneRef.current, eng, puzzle, played, state: { stage, busy: busyRef.current }, tap: (sq) => tapRef.current?.(sq), lose: () => endRunRef.current?.("lost"), clear: () => nextRef.current?.() };

@@ -1041,7 +1041,7 @@ export class TacticaScene {
           ray.direction.divideScalar(far);
           if (ray.intersectSphere(sphere, hitAt) && hitAt.distanceTo(eye) < far - 0.3) { covers = true; break; }
         }
-        const goal = covers ? SEE_THROUGH : 1;
+        const goal = covers ? root.userData.seeMin ?? SEE_THROUGH : 1;
         const now = o.userData.seeOpacity ?? 1;
         if (now === goal && (goal < 1 || !o.userData.seeOrig)) return;
         const next = Math.abs(goal - now) < 0.02 ? goal : now + (goal - now) * k;

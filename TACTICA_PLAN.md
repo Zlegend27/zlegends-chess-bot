@@ -1,8 +1,41 @@
 # Chess Tactica: from "AI-built" to a game people love
 
 Written 2026-11-29. Status: **Phases 1 and 2 built 2026-12-24, on the test link;
-the rest not started.** Phases go in order; nothing in
+Phases 3 to 6 not started.** Phases go in order; nothing in
 Phase 3+ starts before Phases 0-2 are done.
+
+## Where the December 2026 upgrade stands
+
+All of it is on the branch `claude/project-thread-rw82u9`, not live. The owner
+puts the whole Tactica update live once, when all of it is finished.
+
+**Done:** faster captures, checks and threats; characters, the four worlds and
+the four bosses remade in Blender; the guided start, one-tap moves with undo,
+streaks, and why a move was wrong (Phases 1 and 2).
+
+**Not done:** the abilities in Phase 3 (the owner picks them); weapons and hit
+effects; the opening film still uses the old yellow pieces; none of the speed
+numbers come from a real iPhone.
+
+**How the art is made** (each script says how to run it; Blender 5.2.6):
+
+| What | Script | What the game loads |
+| --- | --- | --- |
+| Characters | `scripts/tactica-pieces.py` | `public/tactica/pieces.glb` |
+| Worlds | `scripts/tactica-worlds.py` | `public/tactica/worlds/` |
+| Bosses | `scripts/tactica-bosses/build.py` | `public/tactica/bosses/` |
+
+Change a shape in its script, not in the game's code.
+
+**Rules the owner has set:** rich wood with team-colour rings (blue White, red
+Black), no capes; the selected piece and where it can go are always easy to
+pick out; how to play is written for beginners, with no notation; no AI music.
+
+**Rules for phones:** no glass or see-through (transmission) materials; never
+cover the whole canvas with a page element; build a world's shaders behind a
+cover, and never throw materials away mid-game; FXAA, not multisampling, on
+phones; keep a full 32-piece board at or under about 685 draws and 1.28 million
+triangles.
 
 ## Why
 

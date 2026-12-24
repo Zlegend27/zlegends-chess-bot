@@ -235,10 +235,7 @@ export default function MenuScreen({ onPick, onExit, onOpening, blitzBest, sweet
             <div className="flex flex-col gap-1.5">
               <button type="button" className="tc-link self-start" aria-expanded={creditsOpen} aria-controls="tacticaCredits" onClick={() => setCreditsOpen((o) => !o)}>{creditsOpen ? "Hide credits" : "Credits"}</button>
               {creditsOpen && <p id="tacticaCredits" className="m-0 text-xs text-[var(--tc-cream-dim)]">
-                Polar bear model: &ldquo;Polar Bear&rdquo; by kenchoo (Sketchfab), CC BY 4.0, mouth added.
-                Pizza monster&apos;s slice: &ldquo;Pizza&rdquo; by gatoperdido (Sketchfab), CC BY 4.0, face added.
-                Demon lord: &ldquo;Demon Lord &ndash; Ember-Cracked Corrupted Armor&rdquo; by Pigcraft (Sketchfab), CC BY 4.0, simplified.
-                Fire dragon: &ldquo;Dragon Rigged&rdquo; by na3ee1 (Poly Pizza), CC BY 4.0, recoloured and animated.
+                Characters and bosses: made for this game.
                 Textures, skies and props: Poly Haven and ambientCG, public domain.
                 Music: &ldquo;Woodland Fantasy&rdquo;, &ldquo;Wasteland Overdrive&rdquo;, &ldquo;Snowland&rdquo;, &ldquo;Dark Descent (Extended Cut)&rdquo;, &ldquo;Blackmoor Colossus&rdquo; and &ldquo;Welcome to Com-Mecha&rdquo; by Matthew Pablo (www.matthewpablo.com), CC BY 3.0, re-encoded smaller; &ldquo;Imminent Threat&rdquo; by Matthew Pablo, CC BY-SA 3.0, cut to its action part (the cut is CC BY-SA 3.0 too); &ldquo;HellDrake&rdquo; by Centurion_of_war, CC BY 4.0; &ldquo;Unfriendly Fire&rdquo; (electronic and orchestral), &ldquo;Deus Ex Tempus&rdquo; and &ldquo;Taking Poison&rdquo; by Trevor Lentz, CC BY-SA 3.0; &ldquo;The Boss Approaches&rdquo; by Umplix, CC0, outro trimmed. All from OpenGameArt.org.
               </p>}
