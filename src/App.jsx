@@ -363,7 +363,10 @@ export default function ZlegendsBot() {
      invite still open who left to send it and whose phone closed the app
      meanwhile (an installed app reopens on Home): back to their table. */
   useEffect(() => {
-    if (session?.user?.id && (pendingInvite() || restoredSeat(loadSetting("pvpActiveSeat", null)))) setSiteView((v) => (v === "home" ? "lobby" : v));
+    if (!session?.user?.id) return;
+    const to = pendingInvite() || restoredSeat(loadSetting("pvpActiveSeat", null)) ? "lobby"
+      : pendingInvite("tactica") || restoredSeat(loadSetting("tacticaPvpActiveSeat", null)) ? "tactica" : null;
+    if (to) setSiteView((v) => (v === "home" ? to : v));
   }, [session?.user?.id]);
   /* Which Tactica mode to open directly (the Puzzles tab opens "blitz"). */
   const [tacticaStart, setTacticaStart] = useState(null);

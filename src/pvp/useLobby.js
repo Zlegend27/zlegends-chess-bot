@@ -40,8 +40,9 @@ export function useLobbyMe({ session, profile, displayName, avatar }) {
 
 /** `room`: the Realtime channel; `matchPrefix` keeps match ids (and so
  *  their channels) apart between rooms; the keys keep each room's saved
- *  clock choice and active match apart on this device. */
-export function useLobby({ me, rating = null, room = "lobby-v1", activeKey = "pvpActive", tcKey = "pvpTc", matchPrefix = "", gameKey = "pvpMatch" }) {
+ *  clock choice and active match apart on this device. `client` stands in
+ *  for Supabase (Tactica's practice room on a test link). */
+export function useLobby({ me, rating = null, room = "lobby-v1", activeKey = "pvpActive", tcKey = "pvpTc", matchPrefix = "", gameKey = "pvpMatch", client = null }) {
   const [supabase, setSupabase] = useState(null);
   const [connected, setConnected] = useState(false);
   /* The room can't be reached (offline, or the server refused): said on
@@ -75,7 +76,7 @@ export function useLobby({ me, rating = null, room = "lobby-v1", activeKey = "pv
 
   useEffect(() => { saveSetting(tcKey, tcId); }, [tcKey, tcId]);
   useEffect(() => { saveSetting(activeKey, match); }, [activeKey, match]);
-  useEffect(() => { getSupabase().then(setSupabase); }, []);
+  useEffect(() => { if (client) setSupabase(client); else getSupabase().then(setSupabase); }, [client]);
 
   /* Join the room. */
   useEffect(() => {

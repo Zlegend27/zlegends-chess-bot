@@ -1,5 +1,7 @@
 import { Component, useEffect, useRef, useState } from "react";
 import { savedLiveMatch } from "../pvp/savedMatch";
+import { pendingInvite } from "../utils/invite";
+import { restoredSeat } from "../utils/lobby";
 import { useNoZoom } from "../hooks/useNoZoom";
 import { backLayer } from "./ui";
 import { loadSetting, saveSetting } from "../utils/storage";
@@ -64,8 +66,9 @@ export default function TacticaPage(props) {
 }
 
 function TacticaPageInner({ pieceImgSrc, sweetheart, player, start = null, onExit, onLeaderboard = null, onRegisterBack = null }) {
-  /* A 1v1 game still on (a refresh mid-game) goes straight back to it. */
-  const [screen, setScreen] = useState(() => (savedLiveMatch("tacticaPvpActive", "tacticaPvpMatch") ? "versus" : start ?? (loadStory().seen ? "menu" : "opening")));
+  /* A 1v1 game still on (a refresh mid-game) goes straight back to it, and
+     so does a friend's invite, or one of mine still open. */
+  const [screen, setScreen] = useState(() => (savedLiveMatch("tacticaPvpActive", "tacticaPvpMatch") || pendingInvite("tactica") || restoredSeat(loadSetting("tacticaPvpActiveSeat", null)) ? "versus" : start ?? (loadStory().seen ? "menu" : "opening")));
   /* Whether the opening on screen is a rewatch (where Skip leads). */
   const [rewatch] = useState(() => loadStory().seen);
   /* Every change of mode goes through the loading screen (TacticaLoading). */

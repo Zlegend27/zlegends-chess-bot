@@ -1,0 +1,164 @@
+/* Tactica's 1v1: the lobby, the face-off, the game's two players and the
+   verdict. Same wood, brass and fonts as tactica.css. The two sides wear the
+   colours of the rings on their characters: White's blue, Black's red. */
+.tactica .tc-duel-root { position: relative; width: 100%; height: calc(100dvh - var(--headerH)); overflow: hidden; background: #060507; }
+.tactica .tc-duel-root [data-side="white"] { --side: #2f62ff; --side-hi: #8fb0ff; --side-deep: #0c1c55; }
+.tactica .tc-duel-root [data-side="black"] { --side: #e0382c; --side-hi: #ff9a88; --side-deep: #4d0d0a; }
+
+/* ---------- The lobby ---------- */
+.tactica .tc-duel-lobby .tc-logo span { font-size: 13px; letter-spacing: 0.26em; white-space: nowrap; }
+.tactica .tc-duel-lobby .tc-logo span::after { margin-left: -0.26em; }
+.tactica .tc-duel-lobby .tc-logo span::before, .tactica .tc-duel-lobby .tc-logo span::after { min-width: 28px; }
+.tactica .tc-duel-lobby .tc-front-shade { background:
+  linear-gradient(to top, rgba(10, 5, 2, 0.95) 0, rgba(10, 5, 2, 0.88) 270px, rgba(10, 5, 2, 0) 430px),
+  linear-gradient(to bottom, rgba(10, 5, 2, 0.6), rgba(10, 5, 2, 0) 190px); }
+.tactica .tc-duel-names { position: absolute; z-index: 2; display: grid; grid-template-columns: 1fr 1fr; pointer-events: none; }
+.tactica .tc-duel-names > div { display: flex; flex-direction: column; align-items: center; min-width: 0; padding: 4px 10px 0; line-height: 1.15; text-align: center; text-shadow: 0 1px 2px #000, 0 0 10px #000; }
+.tactica .tc-duel-names b { min-width: 44px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--tc-font-display); font-weight: 900; font-size: 19px; }
+.tactica .tc-duel-names b::after { content: ""; display: block; height: 3px; margin: 4px auto 3px; width: 44px; border-radius: 2px; background: var(--side); }
+.tactica .tc-duel-names span { min-height: 18px; font-weight: 700; font-size: 15px; color: var(--tc-gold-hi); font-variant-numeric: tabular-nums; }
+.tactica .tc-duel-names [data-waiting] b { animation: tc-pulse 1.6s ease-in-out infinite; }
+
+.tactica .tc-duel-panel { min-height: 214px; display: flex; flex-direction: column; justify-content: flex-end; gap: 12px; }
+.tactica .tc-duel-line { margin: 0; text-align: center; font-size: 16px; color: var(--tc-cream); }
+.tactica .tc-duel-choices { display: grid; gap: 8px; }
+/* One carved groove, the chosen one a raised piece of wood in it. */
+.tactica .tc-choice { display: flex; padding: 3px; border-radius: 12px; background: rgba(12, 6, 2, 0.82); box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.8), inset 0 0 0 1px rgba(201, 161, 74, 0.45); }
+.tactica .tc-choice button { flex: 1; min-height: 44px; border: 0; border-radius: 9px; padding: 0 4px; background: transparent; color: var(--tc-cream-dim); font-weight: 700; font-size: 16px; white-space: nowrap; }
+.tactica .tc-choice button[aria-checked="true"] { color: #fff2d2; background: linear-gradient(#8a5229, var(--tc-wood)); box-shadow: inset 0 0 0 1.5px var(--tc-brass), 0 2px 4px rgba(0, 0, 0, 0.5); }
+.tactica .tc-choice button:disabled:not([aria-checked="true"]) { opacity: 0.35; }
+.tactica .tc-choice button[aria-checked="true"]:disabled { opacity: 1; }
+.tactica .tc-brass.tc-duel-play { width: 100%; margin-top: 5px; }
+.tactica .tc-brass.tc-duel-play > .tc-face { padding: 11px 16px; font-size: 24px; }
+.tactica .tc-plank.tc-duel-cancel { min-height: 53px; margin-top: 0; font-size: 18px; }
+.tactica .tc-duel-link { width: 100%; min-height: 44px; border: 0; border-radius: 10px; padding: 0 12px; background: rgba(12, 6, 2, 0.82); box-shadow: inset 0 0 0 1px rgba(201, 161, 74, 0.45); color: var(--tc-cream); font: 500 14px var(--tc-font-body); text-overflow: ellipsis; }
+/* Who's waiting: tap one to play them. */
+.tactica .tc-duel-waiting { display: flex; gap: 18px; margin: 0; padding: 0; list-style: none; overflow-x: auto; scrollbar-width: none; }
+.tactica .tc-duel-waiting button { display: flex; align-items: center; gap: 8px; min-height: 48px; border: 0; padding: 0; background: transparent; color: var(--tc-cream-dim); text-align: left; font-size: 14px; white-space: nowrap; }
+.tactica .tc-duel-waiting button span { display: flex; flex-direction: column; line-height: 1.2; }
+.tactica .tc-duel-waiting button b { font-size: 17px; color: var(--tc-cream); }
+@media (hover: hover) { .tactica .tc-duel-waiting button:hover b { color: var(--tc-gold-hi); } }
+.tactica .tc-duel-online { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; min-height: 54px; font-weight: 700; font-size: 13px; color: var(--tc-cream-dim); }
+.tactica .tc-duel-online b { height: 24px; font-size: 20px; line-height: 24px; color: #9fe08f; font-variant-numeric: tabular-nums; }
+
+/* ---------- The face-off ----------
+   Two halves on a slant: theirs above, yours below; side by side when wide.
+   Not quite opaque, so the 3D under it is never hidden outright (uncovering a
+   hidden canvas costs a long frame). */
+.tactica .tc-faceoff { position: absolute; inset: 0; z-index: 40; overflow: hidden; opacity: 0.985; }
+.tactica .tc-face { position: absolute; inset: 0; animation: tc-face-in 420ms cubic-bezier(0.7, 0, 0.9, 0.6) both; transition: transform 520ms cubic-bezier(0.6, 0, 0.8, 0.3); }
+.tactica .tc-face[data-place="far"] { --from: -105%; clip-path: polygon(0 0, 100% 0, 100% 43%, 0 57%); }
+.tactica .tc-face[data-place="near"] { --from: 105%; clip-path: polygon(0 57.6%, 100% 43.6%, 100% 100%, 0 100%); }
+.tactica .tc-face-field { position: absolute; inset: 0; background:
+  repeating-linear-gradient(92deg, rgba(255, 255, 255, 0.03) 0 2px, transparent 2px 11px),
+  radial-gradient(75% 48% at var(--at-x) var(--at-y), var(--side), var(--side-deep) 78%); }
+.tactica .tc-face[data-place="far"] .tc-face-field { --at-x: 68%; --at-y: 26%; }
+.tactica .tc-face[data-place="near"] .tc-face-field { --at-x: 32%; --at-y: 76%; }
+.tactica .tc-face img { position: absolute; width: min(128vw, 64dvh); height: auto; filter: drop-shadow(0 10px 18px rgba(0, 0, 0, 0.55)); }
+.tactica .tc-face[data-place="far"] img { right: min(-14vw, 50vw - 40dvh); top: 1%; }
+.tactica .tc-face[data-place="near"] img { left: min(-14vw, 50vw - 40dvh); top: 51%; }
+/* They always look at each other, whichever side is yours. */
+.tactica .tc-face:is([data-side="black"][data-place="near"], [data-side="white"][data-place="far"]) img { scale: -1 1; }
+.tactica .tc-face-name { position: absolute; display: flex; align-items: center; gap: 10px; text-shadow: 0 2px 4px rgba(0, 0, 0, 0.7); }
+.tactica .tc-face-name span { display: flex; flex-direction: column; font-weight: 700; font-size: 20px; line-height: 1.1; color: var(--tc-gold-hi); }
+.tactica .tc-face-name b { max-width: 46vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--tc-font-display); font-weight: 900; font-size: 30px; color: #fff; }
+.tactica .tc-face[data-place="far"] .tc-face-name { left: 20px; top: 24px; }
+.tactica .tc-face[data-place="near"] .tc-face-name { right: 20px; bottom: calc(28px + env(safe-area-inset-bottom)); flex-direction: row-reverse; text-align: right; }
+.tactica .tc-face-vs { position: absolute; left: 50%; top: 50%; display: flex; flex-direction: column; align-items: center; transform: translate(-50%, -50%); animation: tc-face-vs 320ms 400ms cubic-bezier(0.2, 1.6, 0.4, 1) both; transition: opacity 160ms, scale 220ms; }
+.tactica .tc-face-vs b { font-family: var(--tc-font-display); font-weight: 900; font-size: 92px; line-height: 0.95; letter-spacing: -0.02em; color: var(--tc-gold-hi); text-shadow: 0 1px 0 #d2a868, 0 2px 0 #a8753a, 0 4px 0 #7c4c20, 0 6px 0 #3a1f0c, 0 0 34px rgba(0, 0, 0, 0.7); }
+.tactica .tc-face-vs span { padding: 3px 14px; border-radius: 99px; background: rgba(12, 6, 2, 0.86); font-weight: 700; font-size: 15px; white-space: nowrap; }
+.tactica .tc-faceoff[data-parting] .tc-face { transform: translateX(var(--from)); animation: none; }
+.tactica .tc-faceoff[data-parting] .tc-face-vs { opacity: 0; scale: 1.5; }
+@keyframes tc-face-in { from { transform: translateX(var(--from)); } }
+@keyframes tc-face-vs { from { opacity: 0; transform: translate(-50%, -50%) scale(2.6); } }
+
+/* ---------- The game ---------- */
+.tactica .tc-duel { position: absolute; inset: 0; overflow: hidden; }
+.tactica .tc-duel-top { position: absolute; inset: 0 0 auto; display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 10px; padding: 10px 12px 40px; background: linear-gradient(rgba(6, 3, 1, 0.85), rgba(6, 3, 1, 0)); pointer-events: none; }
+.tactica .tc-duel-map { grid-column: 1 / -1; justify-self: end; display: flex; flex-direction: column; align-items: center; gap: 5px; }
+.tactica .tc-duel-map > span { font-weight: 700; font-size: 15px; text-shadow: 0 1px 2px #000, 0 0 6px #000; font-variant-numeric: tabular-nums; }
+.tactica .tc-duel-bottom { position: absolute; inset: auto 0 0; display: flex; flex-direction: column; gap: 8px; padding: 44px 12px calc(12px + env(safe-area-inset-bottom)); background: linear-gradient(to top, rgba(6, 3, 1, 0.88), rgba(6, 3, 1, 0)); pointer-events: none; }
+.tactica .tc-duel-bottom button { pointer-events: auto; }
+.tactica .tc-duel-hint { display: flex; align-items: center; justify-content: center; gap: 14px; min-height: 26px; }
+.tactica .tc-duel-hint > span { min-width: 0; font-weight: 700; font-size: 17px; text-align: center; text-shadow: 0 1px 2px #000, 0 0 8px #000; }
+.tactica .tc-duel-hint > span[data-strike] { color: var(--tc-gold-hi); }
+/* A player. Dim while they wait, lit in their side's colour on their move. */
+.tactica .tc-duelist { min-width: 0; display: flex; align-items: center; gap: 10px; height: 54px; padding-right: 5px; border-radius: 27px 12px 12px 27px; background: rgba(16, 8, 3, 0.78); transition: background 240ms, box-shadow 240ms; }
+.tactica .tc-duelist[data-turn] { background: linear-gradient(90deg, var(--side-deep), rgba(16, 8, 3, 0.9) 75%); box-shadow: 0 0 0 1.5px var(--side), 0 0 20px color-mix(in srgb, var(--side) 45%, transparent); }
+.tactica .tc-duelist-face { flex: none; width: 54px; height: 54px; display: grid; place-items: center; border-radius: 50%; background: radial-gradient(circle at 35% 30%, var(--tc-wood), #2b1508); box-shadow: inset 0 0 0 3px var(--side); }
+.tactica .tc-duelist-who { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.tactica .tc-duelist-name { display: flex; align-items: baseline; gap: 7px; font-weight: 700; font-size: 14px; line-height: 1.15; color: var(--tc-cream-dim); }
+.tactica .tc-duelist-name b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--tc-font-display); font-weight: 900; font-size: 16px; color: var(--tc-cream); }
+.tactica .tc-duelist-taken { display: flex; align-items: center; height: 17px; overflow: hidden; }
+.tactica .tc-duelist-taken:empty { display: none; }
+.tactica .tc-duelist-taken img { width: 17px; height: 17px; margin-right: -8px; filter: drop-shadow(0 0 1px rgba(255, 236, 200, 0.9)); }
+.tactica .tc-duelist-taken img[data-new] { margin-left: 7px; }
+.tactica .tc-duelist-taken i { margin-left: 14px; font-style: normal; font-weight: 700; font-size: 13px; color: var(--tc-gold-hi); }
+.tactica .tc-duelist-clock { flex: none; min-width: 84px; height: 44px; padding: 0 10px; display: grid; place-items: center; border-radius: 9px; background: rgba(0, 0, 0, 0.45); font-weight: 700; font-size: 25px; letter-spacing: 0.01em; color: var(--tc-cream-dim); font-variant-numeric: tabular-nums lining-nums; }
+.tactica .tc-duelist[data-turn] .tc-duelist-clock { color: var(--tc-ink); background: linear-gradient(var(--tc-gold-hi), var(--tc-gold)); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.6); }
+.tactica .tc-duelist .tc-duelist-clock[data-low] { color: #ff9a88; }
+.tactica .tc-duelist[data-turn] .tc-duelist-clock[data-low] { color: #fff; background: linear-gradient(#e2584a, #a8261c); }
+.tactica .tc-duel-menu { position: absolute; z-index: 5; top: 74px; left: 12px; width: 224px; display: flex; flex-direction: column; gap: 12px; padding: 12px; }
+.tactica .tc-duel-offer { position: absolute; z-index: 4; left: 50%; bottom: calc(150px + env(safe-area-inset-bottom)); width: min(100% - 24px, 380px); transform: translateX(-50%); display: flex; flex-direction: column; gap: 10px; padding: 14px; text-align: center; }
+
+/* The learning hints sit above the line of text, not on it. */
+.tactica .tc-duel .tc-swipe-hint { translate: 0 -34px; }
+
+/* ---------- The verdict ---------- */
+.tactica .tc-verdict { position: absolute; z-index: 3; inset: auto 0 0; display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 130px max(16px, calc(50% - 224px)) calc(8px + env(safe-area-inset-bottom)); text-align: center; background: linear-gradient(to top, rgba(8, 4, 1, 0.96) 45%, rgba(8, 4, 1, 0)); }
+.tactica .tc-verdict h2 { margin: 0; font-family: var(--tc-font-display); font-weight: 900; font-size: clamp(54px, 17vw, 84px); line-height: 0.95; letter-spacing: 0.01em; color: var(--tc-gold-hi); text-shadow: 0 1px 0 #d2a868, 0 2px 0 #a8753a, 0 3px 0 #7c4c20, 0 5px 0 #3a1f0c, 0 10px 18px rgba(0, 0, 0, 0.8); animation: tc-face-stamp 380ms cubic-bezier(0.2, 1.5, 0.4, 1) both; }
+.tactica .tc-verdict[data-result="lost"] h2 { color: #c9b7a4; text-shadow: 0 1px 0 #94806c, 0 3px 0 #57473a, 0 5px 0 #241a13, 0 10px 18px rgba(0, 0, 0, 0.8); }
+.tactica .tc-verdict[data-result="even"] h2 { color: var(--tc-cream); }
+.tactica .tc-verdict-how { margin: 0; font-size: 17px; color: var(--tc-cream); }
+.tactica .tc-verdict-rating { margin: 0; display: flex; align-items: center; gap: 10px; font-weight: 700; font-variant-numeric: tabular-nums lining-nums; }
+.tactica .tc-verdict-rating b { font-size: 40px; line-height: 1; }
+.tactica .tc-verdict-rating span { font-size: 20px; color: #9fe08f; }
+.tactica .tc-verdict-rating span[data-down] { color: #ff9a88; }
+.tactica .tc-verdict .tc-dock { align-self: stretch; margin-top: 0; }
+@keyframes tc-face-stamp { from { opacity: 0; transform: scale(1.9); } }
+
+@media (min-width: 700px) and (orientation: landscape) {
+  .tactica .tc-duel-lobby .tc-front-menu { bottom: max(8px, calc(50% - 250px)); }
+  .tactica .tc-face[data-place="far"] { clip-path: polygon(57% 0, 100% 0, 100% 100%, 43% 100%); --from: 105%; }
+  .tactica .tc-face[data-place="near"] { clip-path: polygon(0 0, 56.6% 0, 42.6% 100%, 0 100%); --from: -105%; }
+  .tactica .tc-face[data-place="far"] .tc-face-field { --at-x: 76%; --at-y: 46%; }
+  .tactica .tc-face[data-place="near"] .tc-face-field { --at-x: 24%; --at-y: 46%; }
+  .tactica .tc-face-field { background: repeating-linear-gradient(92deg, rgba(255, 255, 255, 0.03) 0 2px, transparent 2px 11px), radial-gradient(42% 70% at var(--at-x) var(--at-y), var(--side), var(--side-deep) 80%); }
+  .tactica .tc-face img { width: min(56vw, 104dvh); }
+  .tactica .tc-face[data-place="far"] img { right: -4vw; top: auto; bottom: -6dvh; }
+  .tactica .tc-face[data-place="near"] img { left: -4vw; top: auto; bottom: -6dvh; }
+  .tactica .tc-face[data-place="far"] .tc-face-name { left: auto; right: 48px; top: auto; bottom: 40px; flex-direction: row-reverse; text-align: right; }
+  .tactica .tc-face[data-place="near"] .tc-face-name { right: auto; left: 48px; bottom: 40px; flex-direction: row; text-align: left; }
+  .tactica .tc-face-name b { max-width: 30vw; font-size: 38px; }
+  .tactica .tc-face-vs b { font-size: 150px; }
+  .tactica .tc-face-vs span { font-size: 18px; }
+
+  .tactica .tc-duel-top { grid-template-columns: auto minmax(0, 360px) 1fr; align-items: start; padding: 16px 20px 40px; }
+  .tactica .tc-duel-top > .tc-round { margin-top: 6px; }
+  .tactica .tc-duel-map { grid-column: 3; }
+  .tactica .tc-duel-bottom { display: grid; grid-template-columns: 1fr auto 1fr; align-items: end; padding: 60px 20px 20px; }
+  .tactica .tc-duel-bottom .tc-duelist { grid-row: 1; width: 100%; max-width: 414px; }
+  .tactica .tc-duel-hint { grid-row: 1; grid-column: 2; min-height: 54px; }
+  .tactica .tc-duel-hint > span { min-width: 220px; font-size: 19px; }
+  .tactica .tc-duel-menu { left: 20px; top: 82px; }
+  /* Beside the board, so the fallen king stays in the picture. */
+  .tactica .tc-verdict { inset: 0 auto 0 0; width: clamp(330px, 34vw, 520px); justify-content: center; padding: 16px 48px 16px max(20px, 3vw); background: linear-gradient(to right, rgba(8, 4, 1, 0.96) 55%, rgba(8, 4, 1, 0)); }
+  .tactica .tc-verdict h2 { font-size: clamp(44px, 5.4vw, 80px); }
+}
+@media (max-height: 700px) and (orientation: portrait) {
+  .tactica .tc-duel-lobby .tc-logo span { font-size: 11px; }
+  .tactica .tc-duel-lobby .tc-logo b { font-size: 38px; }
+  .tactica .tc-duel-panel { min-height: 200px; gap: 9px; }
+  .tactica .tc-verdict { padding-top: 90px; gap: 9px; }
+}
+@media (min-width: 700px) and (orientation: landscape) and (max-height: 520px) {
+  .tactica .tc-duel-lobby .tc-logo b { font-size: 32px; }
+  .tactica .tc-duel-panel { min-height: 0; gap: 7px; }
+  .tactica .tc-choice button { min-height: 38px; font-size: 14px; }
+  .tactica .tc-verdict { gap: 6px; }
+  .tactica .tc-face-vs b { font-size: 90px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tactica .tc-face, .tactica .tc-face-vs, .tactica .tc-verdict h2, .tactica .tc-duel-names [data-waiting] b { animation: none; }
+  .tactica .tc-face { transition: none; }
+}

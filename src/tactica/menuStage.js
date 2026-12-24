@@ -33,7 +33,11 @@ const DRIFT = 0.11, DRIFT_SPEED = 0.22;
    what a phone does. */
 const MAX_PIXELS = 3e6;
 
-export function menuStage(canvas, dressWorld, { sweetheart, onLost }) {
+/** `lineUp` and `size` (how much room it needs, in board units, and the height
+ *  of its middle) stand another cast there instead: the 1v1 lobby's two
+ *  champions (duelStage.js). `glances` off and they keep facing their way;
+ *  `onCast(entries)` hears when they have stepped in. */
+export function menuStage(canvas, dressWorld, { sweetheart, onLost, lineUp = LINE_UP, size = { width: WIDTH, height: HEIGHT, middle: MIDDLE }, glances = true, onCast = null }) {
   const scene = new TacticaScene(canvas, {
     onLost,
     flipped: false,
@@ -68,12 +72,12 @@ export function menuStage(canvas, dressWorld, { sweetheart, onLost }) {
     eye = wide ? 1.45 : 1.75;
     const ratio = Math.min(window.devicePixelRatio || 1, 2, Math.sqrt(MAX_PIXELS / (w * h)));
     if (ratio < scene.renderer.getPixelRatio()) scene.renderer.setPixelRatio(ratio);
-    const k = Math.min((free.right - free.left) / WIDTH, (free.bottom - free.top) / HEIGHT); // pixels a unit
+    const k = Math.min((free.right - free.left) / size.width, (free.bottom - free.top) / size.height); // pixels a unit
     distance = Math.min(9.2, h / (2 * Math.tan((scene.fov * Math.PI) / 360) * k) + 0.4);
     const unit = h / (2 * Math.tan((scene.fov * Math.PI) / 360) * distance);
     /* The view is shifted, not tilted, so the characters stay upright. */
     const x = (free.left + free.right) / 2, y = (free.top + free.bottom) / 2;
-    scene.camera.setViewOffset(w, h, w / 2 - x, h / 2 - y + (eye - MIDDLE) * unit, w, h);
+    scene.camera.setViewOffset(w, h, w / 2 - x, h / 2 - y + (eye - size.middle) * unit, w, h);
     scene.resize();
     aim();
   };
@@ -96,7 +100,7 @@ export function menuStage(canvas, dressWorld, { sweetheart, onLost }) {
       if (next < 0 && cast.length) {
         next = 1.6 + Math.random() * 2.2;
         const c = cast[(Math.random() * cast.length) | 0];
-        if (Math.random() < 0.35) c.hop = 0;
+        if (!glances || Math.random() < 0.35) c.hop = 0;
         else { const other = cast[(Math.random() * cast.length) | 0]; c.goal = Math.max(-0.75, Math.min(0.75, (other.x - c.x) * 0.55)); c.hold = 1.4 + Math.random(); }
       }
     }
@@ -109,13 +113,14 @@ export function menuStage(canvas, dressWorld, { sweetheart, onLost }) {
 
   artSettled(2000).then(() => {
     if (!live) return;
-    scene.setPieces(LINE_UP.map(({ sq, type }) => ({ sq, type, white: true })));
-    for (const { sq, x, z } of LINE_UP) {
-      const entry = scene.pieces.get(sq), home = -x * 0.16;
+    scene.setPieces(lineUp.map(({ sq, type, white = true }) => ({ sq, type, white })));
+    for (const { sq, x, z, turn } of lineUp) {
+      const entry = scene.pieces.get(sq), home = turn ?? -x * 0.16;
       entry.group.position.set(x, 0, z);
       entry.holder.rotation.y = home;
       cast.push({ entry, x, home, goal: home, hold: 0, hop: 1 });
     }
+    onCast?.(cast);
   });
 
   return { scene, world, frame, dispose() { live = false; world.dispose?.(); scene.dispose(); } };

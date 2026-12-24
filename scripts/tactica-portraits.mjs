@@ -1,5 +1,7 @@
 /* Photographs Tactica's six characters for the menu's buttons and the Bonds
-   page: public/tactica/portraits/<kind>.webp, transparent behind.
+   page: public/tactica/portraits/<kind>.webp, transparent behind ; and
+   versus-white.webp and versus-black.webp, the two kings of 1v1's face-off,
+   larger.
 
    Run it again after changing how a character looks:
      npm run dev -- --port 5199
@@ -15,6 +17,7 @@ const out = new URL("../public/tactica/portraits/", import.meta.url);
 const SHOTS = {
   pawn: [1, 0.72, 1.0, 0.28], knight: [2, 0.92, 1.12, 0.62], bishop: [3, 1.0, 1.12, 0.25],
   rook: [4, 0.86, 1.05, 0.28], queen: [5, 1.04, 1.05, 0.28], king: [6, 1.14, 1.05, 0.25],
+  "versus-white": [6, 0.92, 1.5, 0.5, true, 640], "versus-black": [6, 0.92, 1.5, -0.5, false, 640],
 };
 
 const browser = await chromium.launch({ args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"] });
@@ -27,9 +30,11 @@ await page.addInitScript(() => {
 await page.goto(site + "/tactica", { waitUntil: "domcontentloaded" });
 await page.waitForFunction(() => window.__tcScene?.framed, null, { timeout: 120000 });
 await page.waitForTimeout(2500);
+/* Only some of them: node ... <site> versus-white versus-black */
+for (const k of Object.keys(SHOTS)) if (process.argv.length > 3 && !process.argv.slice(3).includes(k)) delete SHOTS[k];
 const shots = await page.evaluate((SHOTS) => {
   window.__stop = true;
-  const S = window.__tcScene, SIZE = 768, OUT = 256;
+  const S = window.__tcScene, SIZE = 768;
   S.running = false;
   const V = S.camPos.constructor, Color = S.scene.fog.color.constructor;
   S.scene.fog = null;
@@ -44,11 +49,10 @@ const shots = await page.evaluate((SHOTS) => {
   cam.clearViewOffset(); cam.fov = 14; cam.aspect = 1; cam.updateProjectionMatrix();
   const read = () => { const c = document.createElement("canvas"); c.width = c.height = SIZE; const g = c.getContext("2d", { willReadFrequently: true }); g.drawImage(S.canvas, 0, 0); return [c, g.getImageData(0, 0, SIZE, SIZE)]; };
   const files = {};
-  for (const [kind, [type, y, show, turn]] of Object.entries(SHOTS)) {
-    S.setPieces([{ sq: 28, type, white: true }]);
+  for (const [kind, [type, y, show, turn, light = true, OUT = 256]] of Object.entries(SHOTS)) {
+    S.setPieces([{ sq: 28, type, white: light }]);
     const e = S.pieces.get(28);
     e.group.position.set(0, 0, 0.8); e.holder.rotation.y = turn;
-    e.group.children[0].visible = false;
     const d = show / 2 / Math.tan((7 * Math.PI) / 180);
     cam.position.set(0, y + d * 0.06, 0.8 + d); cam.lookAt(new V(0, y, 0.8));
     const shot = (bg) => { S.scene.background = new Color(bg); S.renderer.render(S.scene, cam); return read(); };

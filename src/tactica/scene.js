@@ -1812,6 +1812,27 @@ export class TacticaScene {
     });
   }
 
+  /** Checkmate: the beaten king tips over and rocks to a stop, with the camera
+   *  down by him. Resolves when it's time to look away. */
+  topple(sq) {
+    const entry = this.pieces.get(sq);
+    if (!entry || reducedMotion()) return Promise.resolve();
+    const at = this.worldOf(sq), h = entry.holder, turn = h.rotation.y, generation = this.generation;
+    const face = new THREE.Vector3(Math.sin(turn), 0, Math.cos(turn));
+    this.inBoardView = false;
+    this.moveCamera(at.clone().addScaledVector(face, 3).add(new THREE.Vector3(0.9, 1.5, 0)), at.clone().setY(0.6), ATTACK_SMOOTH * 2);
+    playSound("creak", { volume: 0.7 });
+    let landed = false;
+    return new Promise((resolve) => this.tween(1500, (t) => {
+      if (generation !== this.generation) return;
+      const fall = Math.min(1, Math.max(0, (t - 0.12) / 0.38)), after = Math.max(0, (t - 0.5) / 0.5);
+      if (fall === 1 && !landed) { landed = true; playSound("landHeavy", { volume: 0.9 }); this.kick = 0.1; this.sparks(at); buzz(40); }
+      h.rotation.z = 1.42 * fall * fall - Math.abs(Math.sin(after * Math.PI * 2)) * 0.12 * (1 - after);
+      /* He pivots on the rim of his base, not its middle. */
+      entry.group.position.y = 0.3 * Math.sin(h.rotation.z);
+    }, resolve));
+  }
+
   /** The enemy rush when a phase's timer runs out: every enemy piece winds
    *  back and lunges at the nearest of the player's pieces, staggered like a
    *  charge, while the camera shakes. Nobody actually moves square: the
