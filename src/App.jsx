@@ -1,5 +1,6 @@
 import { useState, useRef, useCallback, useEffect, useLayoutEffect, useMemo, lazy, Suspense } from "react";
 import InstallSheet from "./components/InstallSheet";
+import PickNameSheet from "./components/PickNameSheet";
 import { installOffered } from "./utils/install";
 import {
   createEngine, EMPTY, WK, M64TO120, M120TO64,
@@ -500,6 +501,12 @@ export default function ZlegendsBot() {
   /* What to call the player on their own screens: the name they picked, else
      their account's (the header and profile show the same one). */
   const playerName = displayName || baseProfile?.name || "";
+  /* Logged in without ever picking a name: ask once (PickNameSheet), on any
+     page that isn't a game. */
+  const [nameAskedFor, setNameAskedFor] = useState(() => loadSetting("nameAskedFor", null));
+  const doneAskingName = () => { saveSetting("nameAskedFor", session.user.id); setNameAskedFor(session.user.id); };
+  const askName = !!session?.user?.id && !accountName && !displayName && nameAskedFor !== session.user.id
+    && !["play", "blind", "tactica"].includes(siteView) && !pvpLive;
   const playerNameRef = useRef(playerName);
   playerNameRef.current = playerName;
   /* The pencil on the game screen: the same save as the profile, so a
@@ -543,11 +550,21 @@ export default function ZlegendsBot() {
   const [rankBotElo, setRankBotElo] = useState(() => {
     if (loadSetting("rankBotVersion", 1) < 2) {
       if (loadSetting("rankBotElo", null) != null && loadSetting("rankBotAssessedElo", null) == null) {
-        saveSetting("rankBotElo", RANK_BOT_DEFAULT_ELO);
+        saveSetting("rankBotElo", 1400);
         saveSetting("rankBotGames", 0);
         saveSetting("rankBotRecentGameElos", []);
       }
       saveSetting("rankBotVersion", 2);
+    }
+    /* Version 3: everyone starts at 1000, like ranked 1v1 (it was 1400).
+       Someone still calibrating keeps what's been measured so far, counted
+       from the new start; a finished rating isn't touched. */
+    if (loadSetting("rankBotVersion", 1) < 3) {
+      if (loadSetting("rankBotElo", null) != null && loadSetting("rankBotAssessedElo", null) == null) {
+        saveSetting("rankBotElo", loadSetting("rankBotElo", 0) - 400);
+        saveSetting("rankBotRecentGameElos", loadSetting("rankBotRecentGameElos", []).map((elo) => elo - 400));
+      }
+      saveSetting("rankBotVersion", 3);
     }
     return loadSetting("rankBotElo", RANK_BOT_DEFAULT_ELO);
   });
@@ -645,8 +662,10 @@ export default function ZlegendsBot() {
   useEffect(() => {
     if (loadSetting("rankBotElo", null) != null) return;
     fetchRankBotFromSupabase().then(saved => {
-      const elo = saved ? saved.rankElo : RANK_BOT_DEFAULT_ELO;
-      const games = saved ? saved.rankGames : 0;
+      /* Before the first assessment there's nothing worth bringing along. */
+      const measured = saved?.rankGames >= RANK_BOT_ASSESSMENT_EVERY;
+      const elo = measured ? saved.rankElo : RANK_BOT_DEFAULT_ELO;
+      const games = measured ? saved.rankGames : 0;
       setRankBotElo(elo);
       setRankBotGames(games);
       saveSetting("rankBotElo", elo);
@@ -3426,6 +3445,7 @@ export default function ZlegendsBot() {
         onFeedback={() => setFeedbackOpen(true)}
         onGetApp={() => openInstall("menu")}
       />}
+      <PickNameSheet open={askName} onSkip={doneAskingName} onSave={(name) => { saveProfileName(name); doneAskingName(); }} />
       <InstallSheet open={installOpen} onClose={() => setInstallOpen(false)} />
       {feedbackOpen && (
         <Suspense fallback={null}><FeedbackModal open onClose={() => setFeedbackOpen(false)} /></Suspense>
