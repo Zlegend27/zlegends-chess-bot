@@ -494,7 +494,8 @@ export default function GameReviewPage({ onBack, sweetheart, onReview, onImport,
         </details>
       </div>
 
-
+      {/* Chess.com asks everyone who uses its public data to say this. */}
+      <p className={"m-0 mt-3 text-center text-xs " + T.dimText}>Not affiliated with Chess.com or Lichess.</p>
     </div>
   );
 }
