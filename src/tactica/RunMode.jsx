@@ -497,7 +497,9 @@ export default function RunMode({ pieceImgSrc, sweetheart, best, onBest, display
   useEffect(() => {
     const scene = sceneRef.current;
     if (!scene || dragging || stage !== "playing" || busy) return;
-    if (view === "board") scene.showBoard();
+    /* Between a bonus escape and the next floor there is no character to look
+       at for a moment (`selected` is undefined): show the whole board. */
+    if (view === "board" || selected == null) scene.showBoard();
     else scene.showReach(selected, targets);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [view, selected, played, stage, puzzle, busy, escape, dragging]);
