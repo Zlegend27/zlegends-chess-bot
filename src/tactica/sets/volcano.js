@@ -10,8 +10,8 @@
 import * as THREE from "three";
 import { setFlies, setWind, play as playSound } from "../sound.js";
 import { buildFireDragon } from "./fireDragon.js";
-import { dress, sky, skyMood, art, prop } from "./art.js";
-import { buildLandform } from "./landform.js";
+import { sky, art } from "./art.js";
+import { bakedWorld } from "./baked.js";
 
 function rng(seed) {
   let s = seed % 2147483647;
@@ -19,32 +19,6 @@ function rng(seed) {
   return () => { s = (s * 16807) % 2147483647; return (s - 1) / 2147483646; };
 }
 
-
-/* Black rock with glowing seams, for the slab's top. */
-function rockTextures() {
-  const make = (glow) => {
-    const c = document.createElement("canvas");
-    c.width = c.height = 512;
-    const g = c.getContext("2d");
-    g.fillStyle = glow ? "#000" : "#2a201c"; g.fillRect(0, 0, 512, 512);
-    const r = rng(glow ? 9 : 4);
-    if (!glow) for (let i = 0; i < 260; i++) { g.fillStyle = r() < 0.5 ? "rgba(0,0,0,0.35)" : "rgba(90,70,60,0.25)"; g.beginPath(); g.arc(r() * 512, r() * 512, 2 + r() * 14, 0, Math.PI * 2); g.fill(); }
-    g.lineCap = "round";
-    const r2 = rng(21);
-    for (let k = 0; k < 12; k++) {
-      let x = r2() * 512, y = r2() * 512;
-      g.strokeStyle = glow ? (r2() < 0.5 ? "#ff7a1a" : "#ffb03a") : "#120c0a";
-      g.lineWidth = 2 + r2() * 3;
-      g.beginPath(); g.moveTo(x, y);
-      for (let i = 0; i < 8; i++) { x += (r2() - 0.5) * 70; y += (r2() - 0.5) * 70; g.lineTo(x, y); }
-      g.stroke();
-    }
-    const t = new THREE.CanvasTexture(c);
-    t.colorSpace = THREE.SRGBColorSpace;
-    return t;
-  };
-  return { map: make(false), glow: make(true) };
-}
 
 /* Lava: slow-moving bright flows under a darker cooling crust. */
 /* The photographed lava, made to flow: a second, larger copy of it turned
@@ -92,15 +66,14 @@ const LAVA_SHADER = {
     }`,
 };
 
-const USE_LAVA_SCAN = false;
-
 export function dressVolcano(ts) {
   const scene = ts.scene;
-  const SKY = "#2a0e08", SKY_ERUPT = "#3c1006";
+  const SKY = "#3a1009", SKY_ERUPT = "#4a1407";
   scene.background = new THREE.Color(SKY);
-  scene.fog = new THREE.FogExp2("#2c0f08", 0.022);
-  /* A real sunset, dimmed to a burning sky. */
-  sky(ts, "volcano", { background: true, intensity: 0.32, blur: 0.02 });
+  scene.fog = new THREE.FogExp2("#5a1c0c", 0.010);
+  /* A real sunset lights the pieces; the sky seen is the baked one. */
+  sky(ts, "volcano");
+  const world = bakedWorld(ts, "volcano", { far: 1.05, ground: 1 });
   scene.environmentIntensity = 0.3;
   scene.traverse((o) => {
     if (o.isHemisphereLight) { o.intensity = 0.45; o.color.set("#ff9a5a"); o.groundColor.set("#ff4a10"); }
@@ -135,56 +108,13 @@ export function dressVolcano(ts) {
   rim.position.set(-2, 5, -11);
   scene.add(fill, fill.target, rim, rim.target);
   scene.environmentIntensity = 0.45;
-  const LOOK = { glow: 0.32, glowFrom: 1.05, vignette: 0.62, tint: "#ffe6d6" };
-  const ERUPT_LOOK = { glow: 0.42, glowFrom: 1.0, vignette: 0.74, tint: "#ffd9c6" };
+  const LOOK = { glow: 0.24, glowFrom: 1.5, vignette: 0.62, tint: "#ffe6d6" };
+  const ERUPT_LOOK = { glow: 0.32, glowFrom: 1.4, vignette: 0.74, tint: "#ffd9c6" };
   ts.setLook?.(LOOK);
 
   const set = new THREE.Group();
   scene.add(set);
   const r = rng(61);
-
-  /* The slab the board stands on. */
-  const tex = rockTextures();
-  const slabTop = new THREE.MeshStandardMaterial({ map: tex.map, roughness: 0.95, emissive: "#ff6a1a", emissiveMap: tex.glow, emissiveIntensity: 1.2 });
-  const slabSide = new THREE.MeshStandardMaterial({ color: "#1b1310", roughness: 1, emissive: "#ff4a10", emissiveMap: tex.glow, emissiveIntensity: 0.6 });
-  /* Its textures are mapped in world units here (landform.js), so one
-     repeat is one tile of rock. */
-  dress(slabTop, "volcano", "ground", { repeat: 1, tint: "#9a8a82", normal: 1.4 });
-  dress(slabSide, "volcano", "rock", { maps: ["diff", "nor"], repeat: 1, tint: "#6a5a54", normal: 1.6 });
-  /* A lump of black rock: flat under the board, broken toward its edge, a
-     ledged cliff dropping into the lava. */
-  const slab = buildLandform({ radius: 7.3, flat: 5.3, depth: 2.6, bumps: 0.45, flare: 0.3, seed: 5, texScale: 3.5, topMaterial: slabTop, sideMaterial: slabSide });
-  slab.position.y = -0.11;
-  set.add(slab);
-  /* Jagged rocks round its edge. */
-  const rockMat = new THREE.MeshStandardMaterial({ color: "#1e1512", roughness: 1, flatShading: true });
-  dress(rockMat, "volcano", "rock", { maps: ["diff", "nor"], repeat: 1.5, tint: "#5a4a44", normal: 1.5 });
-  const lump = new THREE.DodecahedronGeometry(1, 0);
-  /* Photographed rocks (scorched dark) between plain lumps, kept light for phones. */
-  for (let i = 0; i < 12; i++) {
-    const a = (i / 12) * Math.PI * 2 + r() * 0.3, d = 6.5 + r() * 0.9;
-    prop(ts, set, i % 3 ? "moon_rock_02" : "moon_rock_03", { size: 1.1 + r() * 0.9, at: [Math.cos(a) * d, -0.45, Math.sin(a) * d], rot: [0, r() * 6, 0], tint: "#6a5650", sink: 0.2 });
-  }
-  /* Cooled pahoehoe flows (a scan of real Hawaiian lava): ropy black crust
-     spilling off the rock into the lava sea, between the boulders. */
-  /* Off until its credit is settled (CC BY-NC: it must be credited); the
-     model file is kept out of the repo until then. */
-  if (USE_LAVA_SCAN) for (let i = 0; i < 7; i++) {
-    const a = (i / 7) * Math.PI * 2 + 0.4 + r() * 0.3, d = 8.6 + r() * 1.4;
-    prop(ts, set, "lava_flow/lava_flow.glb", { size: 3.4 + r() * 1.6, at: [Math.cos(a) * d, -2.75, Math.sin(a) * d], rot: [0, a + Math.PI / 2 + (r() - 0.5) * 0.6, 0], tint: "#9a8580", sink: 0.35 });
-  }
-  /* Boulders sticking out of the lava, near enough to see their surface. */
-  for (const [x, z, sz] of [[-11, -9, 4.5], [12, -12, 5.5], [-15, 3, 3.6], [15, 2, 4], [3, -17, 6]]) {
-    prop(ts, set, "moon_rock_01", { size: sz, at: [x, -2.7, z], rot: [0, x * 0.7, 0], tint: "#5a4640", sink: 0.1 });
-  }
-  for (let i = 0; i < 14; i++) {
-    const a = r() * Math.PI * 2, d = 6.4 + r() * 1.2, m = new THREE.Mesh(lump, rockMat);
-    m.position.set(Math.cos(a) * d, -0.5 + r() * 0.2, Math.sin(a) * d);
-    m.scale.set(0.3 + r() * 0.5, 0.25 + r() * 0.7, 0.3 + r() * 0.5);
-    m.rotation.set(r() * 3, r() * 3, r() * 3);
-    m.castShadow = m.receiveShadow = true;
-    set.add(m);
-  }
 
   /* The lava sea. */
   const lavaMat = new THREE.ShaderMaterial(LAVA_SHADER);
@@ -201,41 +131,14 @@ export function dressVolcano(ts) {
   lava.position.y = -2.6;
   set.add(lava);
 
-  /* Spires of rock standing out of the lava. */
-  for (let i = 0; i < 18; i++) {
-    const a = r() * Math.PI * 2, d = 14 + r() * 40, h = 4 + r() * 12;
-    const m = new THREE.Mesh(new THREE.ConeGeometry(1 + r() * 2.2, h, 5), rockMat);
-    m.position.set(Math.cos(a) * d, h / 2 - 2.6, Math.sin(a) * d - 8);
-    m.rotation.y = r() * 6;
-    set.add(m);
-  }
-  /* The volcano on the horizon: a dark cone, a glowing crater, lava down
-     its sides, and smoke. */
-  const volcano = new THREE.Group();
-  volcano.position.set(10, -2.6, -95);
-  const cone = new THREE.Mesh(new THREE.CylinderGeometry(9, 48, 46, 9, 1, true), rockMat);
-  cone.position.y = 23;
-  volcano.add(cone);
-  const crater = new THREE.Mesh(new THREE.CircleGeometry(9, 16), new THREE.MeshBasicMaterial({ color: "#ffb040" }));
-  crater.rotation.x = -Math.PI / 2;
-  crater.position.y = 45.8;
-  volcano.add(crater);
-  const streamMat = new THREE.MeshBasicMaterial({ color: "#ff6a1a" });
-  for (let i = 0; i < 5; i++) {
-    const a = -0.6 + i * 0.3, s = new THREE.Mesh(new THREE.BoxGeometry(1.1, 44, 0.4), streamMat);
-    s.position.set(Math.sin(a) * 28, 22, Math.cos(a) * 28);
-    s.lookAt(0, 22, 0);
-    s.rotateX(-0.82);
-    volcano.add(s);
-  }
+  /* What still moves on the volcano: the glow at its crater. The mountain,
+     its rivers and its smoke are in the picture. */
+  const GLOW = 12;
   const craterGlow = new THREE.Sprite(new THREE.SpriteMaterial({ map: softDot(), color: "#ff7a2a", transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0.8 }));
-  craterGlow.position.y = 48;
-  craterGlow.scale.setScalar(40);
-  volcano.add(craterGlow);
-  set.add(volcano);
-  /* Smoke from the crater: big dark puffs rising and drifting. */
-  const smokeMat = new THREE.SpriteMaterial({ map: softDot(), color: "#2a1a18", transparent: true, depthWrite: false, opacity: 0.6 });
-  const smoke = Array.from({ length: 12 }, (_, i) => { const s = new THREE.Sprite(smokeMat); volcano.add(s); return { s, k: i / 12 }; });
+  craterGlow.position.set(4.4, 24, -74);
+  craterGlow.scale.setScalar(GLOW);
+  craterGlow.material.fog = false;
+  set.add(craterGlow);
 
   /* Embers rising, and ash coming down. */
   const embers = particles(900, "#ffae4a", 0.14, THREE.AdditiveBlending, r);
@@ -245,7 +148,7 @@ export function dressVolcano(ts) {
   const castAll = () => {
     for (const e of ts.pieces.values()) {
       if (e.casts) continue;
-      e.model.traverse((o) => { if (o.isMesh && !o.userData.tiny) o.castShadow = true; });
+      e.model.traverse((o) => { if (o.isMesh && !o.userData.tiny && !o.material.transparent) o.castShadow = true; });
       e.casts = true;
     }
   };
@@ -264,14 +167,8 @@ export function dressVolcano(ts) {
       lavaMat.uniforms.heat.value = heat;
       if (lavaMaps) { for (const m of lavaMaps) { m.offset.x = t * 0.004; m.offset.y = t * 0.006; } lavaTime.value = t; lava.material.emissiveIntensity = 0.8 + 0.4 * heat + 0.1 * Math.sin(t * 1.3); }
       for (const [i, l] of glows.entries()) l.intensity = (9 + 5 * heat) * (0.85 + 0.15 * Math.sin(t * 2.3 + i * 1.7));
-      slabTop.emissiveIntensity = (0.7 + 0.3 * Math.sin(t * 1.3)) * heat;
-      craterGlow.material.opacity = 0.6 + 0.3 * Math.sin(t * 2) * heat;
-      for (const p of smoke) {
-        const k = (p.k + t * 0.02 * heat) % 1;
-        p.s.position.set(Math.sin(k * 3 + p.k * 9) * 6 + k * 18, 48 + k * 50, Math.cos(p.k * 9) * 4);
-        p.s.scale.setScalar(8 + k * 34);
-        p.s.material.opacity = 0.6 * (1 - k);
-      }
+      world.update(dt);
+      craterGlow.material.opacity = 0.35 + 0.15 * Math.sin(t * 2) * heat;
       embers.step(dt, (f) => { f.y += dt * f.speed * (1 + heat * 0.6); f.x += Math.sin(t + f.ph) * dt * 0.4; if (f.y > 12) f.y -= 13; });
       ash.step(dt, (f) => { f.y -= dt * f.speed * 0.35 * heat; f.x += dt * 0.5; if (f.y < -1) f.y += 13; if (f.x > 20) f.x -= 40; });
       /* Now and then, during the eruption, the rock shakes. */
@@ -289,8 +186,9 @@ export function dressVolcano(ts) {
       intense = on;
       quake = 3;
       heatGoal = on ? 1.8 : 1;
-      skyMood(scene, on ? SKY_ERUPT : SKY, on ? 0.45 : 0.32);
-      scene.fog.density = on ? 0.03 : 0.022;
+      scene.background.set(on ? SKY_ERUPT : SKY);
+      world.set(on ? { far: 1.12, ground: 1.2, tint: "#ffdccb" } : { far: 1.05, ground: 1, tint: "#ffffff" });
+      scene.fog.density = on ? 0.016 : 0.010;
       ash.points.material.opacity = on ? 0.95 : 0.6;
       setWind(true, on ? 0.6 : 0.35);
       ts.setLook?.(on ? ERUPT_LOOK : LOOK);
@@ -307,7 +205,7 @@ export function dressVolcano(ts) {
       playSound("whoom", { volume: 0.9 });
       this.setIntense(true);
       ts.shake = 0.2;
-      await new Promise((res) => ts.tween(1200, (k) => { ts.shake = 0.2 * (1 - k); craterGlow.scale.setScalar(40 + Math.sin(k * Math.PI) * 50); }, () => { ts.shake = 0; res(); }));
+      await new Promise((res) => ts.tween(1200, (k) => { ts.shake = 0.2 * (1 - k); craterGlow.scale.setScalar(GLOW * (1 + Math.sin(k * Math.PI) * 1.6)); }, () => { ts.shake = 0; res(); }));
       await ensureGiant().roar();
       ensureGiant().setRise(1);
       await new Promise((res) => setTimeout(res, 1800));

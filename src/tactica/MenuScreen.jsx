@@ -1,41 +1,33 @@
-import { useEffect, useRef, useState } from "react";
-import * as THREE from "three";
-import { TacticaScene, SET_BOARD } from "./scene";
-import { dressTrashBin } from "./sets/trashBin";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { menuStage, loadWorld } from "./menuStage";
 import { artSettled } from "./sets/art";
 import { BOND_KINDS, KIND_NAMES, LOOKS, MAX_LEVEL, loadBonds, levelsOf, progress } from "./bonds";
-import { Medal, useLostRebuild, useBackLayer, SoundSettings, CogIcon } from "./ui";
+import { Portrait, useLostRebuild, useBackLayer, SoundSettings, ConfirmMovesSetting, CogIcon } from "./ui";
 import { playMusic, stopMusic } from "./sound";
 import { loadSetting } from "../utils/storage";
 import { loadStory, saveStory, bondsOpen, redEyes, isHard, hardLocked, canSwitchHard, setHardSwitch, resetBond } from "./story";
 
-/* Chess Tactica's front screen: the title and the modes over a standoff in
-   the bin. One of your pawns faces the enemy queen, king and knight,
-   huddled together; it swings at them every few seconds while the camera
-   slowly circles. The Bonds page lists how close each kind of character
-   has grown. */
-const PAWN = 28, QUEEN_SQ = 35, KING_SQ = 36, KNIGHT_SQ = 37; // e4 against d5, e5, f5
-const CIRCLE_SPEED = 0.08; // radians per second
-/* The modes, then Exit. Settings is the round button top left; Bonds and,
-   under it, Memories are top right. Settings holds sound, hard mode, and
-   asking the bond question again. Regular Chess opens its own short list:
-   1v1, the bots, or playing yourself. */
+/* Chess Tactica's front screen: your six characters lined up in the world
+   your run has reached (menuStage.js), the title, the Chess Run
+   as the one gold tile, and the other modes under it, each with its character. Bonds,
+   Memories, Settings and Exit are the small row at the bottom. On a wide
+   screen the menu stands on the left and the characters on the right. */
 const MODES = [
-  { id: "run", name: "Rogue Chess Run", piece: 4 },
-  { id: "blitz", name: "Puzzle Rush Tactica", piece: 2 },
-  { id: "regular", name: "Regular Chess", piece: 6 },
-  { id: "tutorial", name: "Tutorial", piece: 1 },
+  { id: "blitz", name: "Puzzle Rush", kind: "knight" },
+  { id: "regular", name: "Regular Chess", kind: "king" },
+  { id: "tutorial", name: "Tutorial", kind: "pawn" },
 ];
+/* Regular Chess opens its own three. */
 const REGULAR = [
-  { id: "versus", name: "1v1", piece: 5 },
-  { id: "bot", name: "Play the bots", piece: 6 },
-  { id: "self", name: "Play with yourself", piece: 1 },
+  { id: "versus", name: "1v1", kind: "queen" },
+  { id: "bot", name: "Play the bots", kind: "rook" },
+  { id: "self", name: "Play with yourself", kind: "bishop" },
 ];
 
 /* Bonds: two links of a chain, one cream, one gold, held together. */
 function BondIcon() {
   return (
-    <svg width="26" height="26" viewBox="0 0 24 24" aria-hidden="true" fill="none" strokeWidth="2.4" strokeLinecap="round">
+    <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true" fill="none" strokeWidth="2.4" strokeLinecap="round">
       <rect x="2.2" y="8.4" width="11.6" height="7.2" rx="3.6" transform="rotate(-35 8 12)" stroke="currentColor" />
       <rect x="10.2" y="8.4" width="11.6" height="7.2" rx="3.6" transform="rotate(-35 16 12)" stroke="var(--tc-gold-hi)" />
     </svg>
@@ -44,7 +36,7 @@ function BondIcon() {
 /* Memories: a ghostly pawn inside an arrow turning back in time. */
 function MemoryIcon() {
   return (
-    <svg width="26" height="26" viewBox="0 0 24 24" aria-hidden="true">
+    <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true">
       <path d="M4.6 12a7.4 7.4 0 1 0 2.2-5.25" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
       <path d="M3.6 3.9v4.2h4.2" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
       <g fill="var(--tc-gold-hi)" opacity="0.8">
@@ -56,13 +48,40 @@ function MemoryIcon() {
   );
 }
 
+function BackIcon() {
+  return <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="var(--tc-gold-hi)" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" /></svg>;
+}
+function ExitIcon() {
+  return (
+    <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true" fill="none" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M10 4h8.5a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H10" stroke="currentColor" />
+      <path d="M14.5 12H4.5M8.5 8l-4 4 4 4" stroke="var(--tc-gold-hi)" />
+    </svg>
+  );
+}
+
+/* Three modes side by side, each behind its character. */
+function Tiles({ modes, best, onPick }) {
+  return (
+    <div className="tc-tiles">
+      {modes.map((m) => (
+        <button key={m.id} type="button" className="tc-tile" onClick={() => onPick(m.id)}>
+          <Portrait kind={m.kind} />
+          <span className="tc-tile-name">{m.name}</span>
+          {m.id === "blitz" && best ? <span className="tc-tile-best">Best {best}</span> : null}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 export default function MenuScreen({ onPick, onExit, onOpening, blitzBest, sweetheart }) {
   const canvasRef = useRef(null);
   const [page, setPage] = useState("modes"); // modes | regular | bonds | settings
   const [story, setStory] = useState(loadStory);
   const change = (next) => setStory(saveStory(next));
   /* The furthest world reached in the run (0 is the bin). */
-  const reached = Number(loadSetting("tacticaRunReached", 0)) || 0;
+  const [reached] = useState(() => Number(loadSetting("tacticaRunReached", 0)) || 0);
   const [confirmReset, setConfirmReset] = useState(false);
   const [creditsOpen, setCreditsOpen] = useState(false);
   /* Settings, Bonds and Regular Chess close with their Back button, a tap
@@ -83,120 +102,88 @@ export default function MenuScreen({ onPick, onExit, onOpening, blitzBest, sweet
   }, []);
 
   /* If the phone drops the 3D, rebuild on a fresh canvas (useLostRebuild). */
-  const sceneRef = useRef(null);
+  const sceneRef = useRef(null), stageRef = useRef(null);
+  const rootRef = useRef(null), titleRef = useRef(null), menuRef = useRef(null);
   const { epoch, onLost } = useLostRebuild(sceneRef);
+  const storyRef = useRef(story);
+  storyRef.current = story;
+  /* The characters show their bonds, and red eyes in hard mode. */
+  const dressCast = () => {
+    sceneRef.current?.setBonds(bondsOpen(storyRef.current) ? levelsOf(bonds) : {});
+    sceneRef.current?.setRedEyes(redEyes(storyRef.current));
+  };
+  /* The characters stand in the part of the screen the menu leaves open. */
+  const frameRef = useRef(null);
+  frameRef.current = () => {
+    const box = rootRef.current?.getBoundingClientRect(), title = titleRef.current?.getBoundingClientRect(), menu = menuRef.current?.getBoundingClientRect();
+    if (!box || !title || !menu || !stageRef.current) return;
+    const wide = menu.right < box.right - box.width * 0.3;
+    stageRef.current.frame(wide
+      ? { left: menu.right - box.left, top: box.height * 0.1, right: box.width - 16, bottom: box.height * 0.92 }
+      : { left: 0, top: title.bottom - box.top, right: box.width, bottom: menu.top - box.top });
+  };
   useEffect(() => {
-    const scene = new TacticaScene(canvasRef.current, {
-      onLost,
-      flipped: false,
-      colors: {
-        light: SET_BOARD.light, dark: SET_BOARD.dark, background: sweetheart ? "#FFF2F6" : "#060507",
-        highlight: "#3EE7F5", target: "#F5D93E", attack: "#F05348", select: "#3EE7F5",
-      },
+    let gone = false;
+    loadWorld(reached).then((dressWorld) => {
+      if (gone) return;
+      stageRef.current = menuStage(canvasRef.current, dressWorld, { sweetheart, onLost });
+      sceneRef.current = stageRef.current.scene;
+      dressCast();
+      frameRef.current();
     });
-    scene.setBonds(bondsOpen(story) ? levelsOf(bonds) : {});
-    scene.setRedEyes(redEyes(story));
-    scene.setPieces([
-      { sq: PAWN, type: 1, white: true },
-      { sq: QUEEN_SQ, type: 5, white: false },
-      { sq: KING_SQ, type: 6, white: false },
-      { sq: KNIGHT_SQ, type: 2, white: false },
-    ]);
-    const bin = dressTrashBin(scene);
-    scene.everyFrame.push((dt) => bin.update(dt));
-    /* Low behind the pawn, looking a little below the group so the scene
-       sits in the top half of the screen, above the buttons. */
-    const middle = scene.worldOf(PAWN).lerp(scene.worldOf(KING_SQ), 0.5);
-    scene.pivot.copy(middle);
-    scene.moveCamera(middle.clone().add(new THREE.Vector3(1.4, 3.1, 4.6)), middle.clone().add(new THREE.Vector3(0, -1.6, 0.4)));
-    const stop = scene.showdown(PAWN, QUEEN_SQ, [QUEEN_SQ, KING_SQ, KNIGHT_SQ]);
-    /* The camera never stops circling, so the menu draws every frame. */
-    scene.continuous = true;
-    if (!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) {
-      scene.everyFrame.push((dt) => scene.spinBy(dt * CIRCLE_SPEED));
-    }
-    sceneRef.current = scene;
-    return () => { stop(); scene.dispose(); sceneRef.current = null; };
+    return () => { gone = true; stageRef.current?.dispose(); stageRef.current = sceneRef.current = null; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [sweetheart, bonds, story, epoch]);
+  }, [sweetheart, reached, epoch]);
+  useEffect(dressCast, [story, bonds]);
+  useLayoutEffect(() => {
+    const watch = new ResizeObserver(() => frameRef.current());
+    watch.observe(rootRef.current);
+    return () => watch.disconnect();
+  }, []);
 
   return (
-    <div className="relative mx-auto w-full max-w-[480px] overflow-hidden" style={{ height: "calc(100dvh - var(--headerH))" }}>
+    <div ref={rootRef} className="tc-front" data-page={page}>
       <canvas key={"canvas" + epoch} ref={canvasRef} className="pointer-events-none absolute inset-0 block size-full" aria-hidden="true" />
-      {/* The title keeps clear of the Bonds button in the corner, shrinking a little on narrow phones. */}
-      <div className="absolute inset-x-0 top-0 bg-gradient-to-b from-black/70 to-transparent px-16 pt-7 pb-14 text-center">
-        <h1 className="tc-title m-0 leading-tight whitespace-nowrap" style={{ fontSize: "clamp(22px, calc((100vw - 136px) / 10), 32px)" }}>Chess Tactica</h1>
-      </div>
-      {/* Settings (sound, hard mode, the bond) behind a cog in the other top corner. */}
-      <button
-        type="button"
-        className="tc-round absolute top-3 left-3 z-10"
-        onClick={() => setPage((p) => (p === "settings" ? "modes" : "settings"))}
-        aria-label="Settings"
-        aria-pressed={page === "settings"}
-        title="Settings"
-      >
-        <CogIcon size={22} />
-      </button>
-      {/* Bonds: a round wood and brass button in the top corner. */}
-      <button
-        type="button"
-        className="tc-round absolute top-3 right-3 z-10"
-        onClick={() => setPage((p) => (p === "bonds" ? "modes" : "bonds"))}
-        aria-label="Bonds"
-        aria-pressed={page === "bonds"}
-        title="Bonds"
-      >
-        <BondIcon />
-      </button>
-      {/* Memories: famous games played with ghost pieces, under Bonds. */}
-      <button
-        type="button"
-        className="tc-round absolute top-16 right-3 z-10"
-        onClick={() => onPick("memories")}
-        aria-label="Memories"
-        title="Memories"
-      >
-        <MemoryIcon />
-      </button>
+      <div className="tc-front-shade" aria-hidden="true" />
+      <h1 ref={titleRef} className="tc-logo" aria-label="Chess Tactica"><span>Chess</span><b>Tactica</b></h1>
       {page !== "modes" && (
         <button type="button" aria-label="Close" tabIndex={-1} className="absolute inset-0 z-[1] block cursor-default appearance-none border-0 bg-transparent p-0" onClick={closePage} />
       )}
-      {page === "modes" ? (
-        <nav aria-label="Tactica modes" className="absolute inset-x-0 bottom-0 flex flex-col gap-2.5 bg-gradient-to-t from-black/90 via-black/65 to-transparent px-4 pt-14 pb-[calc(1rem+env(safe-area-inset-bottom))]">
-          {MODES.map((m) => (
-            <button key={m.id} type="button" className="tc-plank tc-menu" onClick={() => (m.id === "regular" ? setPage("regular") : onPick(m.id))}>
-              <Medal type={m.piece} />
-              <span className="flex flex-1 items-baseline justify-between gap-2">
-                {m.name}
-                {/* Blitz has one length (3 minutes) for now, so its best is just a number. */}
-                {m.id === "blitz" && blitzBest ? <span className="text-sm font-normal tracking-normal text-[var(--tc-cream-dim)]" style={{ fontFamily: "var(--tc-font-body)" }}>Best {blitzBest}</span> : null}
-              </span>
+      {/* The front menu stays in place (unseen) under the other pages, so the
+          characters don't move when one opens. */}
+      <div ref={menuRef} className="tc-front-menu">
+        {page === "regular" ? (
+          <nav aria-label="Regular Chess" className="tc-front-modes">
+            <h2 className="tc-title tc-front-heading">Regular Chess</h2>
+            <Tiles modes={REGULAR} onPick={onPick} />
+          </nav>
+        ) : (
+          <nav aria-label="Tactica modes" className="tc-front-modes">
+            <button type="button" className="tc-tile tc-run" onClick={() => onPick("run")}>
+              <span className="tc-run-cast"><Portrait kind="rook" /><Portrait kind="queen" /><Portrait kind="bishop" /></span>
+              <span className="tc-tile-name">Chess Run</span>
             </button>
-          ))}
-          <button type="button" className="tc-plank tc-menu" onClick={onExit}>
-            <span className="tc-medal" aria-hidden="true">
-              <svg width="18" height="18" viewBox="0 0 24 24"><path fill="#3a1f08" d="M10 4h9a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1h-9v-2h8V6h-8zM9.6 7.6 11 9l-2 2h8v2H9l2 2-1.4 1.4L5.2 12z" /></svg>
-            </span>
-            Exit
-          </button>
-        </nav>
-      ) : page === "regular" ? (
-        <nav aria-label="Regular Chess" className="absolute inset-x-0 bottom-0 z-[2] pointer-events-none [&>*]:pointer-events-auto flex flex-col gap-2.5 bg-gradient-to-t from-black/90 via-black/65 to-transparent px-4 pt-14 pb-[calc(1rem+env(safe-area-inset-bottom))]">
-          <h2 className="tc-title m-0 text-2xl">Regular Chess</h2>
-          {REGULAR.map((m) => (
-            <button key={m.id} type="button" className="tc-plank tc-menu" onClick={() => onPick(m.id)}>
-              <Medal type={m.piece} />
-              {m.name}
-            </button>
-          ))}
-          <button type="button" className="tc-plank tc-center tc-small" onClick={() => setPage("modes")}>Back</button>
-        </nav>
-      ) : page === "settings" ? (
-        <section aria-labelledby="tacticaSettingsTitle" className="absolute inset-x-0 bottom-0 z-[2] pointer-events-none [&>*]:pointer-events-auto flex max-h-[82%] flex-col gap-3 overflow-y-auto bg-gradient-to-t from-black/95 via-black/80 to-transparent px-4 pt-16 pb-[calc(1rem+env(safe-area-inset-bottom))]">
+            <Tiles modes={MODES} best={blitzBest} onPick={(id) => (id === "regular" ? setPage("regular") : onPick(id))} />
+          </nav>
+        )}
+        <div className="tc-dock">
+          {page === "regular" ? <button type="button" onClick={closePage}><BackIcon />Back</button> : (
+            <>
+              <button type="button" onClick={() => setPage("bonds")}><BondIcon />Bonds</button>
+              {/* Memories: famous games played with ghost pieces. */}
+              <button type="button" onClick={() => onPick("memories")}><MemoryIcon />Memories</button>
+              <button type="button" onClick={() => setPage("settings")}><CogIcon size={24} />Settings</button>
+              <button type="button" onClick={onExit}><ExitIcon />Exit</button>
+            </>
+          )}
+        </div>
+      </div>
+      {page === "settings" ? (
+        <section aria-labelledby="tacticaSettingsTitle" className="tc-sheet">
           <h2 id="tacticaSettingsTitle" className="tc-title m-0 text-2xl">Settings</h2>
           <div className="tc-panel flex flex-col gap-4 p-4">
             <SoundSettings />
+            <ConfirmMovesSetting />
             <div className="flex flex-col gap-1.5">
               <div className="flex items-center justify-between gap-3">
                 <span className="tc-display text-sm">Hard mode</span>
@@ -234,10 +221,7 @@ export default function MenuScreen({ onPick, onExit, onOpening, blitzBest, sweet
             <div className="flex flex-col gap-1.5">
               <button type="button" className="tc-link self-start" aria-expanded={creditsOpen} aria-controls="tacticaCredits" onClick={() => setCreditsOpen((o) => !o)}>{creditsOpen ? "Hide credits" : "Credits"}</button>
               {creditsOpen && <p id="tacticaCredits" className="m-0 text-xs text-[var(--tc-cream-dim)]">
-                Polar bear model: &ldquo;Polar Bear&rdquo; by kenchoo (Sketchfab), CC BY 4.0, mouth added.
-                Pizza monster&apos;s slice: &ldquo;Pizza&rdquo; by gatoperdido (Sketchfab), CC BY 4.0, face added.
-                Demon lord: &ldquo;Demon Lord &ndash; Ember-Cracked Corrupted Armor&rdquo; by Pigcraft (Sketchfab), CC BY 4.0, simplified.
-                Fire dragon: &ldquo;Dragon Rigged&rdquo; by na3ee1 (Poly Pizza), CC BY 4.0, recoloured and animated.
+                Characters and bosses: made for this game.
                 Textures, skies and props: Poly Haven and ambientCG, public domain.
                 Music: &ldquo;Woodland Fantasy&rdquo;, &ldquo;Wasteland Overdrive&rdquo;, &ldquo;Snowland&rdquo;, &ldquo;Dark Descent (Extended Cut)&rdquo;, &ldquo;Blackmoor Colossus&rdquo; and &ldquo;Welcome to Com-Mecha&rdquo; by Matthew Pablo (www.matthewpablo.com), CC BY 3.0, re-encoded smaller; &ldquo;Imminent Threat&rdquo; by Matthew Pablo, CC BY-SA 3.0, cut to its action part (the cut is CC BY-SA 3.0 too); &ldquo;HellDrake&rdquo; by Centurion_of_war, CC BY 4.0; &ldquo;Unfriendly Fire&rdquo; (electronic and orchestral), &ldquo;Deus Ex Tempus&rdquo; and &ldquo;Taking Poison&rdquo; by Trevor Lentz, CC BY-SA 3.0; &ldquo;The Boss Approaches&rdquo; by Umplix, CC0, outro trimmed. All from OpenGameArt.org.
               </p>}
@@ -245,19 +229,19 @@ export default function MenuScreen({ onPick, onExit, onOpening, blitzBest, sweet
           </div>
           <button type="button" className="tc-plank tc-center tc-small" onClick={closePage}>Back</button>
         </section>
-      ) : (
-        <section aria-labelledby="tacticaBondsTitle" className="absolute inset-x-0 bottom-0 z-[2] pointer-events-none [&>*]:pointer-events-auto flex max-h-[78%] flex-col gap-3 overflow-y-auto bg-gradient-to-t from-black/95 via-black/80 to-transparent px-4 pt-16 pb-[calc(1.25rem+env(safe-area-inset-bottom))]">
+      ) : page === "bonds" ? (
+        <section aria-labelledby="tacticaBondsTitle" className="tc-sheet">
           <div>
             <h2 id="tacticaBondsTitle" className="tc-title m-0 text-2xl">Bonds</h2>
             <p className="m-0 mt-1 text-sm text-[var(--tc-cream-dim)]">Every correct puzzle move grows that character&apos;s bond. Captures and finishing moves grow it more.</p>
           </div>
           <ul className="tc-panel m-0 flex list-none flex-col gap-3 p-4">
-            {BOND_KINDS.map((kind, i) => {
+            {BOND_KINDS.map((kind) => {
               const { level, into, need } = progress(bonds[kind] ?? 0);
               const maxed = level >= MAX_LEVEL;
               return (
                 <li key={kind} className="flex items-center gap-3">
-                  <Medal type={i + 1} />
+                  <Portrait kind={kind} />
                   <div className="flex min-w-0 flex-1 flex-col gap-1">
                     <div className="flex items-baseline justify-between gap-2">
                       <span className="tc-display text-sm">{KIND_NAMES[kind]}</span>
@@ -281,9 +265,9 @@ export default function MenuScreen({ onPick, onExit, onOpening, blitzBest, sweet
               );
             })}
           </ul>
-          <button type="button" className="tc-plank tc-center tc-small" onClick={() => setPage("modes")}>Back</button>
+          <button type="button" className="tc-plank tc-center tc-small" onClick={closePage}>Back</button>
         </section>
-      )}
+      ) : null}
     </div>
   );
 }

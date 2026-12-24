@@ -1,5 +1,7 @@
 import { Component, useEffect, useRef, useState } from "react";
 import { savedLiveMatch } from "../pvp/savedMatch";
+import { pendingInvite } from "../utils/invite";
+import { restoredSeat } from "../utils/lobby";
 import { useNoZoom } from "../hooks/useNoZoom";
 import { backLayer } from "./ui";
 import { loadSetting, saveSetting } from "../utils/storage";
@@ -64,8 +66,9 @@ export default function TacticaPage(props) {
 }
 
 function TacticaPageInner({ pieceImgSrc, sweetheart, player, start = null, onExit, onLeaderboard = null, onRegisterBack = null }) {
-  /* A 1v1 game still on (a refresh mid-game) goes straight back to it. */
-  const [screen, setScreen] = useState(() => (savedLiveMatch("tacticaPvpActive", "tacticaPvpMatch") ? "versus" : start ?? (loadStory().seen ? "menu" : "opening")));
+  /* A 1v1 game still on (a refresh mid-game) goes straight back to it, and
+     so does a friend's invite, or one of mine still open. */
+  const [screen, setScreen] = useState(() => (savedLiveMatch("tacticaPvpActive", "tacticaPvpMatch") || pendingInvite("tactica") || restoredSeat(loadSetting("tacticaPvpActiveSeat", null)) ? "versus" : start ?? (loadStory().seen ? "menu" : "opening")));
   /* Whether the opening on screen is a rewatch (where Skip leads). */
   const [rewatch] = useState(() => loadStory().seen);
   /* Every change of mode goes through the loading screen (TacticaLoading). */
@@ -102,8 +105,8 @@ function TacticaPageInner({ pieceImgSrc, sweetheart, player, start = null, onExi
     unlock();
     const button = e.target.closest?.("button");
     if (!button || button.disabled) return;
-    if (button.classList.contains("tc-brass")) play("brass", { volume: 0.7 });
-    else if (button.classList.contains("tc-plank") || button.classList.contains("tc-round")) play("plank", { volume: 0.35 });
+    if (button.matches(".tc-brass, .tc-run")) play("brass", { volume: 0.7 });
+    else if (button.matches(".tc-plank, .tc-round, .tc-tile, .tc-dock button")) play("plank", { volume: 0.35 });
     else if (button.classList.contains("tc-frame")) play("tap", { volume: 0.4 });
   };
 

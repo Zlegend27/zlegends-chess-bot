@@ -24,7 +24,11 @@ import tailwindcss from '@tailwindcss/vite';
 export default defineConfig({
   /* The build's date and time, sent with crash reports and events so a
      problem can be tied to the version that had it. */
-  define: { __APP_VERSION__: JSON.stringify(new Date().toISOString().slice(0, 16)) },
+  define: {
+    __APP_VERSION__: JSON.stringify(new Date().toISOString().slice(0, 16)),
+    /* A Vercel test link, not the live site (see tactica/practiceRoom.js). */
+    __TEST_LINK__: JSON.stringify(process.env.VERCEL_ENV === "preview"),
+  },
   build: {
     /* dist/.vite/manifest.json: which files each page's code is in, so
        scripts/prerender.mjs can have every page start downloading its own
@@ -103,7 +107,7 @@ export default defineConfig({
                with the server one by one on every visit before a scene
                shows. Shown from the cache, refreshed behind, so a changed
                file appears on the visit after. */
-            urlPattern: ({ url, sameOrigin }) => sameOrigin && /^\/tactica\/(env|models|music|sfx)\//.test(url.pathname),
+            urlPattern: ({ url, sameOrigin }) => sameOrigin && /^\/tactica\/(env|models|worlds|bosses|portraits|music|sfx|pieces\.glb)/.test(url.pathname),
             handler: 'StaleWhileRevalidate',
             options: {
               cacheName: 'tactica-art',

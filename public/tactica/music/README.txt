@@ -9,7 +9,7 @@ FLOOR_MUSIC in src/tactica/worlds.js.
 Menu and Tutorial
   menu.mp3           "Woodland Fantasy", Matthew Pablo, CC BY 3.0
 
-Rogue Chess Run (calm = floors 1-5 of a world, intense = after the omen)
+Chess Run (calm = floors 1-5 of a world, intense = after the omen)
   bin.mp3            "Wasteland Overdrive" (no choir, looped), Matthew Pablo, CC BY 3.0
   bin-intense.mp3    "Wasteland Overdrive" (looped), Matthew Pablo, CC BY 3.0
   boss-bin.mp3       the pizza monster: "Dark Descent (Extended Cut)", Matthew Pablo, CC BY 3.0

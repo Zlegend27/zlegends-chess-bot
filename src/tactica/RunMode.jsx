@@ -7,7 +7,7 @@ import { judgePuzzleMove } from "../utils/puzzleSession";
 import { TacticaScene, SET_BOARD } from "./scene";
 import { dressTrashBin, placeEscapeProps } from "./sets/trashBin";
 import { artSettled } from "./sets/art";
-import { BrassButton, MapButton, MenuButton, useViewSource, LearnHints, useLostRebuild, useBackLayer, useHeldTap, SettingsPlank, InGameSettings, PromotionPicker } from "./ui";
+import { BrassButton, MapButton, MenuButton, useViewSource, LearnHints, useLostRebuild, useBackLayer, useHeldTap, SettingsPlank, InGameSettings, PromotionPicker, ConfirmMovesSetting, confirmMoves } from "./ui";
 import { play as playSound, buzz, setScore as setMusicMood, playMusic, stopMusic, preloadMusic, prepareMusic, duckMusic, muffleMusic, musicNow } from "./sound";
 import { track, flushEvents } from "../utils/track";
 import { makeEscape, movesOf, apply, escaped, strikerOf, piecesOf, fenOf, escapeClock, closeRing, outerRing, ringSquares, allStuck } from "./escape";
@@ -24,13 +24,28 @@ import {
 import { loadStory, saveStory, isHard, beatStory } from "./story";
 import { WORLDS, FLOORS_PER_WORLD, BOSS_STORY, WORLD_STORY, LAST_FLOOR, worldIndex, worldOf, floorInWorld, firstFloorOf, isWorldStart, isBossFloor, isSnowFloor, isIntense, isIntensify, floorTrack, TRACK_START } from "./worlds";
 import { levelsOf, loadBonds, recordMove, levelUpText, applyStory } from "./bonds";
-import { poolNear, expandPuzzle, warmPool } from "./puzzlePool";
+import { poolNear, expandPuzzle, warmPool, showyRows } from "./puzzlePool";
+import { ideasOf, tally, whyWrong } from "./tactics";
 
 /* How much of each move's animation the floor clock still counts (see
    pauseTimer in RunMode). */
 const ANIMATION_GRACE_MS = 1000;
+/* The breath before the enemy answers a good move, and how long the pieces
+   take to go back after a wrong one. */
+const REPLY_PAUSE_MS = 160, RESET_MS = 400;
+/* One tap plays a move, and for this long after it the move can be taken
+   back. Nothing in that time says whether it was right, so an undo is only
+   ever for a finger that slipped. Tapping the same square again skips the
+   rest of it. */
+const UNDO_MS = 750, UNDO_BACK_MS = 220;
+/* How long a note stays, and how long one that explains something does. */
+const NOTE_MS = 1600, WHY_MS = 3600;
+/* The red flash of a hit: short, so it never covers the board being read. */
+const HURT_MS = 800;
+/* How long the card of tactics stays between two floors, unless tapped. */
+const FLOOR_CARD_MS = 2400;
 
-/* The Rogue Chess Run: forty floors across four worlds (worlds.js), and
+/* The Chess Run: forty floors across four worlds (worlds.js), and
    then the run is won. Each floor is a battle of a few real puzzles
    (phases), played as one colour, with one shared health bar for the whole
    run. A world's last floor can be a boss floor: one long puzzle. A run
@@ -44,8 +59,11 @@ const ANIMATION_GRACE_MS = 1000;
    past guards that strike anyone ending a move where they attack. Escaping
    heals 25%; not escaping costs nothing but the heal. Puzzles you've seen
    in recent runs come last, so runs don't repeat.
-   Same controls as the tutorial: tap a character, tap a glowing square to
-   see the move, tap it again to play it; dragging plays at once. */
+   Controls: tap a character, tap a glowing square and it moves, with a
+   moment to undo (UNDO_MS); dragging plays at once. "Tap twice to move" in
+   Settings brings back the tutorial's preview tap.
+   Floor 1 teaches: a first run opens on one guided capture with no clock,
+   and a mistake there brings the marker, then the arrow (see `coach`). */
 const KNIGHT = 2, QUEEN = 5;
 /* What closes in on a bonus escape floor, by world. */
 const CLOSES_IN = { bin: "garbage", ice: "ice", volcano: "rock", demon: "dark" };
@@ -94,18 +112,36 @@ function SparkBurst() {
   );
 }
 
-/** How the run went, in four numbers. */
+/** The tactics used on a floor, or in a whole run: each with how many times
+ *  and, unless `brief`, what it means. */
+function TacticsUsed({ ideas, brief = false }) {
+  return (
+    <ul className={"m-0 list-none p-0 " + (brief ? "flex flex-wrap justify-center gap-x-3 gap-y-1" : "flex flex-col gap-1.5")}>
+      {ideas.map((x) => (
+        <li key={x.id} className={brief ? "text-sm" : "text-left text-sm"}>
+          <span className="tc-display text-[var(--tc-gold-hi)]">{x.name}{x.n > 1 ? ` ×${x.n}` : ""}</span>
+          {!brief && <span className="block text-[var(--tc-cream-dim)]">{x.text}</span>}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** How the run went, in numbers, and the tactics it was won with. */
 function RunSummary({ run, hard }) {
   const mins = Math.max(0, Math.round((Date.now() - (run.startedAt ?? Date.now())) / 60000));
   const items = [
     [run.cleared ?? 0, (run.cleared ?? 0) === 1 ? "floor cleared" : "floors cleared"],
     [run.bosses ?? 0, (run.bosses ?? 0) === 1 ? "boss beaten" : "bosses beaten"],
+    [run.bestStreak ?? 0, "best streak"],
     [run.wrong ?? 0, (run.wrong ?? 0) === 1 ? "mistake" : "mistakes"],
+    [run.solved ?? 0, (run.solved ?? 0) === 1 ? "puzzle solved" : "puzzles solved"],
     [mins < 1 ? "<1" : mins, mins === 1 ? "minute" : "minutes"],
   ];
+  const ideas = tally(run.ideas ?? []).filter((x) => x.id !== "strong").sort((a, b) => b.n - a.n).slice(0, 3);
   return (
     <div className="flex flex-col items-center gap-2">
-      <ul className="tc-panel m-0 grid list-none grid-cols-2 gap-x-6 gap-y-2 px-5 py-3">
+      <ul className="tc-panel m-0 grid list-none grid-cols-3 gap-x-5 gap-y-2 px-5 py-3">
         {items.map(([n, label]) => (
           <li key={label} className="flex flex-col items-center">
             <span className="tc-display text-2xl">{n}</span>
@@ -113,6 +149,7 @@ function RunSummary({ run, hard }) {
           </li>
         ))}
       </ul>
+      {ideas.length > 0 && <TacticsUsed ideas={ideas} brief />}
       {hard && <span className="tc-label" style={{ color: "var(--tc-danger)" }}>Hard mode</span>}
     </div>
   );
@@ -202,10 +239,30 @@ export default function RunMode({ pieceImgSrc, sweetheart, best, onBest, display
   const [view, setView] = useState("board");
   const [busy, setBusy] = useState(false);
   const [timeLeft, setTimeLeft] = useState(0);
-  const [banner, setBanner] = useState(null); // { text, kind, id }
+  const [banner, setBanner] = useState(null); // { text, kind, id, sub, ms }
+  /* Right moves in a row, without a mistake or a rush. */
+  const [streak, setStreak] = useState(0);
+  const streakRef = useRef(0);
+  const setStreakTo = (n) => { streakRef.current = n; setStreak(n); runRef.current.bestStreak = Math.max(runRef.current.bestStreak ?? 0, n); };
+  /* Wrong moves on the current move of the puzzle: on floor 1 they bring help. */
+  const [misses, setMisses] = useState(0);
+  /* The guided first move of a first run is still to be made. */
+  const [guided, setGuided] = useState(false);
+  const [firstRun, setFirstRun] = useState(() => !best && !loadSetting("tacticaRunGuided", false));
+  /* The move just played can still be taken back: { to, done } while it can. */
+  const undoRef = useRef(null);
+  const [undoId, setUndoId] = useState(null);
+  /* The tactics of the floor just cleared, on screen between floors. */
+  const [floorCard, setFloorCard] = useState(null);
+  const floorCardRef = useRef(null);
   const [choices, setChoices] = useState(null);
   const [curse, setCurse] = useState(null);
   const [hurt, setHurt] = useState(0);
+  useEffect(() => {
+    if (!hurt) return undefined;
+    const t = setTimeout(() => setHurt(0), HURT_MS);
+    return () => clearTimeout(t);
+  }, [hurt]);
   /* Whether the run that just ended beat the best, worked out before the
      best is updated. */
   const [newBest, setNewBest] = useState(false);
@@ -240,6 +297,11 @@ export default function RunMode({ pieceImgSrc, sweetheart, best, onBest, display
   const targets = escape ? escapeMoves.map((m) => m.to) : [...new Set(movesFrom.map((m) => sqOf(mTo(m))))];
   const captures = escape ? escapeMoves.filter((m) => m.capture).map((m) => m.to) : targets.filter((sq) => eng.pieceAt(sq) !== EMPTY);
   const canMove = stage === "playing" && view === "close" && !busy;
+  /* Help on floor 1: the guided first move shows the whole move, and so does
+     a second mistake on the same move; one mistake marks the character. */
+  const coachMove = !escape && puzzle && stage === "playing" && !busy && floor === 1 && (guided || misses > 0)
+    ? legal.find((m) => eng.sanOf(m) === puzzle.moves[played.length]) : null;
+  const coach = coachMove ? { from: sqOf(mFrom(coachMove)), to: sqOf(mTo(coachMove)), arrow: guided || misses > 1 } : null;
   const mapLocked = effect?.id === "nomap";
 
   const piecesNow = () => {
@@ -251,10 +313,10 @@ export default function RunMode({ pieceImgSrc, sweetheart, best, onBest, display
     return list;
   };
 
-  const say = (text, kind = "info") => setBanner({ text, kind, id: Math.random() });
+  const say = (text, kind = "info", { sub = null, ms = NOTE_MS } = {}) => setBanner({ text, kind, sub, ms, id: Math.random() });
   useEffect(() => {
     if (!banner) return;
-    const t = setTimeout(() => setBanner(null), 1600);
+    const t = setTimeout(() => setBanner(null), banner.ms);
     return () => clearTimeout(t);
   }, [banner]);
 
@@ -329,10 +391,10 @@ export default function RunMode({ pieceImgSrc, sweetheart, best, onBest, display
        at the board on the tenth. (The omen moves them itself.) */
     if (stage !== "omen") set.setBoss(!live ? 0 : isBossFloor(floor) ? 2 : w === 0 ? (floorInWorld(floor) === 9 ? 1 : 0) : isIntense(floor) ? 1 : 0);
     /* With the boss over the board, the whole-board view makes room for him. */
-    sceneRef.current?.setBossRoom(live && isBossFloor(floor) && w > 0 ? 1 : 0);
+    sceneRef.current?.setBossRoom(live && isBossFloor(floor) ? 1 : 0);
   }, [floor, stage, setKind, setReady]);
   /* For checking a floor while building: jump straight to it. */
-  if (import.meta.env.DEV) window.__run = { floor: (f) => { runIdRef.current++; usedRef.current = new Set(); runRef.current = { from: f, wrong: 0, rushes: 0, cleared: 0, bosses: 0, startedAt: Date.now() }; setHealth(START_HEALTH); beginFloor(f, null); }, bin: () => binRef.current, scene: () => sceneRef.current, eng, puzzle, played, state: { stage, busy: busyRef.current }, tap: (sq) => tapRef.current?.(sq), lose: () => endRunRef.current?.("lost"), clear: () => nextRef.current?.() };
+  if (import.meta.env.DEV) window.__run = { floor: (f) => { runIdRef.current++; usedRef.current = new Set(); runRef.current = { from: f, wrong: 0, rushes: 0, cleared: 0, bosses: 0, solved: 0, undos: 0, ideas: [], startedAt: Date.now() }; setHealth(START_HEALTH); beginFloor(f, null); }, bin: () => binRef.current, scene: () => sceneRef.current, eng, puzzle, played, state: { stage, busy: busyRef.current }, tap: (sq) => tapRef.current?.(sq), lose: () => endRunRef.current?.("lost"), clear: () => nextRef.current?.() };
   /** The bin's boss, if this is his floor. */
   const bossOn = (f) => (isBossFloor(f) ? binRef.current?.monster ?? null : null);
   /** Shows a boss's card and waits for Continue. */
@@ -461,6 +523,8 @@ export default function RunMode({ pieceImgSrc, sweetheart, best, onBest, display
     clearTimeout(t.graceTimer);
     t.graceTimer = null;
     if (t.running) return;
+    /* The guided first move has no clock. */
+    if (runRef.current.guided) return;
     /* Paused: an animation finishing behind the pause screen doesn't start
        the clock; Resume does. */
     if (pausedRef.current) { pausedWasRunning.current = true; return; }
@@ -505,9 +569,15 @@ export default function RunMode({ pieceImgSrc, sweetheart, best, onBest, display
   }, [view, selected, played, stage, puzzle, busy, escape, dragging]);
   useEffect(() => {
     const show = stage === "playing" && view === "close" && !busy;
-    sceneRef.current?.setMarks(show ? { selected, held: true, ghost: dragging, targets, chosen, captures, confirm: true } : {});
+    sceneRef.current?.setMarks(show ? { selected, held: true, ghost: dragging, targets, chosen, captures, confirm: true } : coach ? { selected: coach.from } : {});
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [view, selected, chosen, played, stage, puzzle, busy, escape, dragging]);
+  }, [view, selected, chosen, played, stage, puzzle, busy, escape, dragging, coach?.from]);
+  const hinted = useRef(false);
+  useEffect(() => {
+    if (!coach?.arrow && !hinted.current) return;
+    hinted.current = !!coach?.arrow;
+    sceneRef.current?.setHints(coach?.arrow ? [{ from: coach.from, to: coach.to, color: "#3FE07A" }] : []);
+  }, [coach?.from, coach?.to, coach?.arrow, epoch, setKind]);
 
   useEffect(() => { warmUpStockfish(); }, []);
 
@@ -540,12 +610,15 @@ export default function RunMode({ pieceImgSrc, sweetheart, best, onBest, display
   /* ---- Run flow ---- */
   /** Starts a run at the first floor of world `from` (0 is the bin, a full
    *  run from floor 1). */
-  const startRun = (from = 0, { at = null } = {}) => {
+  const startRun = (from = 0, { at = null, guide = firstRun } = {}) => {
     runIdRef.current++;
     usedRef.current = new Set();
     /* A boss preview (`at`, the creator's boss viewer) starts on that floor
        and keeps nothing. */
-    runRef.current = { from: at ?? firstFloorOf(from), preview: at != null, wrong: 0, rushes: 0, cleared: 0, bosses: 0, startedAt: Date.now() };
+    runRef.current = { from: at ?? firstFloorOf(from), preview: at != null, wrong: 0, rushes: 0, cleared: 0, bosses: 0, solved: 0, undos: 0, bestStreak: 0, ideas: [], startedAt: Date.now() };
+    setStreakTo(0);
+    setGuided(guide && from === 0 && at == null);
+    runRef.current.guided = guide && from === 0 && at == null;
     setEnding(null);
     setHealth(START_HEALTH);
     setEffect(null);
@@ -559,9 +632,12 @@ export default function RunMode({ pieceImgSrc, sweetheart, best, onBest, display
     setBossIn(false);
     commandsRef.current = 0;
     /* Where this floor started, for the per-floor tuning numbers. */
+    runRef.current.floorIdeas = [];
     runRef.current.floorStart = { at: Date.now(), wrong: runRef.current.wrong, rushes: runRef.current.rushes, health: healthRef.current };
     /* Reaching a new world unlocks starting there. */
     if (!preview() && worldIndex(f) > reached) { setReached(worldIndex(f)); saveSetting("tacticaRunReached", worldIndex(f)); noteTacticaChange(); }
+    /* A first run goes straight to the board: the world's card can wait. */
+    if (f === 1 && runRef.current.guided) { startBattle(f, eff); return; }
     if (isStoryFloor(f)) {
       /* A story floor ends any reward or challenge. */
       setEffect(null);
@@ -625,7 +701,9 @@ export default function RunMode({ pieceImgSrc, sweetheart, best, onBest, display
   const pickFor = async (f, phaseIndex, eff, s = null) => {
     const rating = ratingFor(f, phaseIndex, eff) + (hard ? HARD_MODE_RATING : 0);
     const options = { seen: seenRef.current, maxPlies: maxPliesFor(f), minPlies: minPliesFor(f) };
-    const big = await poolNear(rating);
+    let big = await poolNear(rating);
+    /* A run opens with a show: a capture that is also checkmate. */
+    if (f === 1 && phaseIndex === 0 && !hard) { const showy = showyRows(big.filter((r) => !usedRef.current.has(r.id) && !seenRef.current.includes(r.id))); if (showy.length) big = showy; }
     let p = null;
     for (let tries = 0; big.length && !p && tries < 4; tries++) {
       const row = pickPuzzle(big, rating, usedRef.current, s, Math.random, options);
@@ -695,6 +773,7 @@ export default function RunMode({ pieceImgSrc, sweetheart, best, onBest, display
     setPuzzle(p);
     setPlayed([]);
     setChosen(null);
+    setMisses(0);
     setSelectedIdx(0);
     setPhase(index);
     const startView = eff?.id === "nomap" ? "close" : "board";
@@ -747,10 +826,20 @@ export default function RunMode({ pieceImgSrc, sweetheart, best, onBest, display
     resumeTimer();
   };
 
+  /** Shows the tactics of the floor just cleared until it's tapped away or
+   *  has been up long enough to read. */
+  const showFloorCard = (ideas) => new Promise((resolve) => {
+    const done = () => { clearTimeout(timer); floorCardRef.current = null; setFloorCard(null); resolve(); };
+    const timer = setTimeout(done, FLOOR_CARD_MS);
+    floorCardRef.current = done;
+    setFloorCard({ floor, ideas });
+  });
+
   const nextAfterPhase = async () => {
     if (phase + 1 < phases) {
       playSound("chime", { volume: 0.8 });
-      say("Phase cleared", "good");
+      say(runRef.current.guided ? "That's how it's done. Now you try one" : "Phase cleared", "good");
+      runRef.current.guided = false;
       const run = runIdRef.current;
       await wait(500);
       if (run !== runIdRef.current) return;
@@ -804,8 +893,15 @@ export default function RunMode({ pieceImgSrc, sweetheart, best, onBest, display
       setEffect(eff);
     }
     const run = runIdRef.current;
+    /* The tactics used: on the reward screen if one comes next, or else on a
+       card of their own. */
+    const choosing = !eff && effectFloors(floor) > 0 && !isBonusAfter(floor);
     await wait(900);
     if (run !== runIdRef.current) return;
+    if (!choosing && floor < LAST_FLOOR && runRef.current.floorIdeas.length) {
+      await showFloorCard(tally(runRef.current.floorIdeas));
+      if (run !== runIdRef.current) return;
+    }
     /* The last floor: the run is won. */
     if (floor >= LAST_FLOOR) { if (!preview()) saveStory(beatStory(loadStory())); setStage("ending"); return; }
     const proceed = () => {
@@ -847,6 +943,8 @@ export default function RunMode({ pieceImgSrc, sweetheart, best, onBest, display
   const nextRef = useRef(null);
   const endRun = (how = "lost") => {
     runIdRef.current++;
+    undoRef.current?.done(true);
+    floorCardRef.current?.();
     busyRef.current = false;
     setBusy(false);
     pauseTimer();
@@ -904,7 +1002,7 @@ export default function RunMode({ pieceImgSrc, sweetheart, best, onBest, display
     trackFloor("left");
     track("tactica_run_end", {
       score, floor, world: worldOf(floor).id, from: r.from, how: "left", health: healthRef.current, hard,
-      wrong: r.wrong, rushes: r.rushes, challenge: effect?.kind === "challenge" ? effect.id : null,
+      wrong: r.wrong, rushes: r.rushes, streak: r.bestStreak, undos: r.undos, challenge: effect?.kind === "challenge" ? effect.id : null,
     });
     flushEvents();
   };
@@ -920,17 +1018,18 @@ export default function RunMode({ pieceImgSrc, sweetheart, best, onBest, display
     if (ending !== "won") trackFloor(ending ?? "ended");
     if (!runRef.current.preview) track("tactica_run_end", {
       score, floor, world: worldOf(floor).id, from: runRef.current.from, how: ending, health: healthRef.current, hard,
-      wrong: runRef.current.wrong, rushes: runRef.current.rushes, challenge: effect?.kind === "challenge" ? effect.id : null,
+      wrong: runRef.current.wrong, rushes: runRef.current.rushes, streak: runRef.current.bestStreak, undos: runRef.current.undos, challenge: effect?.kind === "challenge" ? effect.id : null,
     });
     if (beat) onBest(score);
-    /* Full runs go on the Rogue Chess Run leaderboard. */
+    /* Full runs go on the Chess Run leaderboard. */
     /* A run paused more than once doesn't go on the leaderboard. */
     if (fullRun && score > 0 && (runRef.current.pauses ?? 0) <= 1) submitRunScore({ score, floor, won: ending === "won", hard, displayName });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [stage]);
 
   /* ---- Moves ---- */
-  const animate = async (move) => {
+  /** Plays a move on screen only; landMove then makes it real. */
+  const showMove = async (move, weight = null) => {
     const scene = sceneRef.current;
     const from = sqOf(mFrom(move)), to = sqOf(mTo(move));
     const captured = eng.pieceAt(to) !== EMPTY ? to : null;
@@ -944,27 +1043,74 @@ export default function RunMode({ pieceImgSrc, sweetheart, best, onBest, display
       if (run !== runIdRef.current) return null;
       boss.carry(arm, scene.worldOf(to), 420, { small, attack: captured != null });
     }
-    await scene?.animateMove(from, to, { knight, captured, follow: Math.sign(eng.pieceAt(from)) !== side, pace });
+    await scene?.animateMove(from, to, { knight, captured, follow: Math.sign(eng.pieceAt(from)) !== side, pace, weight });
     boss?.rest();
-    /* Quit (and maybe a new run started) while it played: the board is no
-       longer the one this move belongs to. */
-    if (run !== runIdRef.current) return null;
+    return { from, to, captured };
+  };
+  /** The move, once it has been shown: made on the board, with the checked
+   *  king's fright. */
+  const landMove = async (move, shown) => {
+    const scene = sceneRef.current, run = runIdRef.current;
+    const { from, to, captured } = shown;
     eng.make(move);
     scene?.syncPieces(piecesNow());
     /* Check: the king's moment of fear. */
-    if (eng.inCheckNow() && eng.legalMoves().length) await scene?.kingScare(kingSquare(eng), to);
+    if (eng.inCheckNow() && eng.legalMoves().length) await scene?.kingScare(kingSquare(eng), to, { quick: captured != null });
     if (run !== runIdRef.current) return null;
     return { from, to, captured };
   };
+  const animate = async (move, weight = null) => {
+    const run = runIdRef.current;
+    const shown = await showMove(move, weight);
+    /* Quit (and maybe a new run started) while it played: the board is no
+       longer the one this move belongs to. */
+    if (run !== runIdRef.current || !shown) return null;
+    return landMove(move, shown);
+  };
 
-  /** The enemy's best answer to a wrong move, searched by Stockfish in its
-   *  worker so the game keeps running smoothly; the built-in engine is the
+  /** Waits for a move to finish showing (`shown`) and, with `undoable`, for
+   *  the moment in which it can be taken back. True if the move stands. Taken
+   *  back, the characters return to `home` and the clock runs on. */
+  const stands = async (shown, to, undoable, home) => {
+    if (!undoable) { await shown; return true; }
+    const decided = new Promise((resolve) => {
+      const me = { to, done: (keep) => {
+        if (undoRef.current !== me) return;
+        clearTimeout(timer);
+        undoRef.current = null;
+        setUndoId(null);
+        resolve(keep);
+      } };
+      const timer = setTimeout(() => me.done(true), UNDO_MS);
+      undoRef.current = me;
+      setUndoId(Math.random());
+    });
+    const run = runIdRef.current;
+    const kept = await Promise.race([Promise.all([shown, decided]).then(([, keep]) => keep), decided.then((keep) => (keep ? new Promise(() => {}) : false))]);
+    if (kept || run !== runIdRef.current) return true;
+    runRef.current.undos++;
+    playSound("swish", { volume: 0.5, rate: 0.8 });
+    await sceneRef.current?.regroupTo(home, UNDO_BACK_MS);
+    if (run === runIdRef.current) resumeTimer();
+    return false;
+  };
+
+  /** Starts the search for the enemy's best answer to a wrong move while that
+   *  move is still playing out, so the punishment follows straight on.
+   *  Stockfish runs in its worker, so the game keeps running smoothly. */
+  const lookForReply = (move) => {
+    eng.make(move);
+    const fen = eng.fen();
+    eng.unmake();
+    /* Never wait on it for long: a stuck engine falls back too. */
+    return Promise.race([stockfishBestMove(fen, 2600, 300), wait(2500).then(() => ({ uci: null }))]).catch(() => ({ uci: null }));
+  };
+  /** The answer found, on the board as it is now; the built-in engine is the
    *  fallback if Stockfish can't answer. */
-  const punishingReply = async () => {
+  const punishingReply = async (looking) => {
     const fen = eng.fen();
     try {
-      /* Never wait on it for long: a stuck engine falls back too. */
-      const { uci } = await Promise.race([stockfishBestMove(fen, 2600, 300), wait(2500).then(() => ({ uci: null }))]);
+      const { uci } = await looking;
       const move = uci ? eng.moveFromUci(uci) : null;
       if (move) return move;
     } catch { /* fall back below */ }
@@ -1049,7 +1195,7 @@ export default function RunMode({ pieceImgSrc, sweetheart, best, onBest, display
 
   /** A move on a bonus escape. Ending where a guard attacks: it strikes,
    *  −25%, and the bonus is over. Reaching the light heals. */
-  const playEscape = async (target) => {
+  const playEscape = async (target, undoable = false) => {
     const move = escapeMoves.find((m) => m.to === target);
     if (!move) return;
     const scene = sceneRef.current;
@@ -1062,7 +1208,8 @@ export default function RunMode({ pieceImgSrc, sweetheart, best, onBest, display
     try {
       const now = escapeRef.current.state;
       const type = now.mine.get(move.from);
-      await scene?.animateMove(move.from, move.to, { knight: type === KNIGHT, captured: move.capture ? move.to : null, pace });
+      const shown = scene?.animateMove(move.from, move.to, { knight: type === KNIGHT, captured: move.capture ? move.to : null, pace });
+      if (!(await stands(shown, move.to, undoable, piecesOf(now)))) return;
       if (run !== runIdRef.current) return;
       const after = apply(now, move);
       if (move.deadly) {
@@ -1090,9 +1237,9 @@ export default function RunMode({ pieceImgSrc, sweetheart, best, onBest, display
     }
   };
 
-  const play = async (target, piece = null) => {
+  const play = async (target, piece = null, { undoable = false } = {}) => {
     if (busyRef.current || stage !== "playing") return;
-    if (escape) { await playEscape(target); return; }
+    if (escape) { await playEscape(target, undoable); return; }
     /* Several moves to one square is a promotion: ask which piece (a few
        puzzles need a knight or a rook; it used to always be a queen). */
     const found = movesFrom.filter((m) => sqOf(mTo(m)) === target);
@@ -1105,37 +1252,46 @@ export default function RunMode({ pieceImgSrc, sweetheart, best, onBest, display
     setBusy(true);
     setChosen(null);
     pauseTimer(ANIMATION_GRACE_MS);
+    setBanner(null);
     const run = runIdRef.current;
     const gone = () => run !== runIdRef.current;
     try {
+      const looking = verdict.ok ? null : lookForReply(move);
+      const showing = showMove(move);
+      if (!(await stands(showing, target, undoable, piecesNow()))) return;
+      if (gone()) return;
       if (!verdict.ok) {
         /* Wrong: the move is played, the enemy punishes it with its best
            reply, then everything goes back for another try. */
         const before = eng.fen();
-        await animate(move);
+        await landMove(move, await showing);
         if (gone()) return;
-        const reply = await punishingReply();
+        const reply = await punishingReply(looking);
         if (gone()) return;
+        const cost = wrongMoveDamage(floor);
+        let why = whyWrong(eng.fen(), null);
         if (reply) {
-          const r = await animate(reply);
+          const punished = eng.fen(), replySan = eng.sanOf(reply);
+          const r = await animate(reply, "punish");
           if (gone()) return;
-          if (r.captured == null) {
-            const threat = threatenedBy(r.to);
-            if (threat) await sceneRef.current?.scare(threat.from, threat.to);
-          }
+          const threat = r.captured == null ? threatenedBy(r.to) : null;
+          why = whyWrong(punished, replySan, threat?.to ?? null);
+          if (threat) { say(why, "bad", { sub: `−${cost}% health`, ms: WHY_MS }); await sceneRef.current?.scare(threat.from, threat.to); }
+          if (gone()) return;
         }
         playSound("error", { volume: 0.6 });
         if (bossOn(floor) && sceneRef.current) { await bossOn(floor).slam(sceneRef.current.worldOf(sqOf(mTo(move)))); buzz([90, 40, 140]); if (gone()) return; }
-        const cost = wrongMoveDamage(floor);
         runRef.current.wrong++;
+        setStreakTo(0);
+        setMisses((n) => n + 1);
         buzz(70);
-        say(`${verdict.san} was punished · −${cost}%`, "bad");
+        say(why, "bad", { sub: `−${cost}% health${healthRef.current > cost ? " · try again" : ""}`, ms: WHY_MS });
         const left = takeDamage(cost);
         if (left <= 0) { await wait(700); if (!gone()) endRun(); return; }
-        await wait(500);
+        await wait(200);
         if (gone()) return;
         eng.loadFen(before);
-        await sceneRef.current?.regroupTo(piecesNow());
+        await sceneRef.current?.regroupTo(piecesNow(), RESET_MS);
         if (gone()) return;
         setTick((t) => t + 1);
         setView(effect?.id === "nomap" ? "close" : "board");
@@ -1145,17 +1301,29 @@ export default function RunMode({ pieceImgSrc, sweetheart, best, onBest, display
       /* The piece that played it grows closer to you. */
       const bond = preview() ? {} : recordMove(eng.pieceAt(sqOf(mFrom(move))), { capture: eng.pieceAt(target) !== EMPTY, final: verdict.solved });
       if (bond.levelUp) { sceneRef.current?.setBonds(levelsOf(bond.bonds)); playSound("shimmer", { volume: 0.8 }); say(levelUpText(bond.kind, bond.levelUp), "good"); }
-      await animate(move);
+      const n = streakRef.current + 1;
+      setStreakTo(n);
+      setMisses(0);
+      if (runRef.current.guided) { setGuided(false); setFirstRun(false); saveSetting("tacticaRunGuided", true); }
+      playSound("streak", { volume: 0.9, step: n });
+      if (n % 5 === 0) say(`${n} in a row!`, "good");
+      sceneRef.current?.praise(target, n, verdict.solved);
+      buzz(verdict.solved ? [30, 30, 50] : 20);
+      await landMove(move, await showing);
       if (gone()) return;
       /* On a boss floor every good move lands on him. */
       bossOn(floor)?.hurt?.(verdict.solved ? 1.5 : 1);
       const afterMine = [...played, verdict.san];
       if (verdict.solved) {
+        const ideas = ideasOf(puzzle.fen, afterMine);
+        runRef.current.solved++;
+        runRef.current.floorIdeas.push(...ideas);
+        runRef.current.ideas.push(...ideas);
         setPlayed(afterMine);
         await nextAfterPhase();
         return;
       }
-      await wait(350);
+      await wait(REPLY_PAUSE_MS);
       if (gone()) return;
       const reply = eng.legalMoves().find((m) => eng.sanOf(m) === verdict.reply);
       if (reply) await animate(reply);
@@ -1194,7 +1362,8 @@ export default function RunMode({ pieceImgSrc, sweetheart, best, onBest, display
       say("Your shield took the rush", "good");
     } else {
       runRef.current.rushes++;
-      left = takeDamage(rushDamage(effect));
+      setStreakTo(0);
+      left = takeDamage(rushDamage(effect, floor));
     }
     /* Out of health: the board stays shut while the run ends (it used to open
        for that moment, so a move could still be played at 0%), and only this
@@ -1220,9 +1389,15 @@ export default function RunMode({ pieceImgSrc, sweetheart, best, onBest, display
   const holdTap = useHeldTap(busy, puzzle, (sq) => { if (friends.includes(sq)) tapRef.current(sq); });
   tapRef.current = (sq) => {
     if (stage !== "playing") return;
-    if (busyRef.current) { holdTap(sq); return; }
+    if (busyRef.current) {
+      /* Tapping the move's square again says it was meant. */
+      if (undoRef.current?.to === sq) undoRef.current.done(true);
+      else holdTap(sq);
+      return;
+    }
     if (canMove && targets.includes(sq)) {
-      if (sq === chosen) play(sq);
+      if (!confirmMoves()) play(sq, null, { undoable: true });
+      else if (sq === chosen) play(sq);
       else setChosen(sq);
       return;
     }
@@ -1254,7 +1429,12 @@ export default function RunMode({ pieceImgSrc, sweetheart, best, onBest, display
   const squareName = (sq) => `${"abcdefgh"[sq % 8]}${((sq / 8) | 0) + 1}`;
   const pieceName = (sq) => ["", "Pawn", "Knight", "Bishop", "Rook", "Queen", "King"][escape ? escape.state.mine.get(sq) : Math.abs(eng.pieceAt(sq))] + ` on ${squareName(sq)}`;
   const isAttack = chosen != null && captures.includes(chosen);
-  const hint = busy ? "…" : view === "board" ? (escape ? "Reach the light. Don't stop where a guard strikes." : "Tap a character to take a closer look")
+  const kindName = (sq) => ["", "pawn", "knight", "bishop", "rook", "queen", "king"][Math.abs(eng.pieceAt(sq))];
+  const lesson = !coach ? null
+    : view === "board" || selected !== coach.from ? (guided ? `Tap your ${kindName(coach.from)}, the one with the marker` : `Try the marked ${kindName(coach.from)}`)
+    : !coach.arrow ? null
+    : captures.includes(coach.to) ? `Now tap the red square to take the ${kindName(coach.to)}` : "Now tap the square the arrow points to";
+  const hint = busy || lesson ? "" : view === "board" ? (escape ? "Reach the light. Don't stop where a guard strikes." : floor <= 2 ? "Tap a character to take a closer look" : "")
     : !targets.length ? "This one can't move"
     : chosen != null ? (isAttack ? `Tap ${squareName(chosen)} again to strike` : `Tap ${squareName(chosen)} again to move`)
     : "Tap a glowing square, or drag there";
@@ -1272,8 +1452,18 @@ export default function RunMode({ pieceImgSrc, sweetheart, best, onBest, display
       {promoting != null && stage === "playing" && (
         <PromotionPicker onPick={(piece) => play(promoting, piece)} onCancel={() => setPromoting(null)} />
       )}
-      <LearnHints close={stage === "playing" && view === "close" && !busy} />
-      {hurt > 0 && <div key={"hurt" + hurt} className="tacticaNote fades pointer-events-none absolute inset-0 bg-[#b8322a]/30" />}
+      <LearnHints close={stage === "playing" && view === "close" && !busy && !lesson} />
+      {lesson && !menuOpen && <p role="status" className="tc-swipe-hint tc-note tc-info pointer-events-none absolute inset-x-0 bottom-24 z-10 m-0 mx-auto w-max max-w-[88%] rounded-lg px-4 py-2 text-center text-base">{lesson}</p>}
+      {undoId != null && stage === "playing" && !menuOpen && (
+        <button key={"undo" + undoId} type="button" className="tc-plank tc-center tc-small tc-undo absolute inset-x-0 bottom-24 z-10 mx-auto" style={{ width: 132, "--undo": `${UNDO_MS}ms` }} onClick={() => undoRef.current?.done(false)}>Undo</button>
+      )}
+      {floorCard && stage === "playing" && !menuOpen && (
+        <button type="button" className="tacticaNote tc-panel tc-floorcard absolute inset-x-0 bottom-24 z-10 mx-auto flex w-max max-w-[88%] flex-col gap-2 px-5 py-3 text-left" onClick={() => floorCardRef.current?.()}>
+          <span className="tc-label">Floor {floorCard.floor} cleared with</span>
+          <TacticsUsed ideas={floorCard.ideas.slice(0, 3)} />
+        </button>
+      )}
+      {hurt > 0 && <div key={"hurt" + hurt} className="tacticaNote fades pointer-events-none absolute inset-0 bg-[#b8322a]/30" style={{ animationDuration: `${HURT_MS}ms` }} />}
 
       {stage === "playing" && (
         <>
@@ -1282,7 +1472,7 @@ export default function RunMode({ pieceImgSrc, sweetheart, best, onBest, display
               <div className="flex items-center gap-2.5">
                 <MenuButton open={menuOpen} onClick={() => (menuOpen ? closePause() : openPause())} />
                 <div>
-                  <div className="tc-label">{escape ? "Bonus" : `${worldOf(floor).name} · Floor ${floor}`}</div>
+                  <div className="tc-label tc-where">{escape ? "Bonus" : `${worldOf(floor).name} · Floor ${floor}`}</div>
                   <div className="tc-display text-[15px]">{escape ? "Escape to the light" : isBossFloor(floor) ? worldOf(floor).boss : `Phase ${phase + 1} of ${phases}`}</div>
                 </div>
               </div>
@@ -1296,11 +1486,14 @@ export default function RunMode({ pieceImgSrc, sweetheart, best, onBest, display
             </div>
             {/* The map sits under the health bar: tap it to switch views, drag it to turn the view. */}
             <div className="flex items-start justify-between gap-2">
-              {effect ? (
+              <div className="flex flex-col items-start gap-2">
+              {streak > 1 && <div key={"streak" + streak} data-tactica-hud className="tacticaNote tc-plate tc-streak text-sm">{streak} in a row</div>}
+              {effect && (
                 <div data-tactica-hud className="tc-panel px-3 py-1 text-xs">
                   <span className="tc-display">{effect.kind === "challenge" ? "Challenge" : "Reward"}:</span> {effect.name}{effect.id === "shield" && effect.shieldUsed ? " (used)" : ""} · {effect.floorsLeft} floor{effect.floorsLeft === 1 ? "" : "s"} left
                 </div>
-              ) : <span />}
+              )}
+              </div>
               <MapButton
                 fen={escape ? fenOf(escape.state) : eng.fen()}
                 pieceImgSrc={pieceImgSrc}
@@ -1318,7 +1511,7 @@ export default function RunMode({ pieceImgSrc, sweetheart, best, onBest, display
 
           {menuOpen && (
             <div className="tc-scrim absolute inset-0 z-20 flex flex-col items-center justify-center gap-4 overflow-y-auto p-6 text-center" style={{ background: "radial-gradient(circle at 50% 40%, #2a1a10, #0c0806)" }} role="dialog" aria-label="Paused">
-              {menuSettings ? <InGameSettings onBack={() => setMenuSettings(false)} /> : <>
+              {menuSettings ? <InGameSettings onBack={() => setMenuSettings(false)}><ConfirmMovesSetting /></InGameSettings> : <>
               <h2 className="tc-title m-0 text-[30px]">Paused</h2>
               <p className="m-0 text-sm text-[var(--tc-cream-dim)]">The clock is stopped. Floor {floor}, {worldOf(floor).name}.</p>
               <div className="flex w-56 flex-col gap-3">
@@ -1336,13 +1529,13 @@ export default function RunMode({ pieceImgSrc, sweetheart, best, onBest, display
           )}
 
           {banner && (
-            <p key={"banner" + banner.id} role="status" className={"tacticaNote fades tc-note pointer-events-none absolute top-48 left-1/2 m-0 -translate-x-1/2 rounded-lg px-4 py-1.5 text-center text-sm whitespace-nowrap " + (banner.kind === "bad" ? "tc-bad" : banner.kind === "good" ? "tc-good" : "tc-info")}>{banner.text}</p>
+            <p key={"banner" + banner.id} role="status" className={"tacticaNote fades tc-note pointer-events-none absolute inset-x-0 m-0 mx-auto w-max rounded-lg px-4 py-1.5 text-center text-sm " + (banner.sub ? "top-[208px] max-w-[88%] " : "top-48 whitespace-nowrap ") + (banner.kind === "bad" ? "tc-bad" : banner.kind === "good" ? "tc-good" : "tc-info")}>{banner.sub ? <><span className="block text-base">{banner.text}</span><span className="block font-normal">{banner.sub}</span></> : banner.text}</p>
           )}
 
           <div className="absolute inset-x-0 bottom-0 flex items-center justify-between gap-2 bg-gradient-to-t from-black/80 to-transparent px-3 pt-10 pb-[calc(0.9rem+env(safe-area-inset-bottom))]">
             <button type="button" className="tc-round tc-cycle" onClick={() => cycle(-1)} disabled={busy} aria-label="Previous character">‹</button>
             <div className="flex min-w-0 flex-1 flex-col items-center gap-0.5 text-center">
-              <span className="tc-display truncate text-[15px]">{selected != null && view === "close" ? pieceName(selected) : `Score ${score}`}</span>
+              <span className="tc-display truncate text-[15px]">{selected != null && view === "close" && !busy ? pieceName(selected) : `Score ${score}`}</span>
               <span className={"truncate text-sm " + (isAttack ? "font-bold text-[var(--tc-gold-hi)]" : "text-[var(--tc-cream-dim)]")} aria-live="polite">{hint}</span>
             </div>
             <button type="button" className="tc-round tc-cycle" onClick={() => cycle(1)} disabled={busy} aria-label="Next character">›</button>
@@ -1352,14 +1545,15 @@ export default function RunMode({ pieceImgSrc, sweetheart, best, onBest, display
 
       {stage === "intro" && (
         <div className="tc-scrim absolute inset-0 flex flex-col items-center justify-center gap-4 p-6 text-center">
-          <h2 className="tc-title m-0 text-[30px]">Rogue Chess Run</h2>
+          <h2 className="tc-title m-0 text-[30px]">Chess Run</h2>
           <p className="m-0 max-w-[32ch] text-base text-[var(--tc-cream-dim)]">{LAST_FLOOR} floors through {WORLDS.length} worlds. Each floor is a battle of real puzzles, and your team shares one health bar for the whole run.</p>
-          <ul className="tc-panel m-0 max-w-[34ch] list-none space-y-2 p-4 text-left text-sm">
+          {/* A first run learns the rules by playing: no list to read first. */}
+          {!firstRun && <ul className="tc-panel m-0 max-w-[34ch] list-none space-y-2 p-4 text-left text-sm">
             <li>A wrong move gets punished and costs a quarter of your health, a third in the later worlds.</li>
             <li>If the timer runs out, the enemy rushes you for 50%.</li>
             <li>Between floors, pick a reward, or take a challenge for double score.</li>
             <li>Every world gets harder halfway, and ends on a boss.</li>
-          </ul>
+          </ul>}
           {hard && <p className="tc-label m-0" style={{ color: "var(--tc-danger)" }}>Hard mode · harder puzzles, no rewards</p>}
           {best ? <p className="tc-label m-0">Your best · {best}</p> : null}
           <BrassButton onClick={() => startRun(0)}>Start from floor 1</BrassButton>
@@ -1380,7 +1574,8 @@ export default function RunMode({ pieceImgSrc, sweetheart, best, onBest, display
                   <button key={w.id} type="button" className="tc-plank tc-center tc-small" onClick={() => startRun(i, { at: firstFloorOf(i) + FLOORS_PER_WORLD - 1 })}>{w.boss}</button>
                 ))}
               </div>
-              <p className="m-0 text-xs text-[var(--tc-cream-dim)]">Starts on that boss&apos;s floor. Nothing is saved: no progress, bonds, memories or scores.</p>
+              <button type="button" className="tc-plank tc-center tc-small" onClick={() => startRun(0, { guide: true })}>The guided first run</button>
+              <p className="m-0 text-xs text-[var(--tc-cream-dim)]">A boss button starts on that boss&apos;s floor. Nothing is saved: no progress, bonds, memories or scores.</p>
             </div>
           )}
           <button type="button" className="tc-link" onClick={onExit}>Back to the menu</button>
@@ -1426,6 +1621,12 @@ export default function RunMode({ pieceImgSrc, sweetheart, best, onBest, display
         <div className="tc-scrim absolute inset-0 flex flex-col justify-center gap-3 overflow-y-auto p-5">
           <h2 className="tc-title m-0 text-center text-[26px]">Floor {floor} cleared</h2>
           <p className="m-0 text-center text-base text-[var(--tc-cream-dim)]">{hard ? "Pick a challenge" : "Pick one"}. It lasts {effectFloors(floor)} floor{effectFloors(floor) === 1 ? "" : "s"}. Health {health}%.</p>
+          {!isBonusAfter(floor) && runRef.current.floorIdeas?.length > 0 && (
+            <div className="tc-panel flex flex-col gap-1.5 px-4 py-3">
+              <span className="tc-label">You won it with</span>
+              <TacticsUsed ideas={tally(runRef.current.floorIdeas).slice(0, 3)} />
+            </div>
+          )}
           {choices.rewards.length > 0 && <p className="tc-label m-0 mt-1">Rewards</p>}
           {choices.rewards.map((r) => (
             <button key={r.id} type="button" className="tc-plank tc-stack" onClick={() => pick(r, "reward")}>
@@ -1475,7 +1676,7 @@ export default function RunMode({ pieceImgSrc, sweetheart, best, onBest, display
           {ending !== "won" && worldIndex(floor) > 0 && (
             <button type="button" className="tc-plank tc-center tc-small" onClick={() => startRun(worldIndex(floor))}>Try {worldOf(floor).name} again · floor {firstFloorOf(worldIndex(floor))}</button>
           )}
-          {fullRun && onLeaderboard && <button type="button" className="tc-link" onClick={onLeaderboard}>See the Rogue Run leaderboard</button>}
+          {fullRun && onLeaderboard && <button type="button" className="tc-link" onClick={onLeaderboard}>See the Chess Run leaderboard</button>}
           <button type="button" className="tc-link" onClick={onExit}>Back to the menu</button>
         </div>
       )}

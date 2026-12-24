@@ -1,46 +1,28 @@
-/* The volcano's boss: the fire dragon. "Dragon Rigged" by na3ee1 (Poly
-   Pizza, CC BY 4.0), recoloured charcoal and ember with burning eyes. The
-   model has a skeleton but no animations, so it is flown here in code:
-   wingbeats (the forearms lagging the arms), a snapping jaw, a swaying
-   tail, a head that follows you, a roar, and fire breath. Far off over the volcano for the world's
-   first half, closer in the second, and on the last floor hovering over the
-   board, moving the enemy's pieces itself. If you lose, it burns yours.
+/* The volcano's boss: the fire dragon, charcoal scales with embers between
+   them. He flies: deep wingbeats that lift his body, the forearms and the
+   skin lagging behind, a neck that snakes, a tail that trails, and a tilt
+   into every turn. Far off over the volcano for the world's first half,
+   closer in the second, and on the last floor hovering over the board,
+   moving the enemy's pieces himself. If you lose, he burns yours.
 
    Same controls as the other bosses: update(dt), setRise(0|1|2), reach,
-   carry, rest, slam, roar, melt (beaten: it falls into the lava) and
+   carry, rest, slam, roar, melt (beaten: he falls into the lava) and
    finish(points) (you lost: fire over your pieces). */
 import * as THREE from "three";
-import { track, glbLoader } from "./art.js";
 import { play as playSound } from "../sound.js";
-import { wrapBoss, sharpOn } from "./bossFx.js";
-import { sharpenBoss } from "../film3d/anime.js";
+import { wrapBoss } from "./bossFx.js";
+import { bossRig, bossFace, Spring, Spring3 } from "./bossRig.js";
 
-const MODEL = "/tactica/models/fire_dragon/dragon.glb";
 const ease = (t) => t * t * (3 - 2 * t);
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 /* Where it flies: far over the volcano, closer, then over the board. */
 const SPOTS = [
-  { pos: new THREE.Vector3(18, 14, -62), scale: 3.0 },
-  { pos: new THREE.Vector3(-7, 6, -30), scale: 1.9 },
-  /* Hanging in the open space above the board's far edge in the
-     whole-board view (worked out from the camera: centred about 45% up
-     the screen, clear of the pieces). */
-  { pos: new THREE.Vector3(0, 3.9, -12), scale: 1.6 },
+  { pos: new THREE.Vector3(18, 14, -62), scale: 2.7 },
+  { pos: new THREE.Vector3(-7, 6, -30), scale: 1.7 },
+  /* Hanging just past the board's far edge, clear of the pieces and of
+     the clock and map at the top of the screen. */
+  { pos: new THREE.Vector3(0, 2.0, -9.6), scale: 0.98 },
 ];
-/* Its wingspan at scale 1, in board squares. */
-const SPAN = 8.5;
-/* Charcoal scales, ember-red wings and belly, a fiery mouth, burning eyes. */
-const COLOURS = {
-  DarkGreen: { color: "#2a1d19", emissive: "#5a1004", emissiveIntensity: 0.45 },
-  Green: { color: "#8c1e0e", emissive: "#ff3a0c", emissiveIntensity: 0.3 },
-  Red: { color: "#ff4a14", emissive: "#ff3a0c", emissiveIntensity: 1.4 },
-  Yellow: { color: "#ffd24a", emissive: "#ffb020", emissiveIntensity: 3 },
-  Teeth: { color: "#ece0c4", emissive: "#000000", emissiveIntensity: 0 },
-  Black: { color: "#0b0707", emissive: "#000000", emissiveIntensity: 0 },
-};
-/* Model axes: it faces +z, its left wing is on +x. */
-const FWD = new THREE.Vector3(0, 0, 1), SIDE = new THREE.Vector3(1, 0, 0), UP = new THREE.Vector3(0, 1, 0);
-
 /* A soft round glow, for the fire. */
 function glowTexture() {
   const c = document.createElement("canvas");
@@ -58,9 +40,13 @@ export function buildFireDragon(ts) {
   root.scale.setScalar(SPOTS[0].scale);
   /* In a holder only the hit effects move (bossFx.js). */
   const fx = wrapBoss(ts, root);
+  const rig = bossRig(ts, "dragon", root, { rim: "#ffd070", rimStrength: 0.6, glow: 1.9, fill: 0.16 });
+  const face = bossFace(rig, { jaw: 0.55, shut: -0.28 });
   /* The whole dragon is one mesh: while it swoops over the board (only
      then) the whole of it may fade where it covers a piece. */
   root.userData.seeAll = false;
+  /* A whole dragon fades less than a hand would, or it all but vanishes. */
+  root.userData.seeMin = 0.62;
   ts.addSeeThrough?.(root);
 
   /* Fire breath: sparks streaming from its mouth toward a point. */
@@ -76,100 +62,66 @@ export function buildFireDragon(ts) {
   const mouth = new THREE.Vector3(), aim = new THREE.Vector3();
   const hot = new THREE.Color("#fff2b0"), warm = new THREE.Color("#ff7a18"), dark = new THREE.Color("#5a0a02");
 
-  /* The model, laid in when it loads. */
-  let real = null;
-  track(glbLoader().loadAsync(MODEL)).then((gltf) => {
-    const model = gltf.scene;
-    const box = new THREE.Box3().setFromObject(model);
-    const size = box.getSize(new THREE.Vector3());
-    model.scale.setScalar(SPAN / Math.max(size.x, size.z));
-    model.updateMatrixWorld(true);
-    box.setFromObject(model);
-    model.position.set(-(box.min.x + box.max.x) / 2, -(box.min.y + box.max.y) / 2, -(box.min.z + box.max.z) / 2);
-    const bones = {};
-    model.traverse((o) => {
-      if (o.isBone) bones[o.name] = o;
-      if (o.isMesh) {
-        o.castShadow = true;
-        o.frustumCulled = false;
-        const mats = [o.material].flat().map((m) => {
-          const look = COLOURS[m.name];
-          if (!look) return m;
-          const n = new THREE.MeshStandardMaterial({ color: look.color, emissive: look.emissive, emissiveIntensity: look.emissiveIntensity, roughness: 0.6, metalness: 0.15, flatShading: true });
-          n.name = m.name;
-          return n;
-        });
-        o.material = Array.isArray(o.material) ? mats : mats[0];
-      }
-    });
-    /* Sharp style: flat-faceted cel shading (he is low-poly already) and an ink outline. */
-    if (sharpOn("dragon")) sharpenBoss(model, { flat: true, fraction: 0.004 });
-    root.add(model);
-    model.updateMatrixWorld(true);
-    /* Each animated bone with its rest turn and its parent's turn in model
-       space, so a turn can be given round the model's own axes. */
-    const modelInv = model.getWorldQuaternion(new THREE.Quaternion()).invert();
-    const rig = (name) => {
-      const b = bones[name];
-      if (!b) return null;
-      const parent = b.parent.getWorldQuaternion(new THREE.Quaternion()).premultiply(modelInv);
-      return { b, rest: b.quaternion.clone(), parent, parentInv: parent.clone().invert() };
-    };
-    const R = {
-      armL: rig("ArmL"), armR: rig("ArmR"), foreL: rig("ForearmL"), foreR: rig("ForearmR"),
-      jaw: rig("Jaw001"), skull: rig("SkullControl"), neck: rig("Spine008"),
-      tail: ["Tail002", "Tail004", "Tail006"].map(rig).filter(Boolean),
-    };
-    real = { model, head: bones.Head001 ?? bones.SkullControl, R };
-    ts.wake?.();
-  }).catch(() => {});
-
-  /* Motion state, eased toward each frame. */
-  const pose = { flap: 1, flapGoal: 1, jaw: 0, jawGoal: 0, rear: 0, rearGoal: 0, lunge: 0, lungeGoal: 0, droop: 0, droopGoal: 0, look: 0 };
-  let phase = 0;
-  const qa = new THREE.Quaternion(), qb = new THREE.Quaternion();
-  /** Turns a rigged bone by `angle` round a model-space `axis`, on top of rest. */
-  const turn = (r, axis, angle, extra = null) => {
-    if (!r) return;
-    qa.setFromAxisAngle(axis, angle);
-    qb.copy(r.parentInv).multiply(qa).multiply(r.parent);
-    r.b.quaternion.copy(qb).multiply(r.rest);
-    if (extra) { qa.setFromAxisAngle(extra[0], extra[1]); qb.copy(r.parentInv).multiply(qa).multiply(r.parent); r.b.quaternion.premultiply(qb); }
-  };
-  const animate = (dt) => {
-    if (!real) return;
-    const k = Math.min(1, dt * 6);
-    for (const key of ["flap", "jaw", "rear", "lunge", "droop"]) pose[key] += (pose[key + "Goal"] - pose[key]) * k;
-    phase += dt * (2.6 + pose.flap * 3.2);
-    const { R } = real;
-    /* Wingbeats: up on +z for the left wing, mirrored on the right; the
-       forearms follow a beat behind. Folded when it droops (dying). */
-    const beat = Math.sin(phase) * (0.35 + 0.25 * pose.flap) * (1 - pose.droop);
-    const lag = Math.sin(phase - 0.9) * (0.3 + 0.2 * pose.flap) * (1 - pose.droop);
-    turn(R.armL, FWD, beat - pose.droop * 0.9);
-    turn(R.armR, FWD, -beat + pose.droop * 0.9);
-    turn(R.foreL, FWD, lag * 0.8);
-    turn(R.foreR, FWD, -lag * 0.8);
-    /* The jaw drops; the head rears back for a roar or thrusts in a lunge. */
-    turn(R.jaw, SIDE, pose.jaw * 0.75);
-    turn(R.skull, SIDE, -pose.rear * 0.5 + pose.lunge * 0.35 + Math.sin(phase * 0.5) * 0.04, [UP, pose.look]);
-    turn(R.neck, SIDE, -pose.rear * 0.25 + pose.lunge * 0.2);
-    R.tail.forEach((r, i) => turn(r, UP, Math.sin(phase * 0.45 - i * 0.7) * 0.18));
+  /* Motion: how hard he beats his wings, and where his body is headed. */
+  const SIDES = [["L", 1], ["R", -1]];
+  const flap = new Spring(1, 1.2, 0.9), rear = new Spring(0, 1.8, 0.55), lunge = new Spring(0, 2.6, 0.6), droop = new Spring(0, 1.1, 0.7), grab = new Spring(0, 3, 0.6);
+  const drift = new Spring3(new THREE.Vector3(), 1.5, 0.6), was = new THREE.Vector3(), moved = new THREE.Vector3(), inv = new THREE.Quaternion();
+  let phase = 0, beatNow = 0;
+  const animate = (dt, t) => {
+    for (const s of [flap, rear, lunge, droop, grab, face.open, face.wide, face.look]) s.step(dt);
+    /* How fast he is going, in his own axes: he tilts into it, and his neck,
+       legs and tail trail behind. */
+    moved.copy(root.position).sub(was).divideScalar(Math.max(dt, 1e-3));
+    was.copy(root.position);
+    if (moved.lengthSq() > 3600) moved.set(0, 0, 0);
+    drift.goal.copy(moved.applyQuaternion(inv.copy(root.quaternion).invert())).divideScalar(root.scale.x * 14).clampScalar(-1, 1);
+    const D = drift.step(dt), R = rear.x, U = lunge.x, F = droop.x, live = 1 - Math.min(1, Math.max(0, F));
+    phase += dt * (4.2 + flap.x * 2.6);
+    /* The down stroke is quicker than the up stroke. */
+    const w = phase + 0.35 * Math.sin(phase), size = (0.30 + 0.20 * flap.x) * live;
+    const beat = Math.sin(w) * size, lag = Math.sin(w - 0.8) * size, tip = Math.sin(w - 1.5) * size;
+    beatNow = -Math.cos(w) * size;
+    if (!rig.ready) return;
+    rig.begin();
+    rig.shift("root", 0, -beatNow * 0.0 + Math.sin(w + 2.4) * 0.22 * size, 0);
+    rig.turn("root", D.z * 0.5 - R * 0.22 + U * 0.30, 0, -D.x * 0.55);
+    rig.turn("chest", -R * 0.20 + U * 0.10 + beat * 0.10, D.x * 0.2, 0);
+    rig.turn("hips", R * 0.12 - D.z * 0.35 - beat * 0.12, 0, D.x * 0.3);
+    for (let i = 0; i < 3; i++) rig.turn("neck" + i, -R * 0.20 + U * 0.22 - D.z * 0.12 + Math.sin(t * 1.5 - i * 0.7) * 0.05 + F * 0.3, Math.sin(t * 0.8 - i * 0.6) * 0.08 - D.x * 0.12, 0);
+    rig.look("head", face.look.x, 0.8 * live, 0.8);
+    rig.turn("head", -face.open.x * 0.22 + F * 0.4, 0, Math.sin(t * 0.9) * 0.05);
+    rig.size("head", 1.22);
+    face.update(0, t);
+    for (const [s, x] of SIDES) {
+      rig.turn("wing" + s, 0, x * (0.10 * beat - D.z * 0.25 + F * 0.5), x * (beat * 1.15 - F * 0.9 + 0.10));
+      rig.turn("wfore" + s, 0, x * (-0.2 * lag + F * 0.6), x * (lag * 0.95 - F * 0.5));
+      for (let i = 0; i < 3; i++) rig.turn(`web${i}${s}`, 0, x * F * 0.3, x * (tip * (0.75 - i * 0.12) + F * (0.5 - i * 0.2)));
+      const kick = Math.sin(w - 1.2 + x * 0.4) * 0.12 * size;
+      rig.turn("thigh" + s, 0.15 - D.z * 0.6 - grab.x * 0.9 + kick, 0, x * 0.06);
+      rig.turn("shin" + s, 0.2 + D.z * 0.4 + grab.x * 0.5 + kick, 0, 0);
+      rig.turn("foot" + s, 0.35 - grab.x * 0.7, 0, 0);
+      rig.turn("upper" + s, -grab.x * 1.0 + 0.15 + Math.sin(t * 1.2 + x) * 0.08, 0, x * (0.05 + R * 0.5));
+      rig.turn("fore" + s, -grab.x * 0.3 - 0.1 + Math.sin(t * 1.2 + x - 0.7) * 0.08, 0, 0);
+      rig.turn("claw" + s, 0.3 - grab.x * 0.6, 0, 0);
+    }
+    for (let i = 0; i < 6; i++) rig.turn("tail" + i, -D.z * 0.18 + Math.sin(w * 0.5 - i * 0.6) * 0.07 + beat * 0.08, Math.sin(t * 1.1 - i * 0.65) * 0.12 - D.x * 0.2, 0);
   };
 
   /** Animation states, for the same calls the other bosses use. */
   function play(name, { speed = 1 } = {}) {
-    pose.flapGoal = name === "Fast_Flying" ? 2 * speed : 1;
-    pose.jawGoal = name === "Yes" || name === "Punch" ? 1 : name === "Headbutt" ? 0.6 : 0;
-    pose.rearGoal = name === "Yes" ? 1 : 0;
-    pose.lungeGoal = name === "Headbutt" || name === "Punch" ? 1 : 0;
-    pose.droopGoal = name === "Death" ? 1 : 0;
-    if (name === "HitReact") { pose.rear = 0.8; pose.jaw = 0.5; }
+    flap.goal = name === "Fast_Flying" ? 2 * speed : 1;
+    face.open.goal = name === "Yes" ? 1.1 : name === "Punch" ? 0.8 : name === "Headbutt" ? 0.6 : 0.12;
+    face.wide.goal = name === "Yes" ? 0.5 : 0;
+    rear.goal = name === "Yes" ? 1 : 0;
+    lunge.goal = name === "Headbutt" || name === "Punch" ? 1 : 0;
+    grab.goal = name === "Punch" || name === "Headbutt" ? 1 : 0;
+    droop.goal = name === "Death" ? 1 : 0;
+    if (name === "HitReact") { rear.v += 9; face.open.v += 10; face.wide.v += 12; }
     ts.wake?.();
     return name === "Death" ? 1.2 : 0.8;
   }
 
-  let t = 0, stage = 0, move = null, hover = null, falling = 0, nextSnort = 7, snorting = 0;
+  let t = 0, stage = 0, move = null, hover = null, falling = 0, nextSnort = 7, snorting = 0, turnTo = 0;
   /** Flies to a spot (world position and scale) over `ms`. */
   const flyTo = (pos, scale = root.scale.x, ms = 900) => {
     move = { from: root.position.clone(), fromScale: root.scale.x, to: pos.clone(), toScale: scale, k: 0, ms };
@@ -178,12 +130,11 @@ export function buildFireDragon(ts) {
   };
   /* Faces a point on the board, turning only round the vertical (its model
      faces +z: a heading of atan2(dx, dz) looks at (dx, dz)). */
-  const faceToward = (p) => { const d = p.clone().sub(root.position); root.rotation.y = Math.atan2(d.x, d.z); };
+  const faceToward = (p) => { const d = p.clone().sub(root.position); turnTo = Math.atan2(d.x, d.z); };
 
   return {
     update(dt) {
       t += dt;
-      animate(dt);
       if (move) {
         move.k = Math.min(1, move.k + (dt * 1000) / move.ms);
         const k = ease(move.k);
@@ -194,13 +145,19 @@ export function buildFireDragon(ts) {
         /* Far off, it circles the volcano's crater. */
         const a = t * 0.25;
         root.position.set(SPOTS[0].pos.x + Math.cos(a) * 9, SPOTS[0].pos.y + Math.sin(t * 0.7) * 1.2, SPOTS[0].pos.z + Math.sin(a) * 6);
-        root.rotation.y = a + Math.PI;
+        turnTo = Math.PI - a + Math.PI;
       }
       if (!move && stage > 0 && !falling) {
         /* Hovering: a gentle rise and fall with the wingbeats. */
-        root.position.y += Math.sin(t * 2.2) * 0.012;
+        root.position.y = SPOTS[stage].pos.y * (hover ? 0 : 1) + (hover ? root.position.y : Math.sin(t * 1.4) * 0.18);
+        if (!hover) root.position.x = SPOTS[stage].pos.x + Math.sin(t * 0.6) * 0.25;
         if (!hover) faceToward(new THREE.Vector3(0, 0, 2));
       }
+      /* He banks round to face the way he wants, never snaps. */
+      root.rotation.y += Math.atan2(Math.sin(turnTo - root.rotation.y), Math.cos(turnTo - root.rotation.y)) * Math.min(1, dt * 7);
+      if (breathing) face.look.goal.copy(breathing.at);
+      else if (hover) face.look.goal.copy(hover);
+      else rig.viewer(face.look.goal, Math.sin(t * 0.45) * 4, stage === 2 ? 0.6 : 0.2);
       if (falling) {
         root.position.y -= dt * falling;
         falling += dt * 9;
@@ -219,10 +176,10 @@ export function buildFireDragon(ts) {
         }
       }
       if (snorting > 0) { snorting -= dt; if (snorting <= 0) { breathing = null; play("Flying_Idle"); } }
+      animate(dt, t);
       /* Fire breath. */
-      if (real?.head) {
-        real.head.getWorldPosition(mouth);
-        mouth.addScaledVector(new THREE.Vector3(Math.sin(root.rotation.y), -0.25, Math.cos(root.rotation.y)), 0.9 * root.scale.x);
+      if (rig.ready) {
+        rig.point("head", aim.set(0, 3.05, 2.9), mouth);
       }
       let live = 0;
       for (let i = 0; i < FIRE; i++) {
@@ -257,7 +214,7 @@ export function buildFireDragon(ts) {
       play(level === 2 ? "Flying_Idle" : "Fast_Flying");
       playSound("whoom", { volume: 0.7 });
       const spot = SPOTS[level];
-      flyTo(spot.pos, spot.scale, 1600 + root.position.distanceTo(spot.pos) * 40).then(() => { if (stage === level) play("Flying_Idle"); });
+      flyTo(spot.pos, spot.scale, level === 2 ? 1500 : 1600 + root.position.distanceTo(spot.pos) * 40).then(() => { if (stage === level) play("Flying_Idle"); });
     },
     get risen() { return stage === 2; },
     /** It swoops in over the piece it is about to move. */
@@ -267,13 +224,13 @@ export function buildFireDragon(ts) {
       faceToward(point);
       play("Fast_Flying", { speed: 1.4 });
       playSound("whoom", { volume: 0.6 });
-      await flyTo(point.clone().add(new THREE.Vector3(0, 3.2, -2.4)), SPOTS[2].scale, 420);
+      await flyTo(point.clone().add(new THREE.Vector3(0, 2.0, -4.8)), SPOTS[2].scale, 420);
       play("Punch", { once: true, speed: 1.4 });
       return { at: point.clone() };
     },
     carry(handle, point, ms) {
       faceToward(point);
-      return flyTo(point.clone().add(new THREE.Vector3(0, 3.2, -2.4)), SPOTS[2].scale, ms);
+      return flyTo(point.clone().add(new THREE.Vector3(0, 2.0, -4.8)), SPOTS[2].scale, ms);
     },
     rest() {
       hover = null;
@@ -291,7 +248,7 @@ export function buildFireDragon(ts) {
       root.userData.seeAll = true;
       faceToward(point);
       play("Fast_Flying", { speed: 1.6 });
-      await flyTo(point.clone().add(new THREE.Vector3(0, 4.4, -3.4)), SPOTS[2].scale, 380);
+      await flyTo(point.clone().add(new THREE.Vector3(0, 3.0, -5.6)), SPOTS[2].scale, 380);
       play("Yes");
       playSound("whoom", { volume: 1 });
       playSound("crunch", { volume: 0.5, rate: 0.7, delay: 0.25 });
@@ -301,7 +258,7 @@ export function buildFireDragon(ts) {
       breathing = null;
       ts.shake = 0;
       play("Headbutt");
-      await flyTo(point.clone().add(new THREE.Vector3(0, 1.6, -1.2)), SPOTS[2].scale, 200);
+      await flyTo(point.clone().add(new THREE.Vector3(0, 0.6, -3.7)), SPOTS[2].scale, 200);
       playSound("punchHeavy", { volume: 1 });
       ts.shake = 0.24;
       ts.tween(520, (k) => { ts.shake = 0.24 * (1 - k); }, () => { ts.shake = 0; });
@@ -350,9 +307,14 @@ export function buildFireDragon(ts) {
       await this.roar();
     },
     /** A good move lands on him: he's knocked back (bossFx.js). */
-    hurt(power = 1) { return fx.hurt(power); },
+    hurt(power = 1) {
+      rear.v += 7 * power; face.open.v += 8 * power; face.wide.v -= 12 * power; flap.v += 8 * power;
+      drift.v.z -= 6 * power; drift.v.x += (Math.random() - 0.5) * 8 * power;
+      face.blink();
+      return fx.hurt(power);
+    },
     /** The winning blow, before he falls. */
     defeat() { return fx.defeat(); },
-    dispose() { fx.dispose(); ts.scene.remove(fire); ts.removeSeeThrough?.(root); },
+    dispose() { fx.dispose(); rig.dispose(); ts.scene.remove(fire); ts.removeSeeThrough?.(root); },
   };
 }

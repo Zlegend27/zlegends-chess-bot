@@ -28,7 +28,7 @@ function Privacy({ T }) {
         <ul className="m-0 pl-5">
           <li>games against the bots, finished or left partway (the moves and the result)</li>
           <li>moves played against Rank Bot, to tune its play, and the level it measured, with the name you type</li>
-          <li>Puzzle Rush, Puzzle Rush Tactica and Rogue Chess Run scores, with the name you type, which are shown on the leaderboards</li>
+          <li>Puzzle Rush, Puzzle Rush Tactica and Chess Run scores, with the name you type, which are shown on the leaderboards</li>
           <li>in No-Look Chess, the text of spoken moves it couldn&apos;t understand, to improve it</li>
         </ul>
       </Section>

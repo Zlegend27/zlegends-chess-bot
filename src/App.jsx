@@ -87,7 +87,14 @@ import "./App.css";
 /* Loaded on demand: blind mode brings its own parser/describer/speech
    stack, none of which the main board ever needs. */
 const BlindTrainerPage = lazyPage(loadBlindTrainerPage);
-const TacticaPage = lazy(() => import("./tactica/TacticaPage"));
+/* The characters' models come with the page, so no board is ever shown
+   without them (loadCarved gives up quietly on a dead connection). */
+let tacticaOpens = null; // the mode it is about to open in (see headStart)
+const TacticaPage = lazy(() => Promise.all([
+  import("./tactica/TacticaPage"),
+  import("./tactica/pieces/carved.js").then((m) => m.loadCarved()),
+  import("./tactica/headStart.js").then((m) => m.headStart(tacticaOpens)),
+]).then(([page]) => page));
 
 const FILES = "abcdefgh";
 const PIECE_NAME = { 1: "pawn", 2: "knight", 3: "bishop", 4: "rook", 5: "queen", 6: "king" };
@@ -360,7 +367,10 @@ export default function ZlegendsBot() {
      invite still open who left to send it and whose phone closed the app
      meanwhile (an installed app reopens on Home): back to their table. */
   useEffect(() => {
-    if (session?.user?.id && (pendingInvite() || restoredSeat(loadSetting("pvpActiveSeat", null)))) setSiteView((v) => (v === "home" ? "lobby" : v));
+    if (!session?.user?.id) return;
+    const to = pendingInvite() || restoredSeat(loadSetting("pvpActiveSeat", null)) ? "lobby"
+      : pendingInvite("tactica") || restoredSeat(loadSetting("tacticaPvpActiveSeat", null)) ? "tactica" : null;
+    if (to) setSiteView((v) => (v === "home" ? to : v));
   }, [session?.user?.id]);
   /* Which Tactica mode to open directly (the Puzzles tab opens "blitz"). */
   const [tacticaStart, setTacticaStart] = useState(null);
@@ -3296,6 +3306,7 @@ export default function ZlegendsBot() {
   }
 
   if (siteView === "tactica") {
+    tacticaOpens = tacticaStart;
     return (
       <Suspense fallback={<div style={{ position: "relative", height: "calc(100dvh - var(--headerH))" }}><TacticaLoading /></div>}>
         <TacticaPage
