@@ -1,10 +1,10 @@
-/* A player's look across the site: a pixel character they build (the
-   avatar builder page), or their account's photo. The character's face is
-   their profile picture in the header and menu; the whole character stands
-   in the lobby and at the table (with the photo as its head, if they chose
-   the photo). Saved on the account (Supabase user metadata), so it follows
-   them to every device; drawn with PixelAvatar. */
+/* A player's picture across the site: their Chess.com picture, their
+   account's photo, or the face of a pixel character they build (the avatar
+   builder page). One round picture, the same everywhere. Saved on the
+   account (Supabase user metadata), so it follows them to every device;
+   signed out it's kept on this device and moves to the account at log-in. */
 import { getSupabase } from "./supabase";
+import { loadSetting, saveSetting } from "./storage";
 
 export const SKINS = ["#F5D0B0", "#E0AC80", "#C68642", "#8D5524", "#5C3A21"];
 export const HAIR_COLORS = ["#2B1B12", "#6B3E1E", "#D9A441", "#E8E8E8", "#C0392B", "#8B2FC9", "#3EE7F5"];
@@ -19,12 +19,12 @@ export const EXTRAS = ["None", "Glasses", "Shades", "Crown", "Headband", "Cap"];
 export const BACKDROPS = ["#2A1650", "#8B2FC9", "#D94BF0", "#3EE7F5", "#4CBB47", "#F5D93E", "#F05348", "#F4EFFF"];
 
 /* kind "discord" means "use my account's photo" (the name dates from when
-   Discord was the only way in; saved avatars carry it, so it stays). */
+   Discord was the only way in; saved avatars carry it, so it stays).
+   "chesscom" means their Chess.com picture (utils/chesscomLink.js). */
 export const DEFAULT_AVATAR = { kind: "pixel", skin: 1, hairStyle: 0, hair: 0, shirt: 0, pants: 0, eyes: 0, mouth: 0, facial: 0, extra: 0, bg: 0 };
 
 /* 16x24 character. o outline, h hair, s skin, e eyes, m mouth, t shirt,
-   b shirt shade, p trousers, k shoes. Rows 0-9 are the head, which the
-   Discord look replaces with the player's picture. */
+   b shirt shade, p trousers, k shoes. Rows 0-9 are the head. */
 const HEAD = [
   "....oooooooo....",
   "...ohhhhhhhho...",
@@ -117,7 +117,7 @@ export function normalizeAvatar(raw) {
   const pick = (v, list, fallback) => (Number.isInteger(v) && v >= 0 && v < list.length ? v : fallback);
   const a = raw && typeof raw === "object" ? raw : {};
   return {
-    kind: a.kind === "discord" ? "discord" : "pixel",
+    kind: ["discord", "chesscom"].includes(a.kind) ? a.kind : "pixel",
     skin: pick(a.skin, SKINS, DEFAULT_AVATAR.skin),
     hairStyle: pick(a.hairStyle, HAIR_STYLES, DEFAULT_AVATAR.hairStyle),
     hair: pick(a.hair, HAIR_COLORS, DEFAULT_AVATAR.hair),
@@ -137,11 +137,10 @@ function shade(hex, amount = 0.72) {
   return `#${[16, 8, 0].map((s) => ch(s).toString(16).padStart(2, "0")).join("")}`;
 }
 
-/** { rows, pal } for PixelAvatar. `bodyOnly` leaves the head rows empty
- *  for the Discord look, which draws the picture there instead. */
-export function spriteFor(avatar, { bodyOnly = false } = {}) {
+/** { rows, pal } for PixelAvatar. */
+export function spriteFor(avatar) {
   const a = normalizeAvatar(avatar);
-  const head = bodyOnly ? HEAD.map(() => ".".repeat(16)) : headFor(a);
+  const head = headFor(a);
   return {
     rows: [...head, ...BODY],
     pal: {
@@ -152,13 +151,33 @@ export function spriteFor(avatar, { bodyOnly = false } = {}) {
   };
 }
 
-/** The saved avatar from a session, or the default. Someone who has never
- *  chosen starts with their account's photo if it has one (Google and
- *  Discord do), otherwise with the default character. */
-export function avatarFromSession(session) {
+/* The picture chosen on this device while signed out. */
+const LOCAL = "avatarLocal";
+
+/** The player's avatar: the one saved on their account, or signed out the
+ *  one kept on this device. Someone who has never chosen starts with their
+ *  Chess.com picture if they've said which player they are (`link`), then
+ *  their account's photo if it has one (Google and Discord do), otherwise
+ *  the default character. */
+export function avatarFromSession(session, link = null) {
   const meta = session?.user?.user_metadata;
-  if (meta && !meta.zl_avatar && (meta.avatar_url || meta.picture)) return { ...DEFAULT_AVATAR, kind: "discord" };
-  return normalizeAvatar(meta?.zl_avatar);
+  const chosen = session?.user?.id ? meta?.zl_avatar : loadSetting(LOCAL, null);
+  if (chosen) return normalizeAvatar(chosen);
+  if (link?.avatar) return { ...DEFAULT_AVATAR, kind: "chesscom" };
+  if (meta && (meta.avatar_url || meta.picture)) return { ...DEFAULT_AVATAR, kind: "discord" };
+  return normalizeAvatar(null);
+}
+
+/** Whether they've made or picked one on this device while signed out. */
+export const hasLocalAvatar = () => !!loadSetting(LOCAL, null);
+
+/** A picture chosen signed out goes onto the account at log-in, unless the
+ *  account already has one. */
+export async function claimLocalAvatar(session) {
+  const local = loadSetting(LOCAL, null);
+  if (!local || !session?.user?.id) return;
+  saveSetting(LOCAL, null);
+  if (!session.user.user_metadata?.zl_avatar) await saveAvatar(local);
 }
 
 /** A random character, for the builder's Surprise me button. */
@@ -170,8 +189,10 @@ export function randomAvatar(kind = "pixel") {
   };
 }
 
-/** Saves the avatar on the account. Resolves to whether it worked. */
-export async function saveAvatar(avatar) {
+/** Saves the avatar on the account, or on this device while signed out.
+ *  Resolves to whether it worked. */
+export async function saveAvatar(avatar, signedIn = true) {
+  if (!signedIn) { saveSetting(LOCAL, normalizeAvatar(avatar)); return true; }
   const supabase = await getSupabase();
   if (!supabase) return false;
   const { error } = await supabase.auth.updateUser({ data: { zl_avatar: normalizeAvatar(avatar) } });

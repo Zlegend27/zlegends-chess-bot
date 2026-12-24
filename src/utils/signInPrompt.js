@@ -2,7 +2,9 @@
    profile page, the lobbies, Chess Tactica. One listener, the sheet. */
 let listener = null;
 
-export function openSignIn() { listener?.(); }
+/** `reason` "review": to save the review they've just done. (Also used
+ *  straight as a click handler, so anything but a word is ignored.) */
+export function openSignIn(reason) { listener?.(typeof reason === "string" ? reason : null); }
 
 /* A small hop of the header's Log in button after something worth keeping
    (a finished game, a graded review, a Rush, a solved puzzle): a hint, not
