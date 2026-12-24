@@ -127,7 +127,7 @@ begin
     perform extensions.http_set_curlopt('CURLOPT_TIMEOUT_MS', '6000');
     select r.status, r.content into res from extensions.http((
       'GET', 'https://api.chess.com/pub/player/' || lower(name),
-      array[extensions.http_header('User-Agent', 'Zlegend2700 (www.zlegend2700.com)')],
+      array[extensions.http_header('User-Agent', 'chess-profile-check/1.0')],
       null, null
     )::extensions.http_request) r;
     if res.status = 404 then return 'no_player'; end if;
