@@ -10,10 +10,10 @@ export const SKINS = ["#F5D0B0", "#E0AC80", "#C68642", "#8D5524", "#5C3A21"];
 export const HAIR_COLORS = ["#2B1B12", "#6B3E1E", "#D9A441", "#E8E8E8", "#C0392B", "#8B2FC9", "#3EE7F5"];
 export const SHIRTS = ["#8B2FC9", "#3EE7F5", "#F5D93E", "#D94BF0", "#4CBB47", "#F05348", "#2E86DE", "#F4EFFF"];
 export const PANTS = ["#1A0B33", "#2E4A7D", "#4A3B2A", "#333333", "#6B6B6B"];
-export const HAIR_STYLES = ["Short", "Long", "Spiky", "Bald", "Mohawk", "Fringe"];
+export const HAIR_STYLES = ["Short", "Long", "Spiky", "Bald", "Mohawk", "Bangs"];
 export const EYES = ["Dots", "Wide", "Sleepy", "Wink"];
 export const MOUTHS = ["Smile", "Flat", "Open", "Grin"];
-export const FACIAL = ["None", "Moustache", "Beard"];
+export const FACIAL = ["None", "Mustache", "Beard"];
 export const EXTRAS = ["None", "Glasses", "Shades", "Crown", "Headband", "Cap"];
 /* Behind the face when it's used as a profile picture. */
 export const BACKDROPS = ["#2A1650", "#8B2FC9", "#D94BF0", "#3EE7F5", "#4CBB47", "#F5D93E", "#F05348", "#F4EFFF"];
@@ -65,7 +65,7 @@ function headFor(a) {
     head[2] = "..osssshhsssso..";
     head[3] = "..osssssssssso..";
   } else if (style === 5) {
-    /* Fringe: hair down over the forehead. */
+    /* Bangs: hair down over the forehead. */
     head[3] = "..ohhhhhhhhhho..";
     head[4] = "..ohhsssssshho..";
   }

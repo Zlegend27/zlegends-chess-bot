@@ -103,9 +103,9 @@ export const SEO_PAGES = [
   {
     path: "/leaderboard",
     title: "Puzzle Rush leaderboards",
-    description: "The best Puzzle Rush and Chess Tactica Rush scores on Zlegend2700.",
+    description: "The best Puzzle Rush, Puzzle Rush Tactica and Rogue Chess Run scores on Zlegend2700.",
     heading: "Leaderboards",
-    intro: ["The top scores in Puzzle Rush and in Chess Tactica's puzzle rush."],
+    intro: ["The top scores in Puzzle Rush, and in Chess Tactica's Puzzle Rush Tactica and Rogue Chess Run."],
     links: ["/rush", "/puzzles"],
   },
   {
@@ -142,7 +142,7 @@ export const SEO_PAGES = [
     path: "/watch",
     title: "Watch chess bots play each other",
     description: "Sit back and watch two chess bots battle, from beginner level to full engine strength.",
-    heading: "Watch bots play",
+    heading: "Watch Bots",
     intro: ["Pick two bots and watch them play a full game, from beginner level up to full engine strength."],
     links: ["/play"],
   },
@@ -161,7 +161,7 @@ export const SEO_PAGES = [
     title: "Play chess online 1v1",
     description: "Play chess against a real person online, ranked or casual, in your browser.",
     heading: "1v1 chess",
-    intro: ["Press Play and get matched with a real person on the same clock, ranked or casual, or play someone who is already waiting. Invite a friend with a link. Signing in is needed to play."],
+    intro: ["Press Play and get matched with a real person on the same clock, ranked or casual, or play someone who is already waiting. Invite a friend with a link. You need to log in to play."],
     links: ["/play"],
   },
   {
@@ -252,7 +252,7 @@ export const LINK_TEXT = {
   "/lessons": "Learn chess",
   "/blind": "Blind Chess Trainer",
   "/openings": "Openings library",
-  "/watch": "Watch bots play",
+  "/watch": "Watch Bots",
   "/tactica": "Chess Tactica",
   "/lobby": "Play 1v1",
   "/privacy": "Privacy",

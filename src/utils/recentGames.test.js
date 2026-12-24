@@ -1,7 +1,7 @@
 import { describe, test, expect } from "vitest";
 import { createEngine } from "../engine/chessEngine";
 import { buildPgn, parsePgnMoves, replayForeignPgn } from "./pgn";
-import { summarizeGame } from "./gameHistory";
+import { opponentName, summarizeGame } from "./gameHistory";
 
 /* The recent-games list is only useful if a saved game can be loaded back
    in full. Saving writes buildPgn(); reopening runs parsePgnMoves() and
@@ -50,5 +50,14 @@ describe("summarizeGame reports the outcome from the player's side", () => {
 
   test("a missing opponent label falls back rather than printing undefined", () => {
     expect(summarizeGame({ ...base, difficulty_label: null, player_color: 1, winner: 1 }).opponent).toBe("Unknown");
+  });
+});
+
+describe("opponentName reads right after \"vs\"", () => {
+  test("bots keep their name; voice and 1v1 games say who, then what kind", () => {
+    expect(opponentName("Rank Bot")).toBe("Rank Bot");
+    expect(opponentName("Blind 1500 Elo")).toBe("1500 Elo (No-Look Chess)");
+    expect(opponentName("1v1 vs Sam")).toBe("Sam (1v1)");
+    expect(opponentName("Tactica 1v1 vs Sam vs Max")).toBe("Sam vs Max (Tactica 1v1)");
   });
 });

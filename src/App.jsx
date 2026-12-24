@@ -487,6 +487,11 @@ export default function ZlegendsBot() {
     saveSetting("nameOwner", uid);
   }, [session?.user?.id, accountName]);
   const profile = baseProfile && { ...baseProfile, name: displayName || baseProfile.name };
+  /* What to call the player on their own screens: the name they picked, else
+     their account's (the header and profile show the same one). */
+  const playerName = displayName || baseProfile?.name || "";
+  const playerNameRef = useRef(playerName);
+  playerNameRef.current = playerName;
   /* The pencil on the game screen: the same save as the profile, so a
      signed-in name follows the account (it used to revert on reload). */
   const saveDisplayName = () => {
@@ -671,6 +676,7 @@ export default function ZlegendsBot() {
   }, [siteView]);
   const [puzzleBand, setPuzzleBand] = useState(null);
   const [activePuzzle, setActivePuzzle] = useState(null);
+  const activePuzzleRef = useRef(null); activePuzzleRef.current = activePuzzle;
   const [puzzleFeedback, setPuzzleFeedback] = useState(null);
   const [puzzleSolved, setPuzzleSolved] = useState(false);
   /* Puzzle Rank (utils/puzzleRank.js): rated puzzles. rank is the saved
@@ -685,7 +691,25 @@ export default function ZlegendsBot() {
   const rankModeRef = useRef(false); rankModeRef.current = rankMode;
   const rankDoneRef = useRef(null); rankDoneRef.current = rankDone;
   const rankStartRef = useRef(0);
-  const rankSyncedRef = useRef(false);
+  /* Signed in: the account's puzzle rating comes along (once per account a
+     visit), so the profile and Puzzles show it before the first puzzle. */
+  const rankSyncRef = useRef({ id: null, done: null });
+  const syncRankNow = () => {
+    const id = storedSession()?.user?.id;
+    if (!id) return Promise.resolve();
+    if (rankSyncRef.current.id === id) return rankSyncRef.current.done;
+    const before = rankRef.current;
+    const done = syncRank({ ...before, updatedAt: Date.now() - 1 }).then((merged) => {
+      /* Didn't work (offline, say): try again before the next puzzle. */
+      if (!merged) { rankSyncRef.current = { id: null, done: null }; return; }
+      if (rankRef.current !== before && merged.played <= rankRef.current.played) return;
+      const m = loadRankState(merged);
+      rankRef.current = m; setRank(m); saveSetting(RANK_KEY, m);
+    });
+    rankSyncRef.current = { id, done };
+    return done;
+  };
+  useEffect(() => { syncRankNow(); }, [session?.user?.id]);
   /* Development only: the puzzle on the board, for scripted checks. */
   if (import.meta.env.DEV) window.__puzzle = activePuzzle;
   const [dailyStreak, setDailyStreak] = useState(() => loadSetting("dailyStreak", null));
@@ -728,7 +752,7 @@ export default function ZlegendsBot() {
      a missed-puzzle attempt (which loads a different position onto the
      same shared engine) can be undone on Exit, restoring what Analyze on
      the heartbreak screen is supposed to be analyzing. */
-  const rushFinalMoveListRef = useRef([]);
+  const rushFinalRef = useRef({ puzzle: null, moves: [] });
   /* Best single-run solved count per duration (keyed by seconds, "none"
      for No Timer), shown on the heartbreak screen instead of the lifetime
      total -- "how does this run compare to your best at this speed" is a
@@ -2004,12 +2028,7 @@ export default function ZlegendsBot() {
   const startRankPuzzle = async () => {
     if (rankLoading) return;
     setRankLoading(true);
-    /* Signed in: the account's rating first (once a visit), if it's further along. */
-    if (!rankSyncedRef.current) {
-      rankSyncedRef.current = true;
-      const merged = await syncRank({ ...rankRef.current, updatedAt: Date.now() - 1 });
-      if (merged && merged.played !== rankRef.current.played) { const m = loadRankState(merged); rankRef.current = m; setRank(m); saveSetting(RANK_KEY, m); }
-    }
+    await syncRankNow();
     const state = rankRef.current;
     let puzzle = null;
     try {
@@ -2148,7 +2167,7 @@ export default function ZlegendsBot() {
     /* Snapshot so a later missed-puzzle attempt (which loads a different
        position onto this same shared engine) can be undone -- see
        exitMissedAttempt. */
-    rushFinalMoveListRef.current = moveListRef.current;
+    rushFinalRef.current = { puzzle: activePuzzleRef.current, moves: moveListRef.current };
     /* 0-solve runs (opened a duration once, bailed or timed out cold)
        aren't scores -- a third of logged runs were these, pure noise in
        the leaderboard data. No Timer runs are excluded outright: unlimited
@@ -2217,18 +2236,18 @@ export default function ZlegendsBot() {
      missed puzzle) and reopens the heartbreak screen. */
   const exitMissedAttempt = () => {
     setMissedAttempt(null);
-    eng.reset();
-    const { applied } = replayIntoEngine(eng, rushFinalMoveListRef.current);
-    moveListRef.current = rushFinalMoveListRef.current;
-    setMoveList(rushFinalMoveListRef.current);
+    /* The run's last puzzle first: its moves start from its own position,
+       not from a new game's (replaying them there showed a full board). */
+    const { puzzle, moves } = rushFinalRef.current;
+    startPuzzle(puzzle);
+    const { applied } = replayIntoEngine(eng, moves);
+    moveListRef.current = moves;
+    setMoveList(moves);
     if (applied.length) {
       const last = applied[applied.length - 1];
       setLastMove({ from: mFrom(last), to: mTo(last) });
-    } else {
-      setLastMove(null);
     }
     setEvalCp(eng.evalWhite());
-    setSelected(-1); setTargets([]);
     setPosVersion(v => v + 1);
     setRushSummaryOpen(true);
     rerender();
@@ -2654,7 +2673,7 @@ export default function ZlegendsBot() {
   /* Saved games know which side the player was on, so they open from that
      side, the way Chess.com keeps you at the bottom by default. */
   const reviewSavedGame = (game) => {
-    const you = displayNameRef.current || "You";
+    const you = playerNameRef.current || "You";
     track("review_run", { source: "saved", ok: true });
     return finishReviewLoad(loadPgnText(game.pgn, {
       side: game.playerColor,
@@ -2885,7 +2904,7 @@ export default function ZlegendsBot() {
     : pastedGame
     ? "Reviewing this game"
     : thinking ? (!engineWarm && usesStockfish ? "Warming up the engine… first move only" : "Zlegend2700 is calculating…")
-    : eng.getSide() === playerColor ? `Your move, ${displayName || "challenger"}` : "Bot to move";
+    : eng.getSide() === playerColor ? `Your move, ${playerName || "challenger"}` : "Bot to move";
 
   const arrowPoint = (sq120) => arrowPointAt(sq120, flipped);
 
@@ -3333,7 +3352,7 @@ export default function ZlegendsBot() {
 
   return (
     <Suspense fallback={null}>
-      <PlayView dailyStreak={dailyStreak} rankMode={rankMode} rank={rank} rankDone={rankDone} rankLoading={rankLoading} rankStartRef={rankStartRef} startRankPuzzle={startRankPuzzle} showRankSolution={showRankSolution} mateFxProps={mateFxProps} rechecking={rechecking} betterMoveLine={betterMoveLine} rankTestNote={rankBotTest && difficultyRef.current.id === "rank" ? (rankTestNote || {}) : null} Tray={Tray} activeOpening={activeOpening} activePuzzle={activePuzzle} analysisBusy={analysisBusy} analysisContent={analysisContent} analysisLabel={analysisLabel} analysisMove={analysisMove} analyzing={analyzing} arrowLine={arrowLine} bestArrow={bestArrow} boardColorId={boardColorId} boardRef={boardRef} boardVars={boardVars} botColor={botColor} botLine={botLine} botMood={botMood} botTaken={botTaken} colorPick={colorPick} curMoveIdx={curMoveIdx} difficultyIdx={difficultyIdx} difficultyRef={difficultyRef} displayName={displayName} dragCellSize={dragCellSize} dragFrom={dragFrom} dragPos={dragPos} eng={eng} evalLabel={evalLabel} evalPawns={evalPawns} exitMissedAttempt={exitMissedAttempt} exitPractice={exitPractice} exitPuzzle={exitPuzzle} exitReplay={exitReplay} exitRush={exitRush} endRush={endRush} formatClock={formatClock} gameStyle={gameStyle} gradeDetail={gradeDetail} gradeProgress={gradeProgress} grading={grading} hideEvalBar={hideEvalBar} hideRushSummary={hideRushSummary} hinting={hinting} inChk={inChk} liveOpening={liveOpening} missedAttempt={missedAttempt} mode={mode} moveGrades={moveGrades} moveList={moveList} nameDraft={nameDraft} nameEditOpen={nameEditOpen} newGame={newGame} newGameConfirm={newGameConfirm} onCopyPgn={onCopyPgn} onDifficultyChange={onDifficultyChange} onHint={onHint} openLeaderboard={openLeaderboard} openReviewPage={openReviewPage} pairs={pairs} pastedGame={pastedGame} pauseSpectate={pauseSpectate} pgnToast={pgnToast} pieceImgSrc={pieceImgSrc} pieceSetId={pieceSetId} playMove={playMove} playerAdvantageCp={playerAdvantageCp} playerColor={playerColor} playerShare={playerShare} practice={practice} practiceMove={practiceMove} practiceNext={practiceNext} practiceReveal={practiceReveal} promo={promo} puzzleBand={puzzleBand} puzzleFeedback={puzzleFeedback} puzzleMove={puzzleMove} puzzleSolved={puzzleSolved} pz={pz} quizDoneToast={quizDoneToast} quizMove={quizMove} quizOpening={quizOpening} rankBotAssessedElo={rankBotAssessedElo} rankBotGames={rankBotGames} playerRating={playerRating} replayFull={replayFull} replayIndex={replayIndex} replayPlaying={replayPlaying} replayStep={replayStep} result={result} resumeSpectate={resumeSpectate} reviewSpectateGame={reviewSpectateGame} spectateFromFen={!!spectateStartFenRef.current} spectateFen={spectateFen} reviewIndex={reviewIndex} reviewInfo={reviewInfo} reviewMissedPuzzle={reviewMissedPuzzle} reviewing={reviewing} rows={rows} rushBandIdx={rushBandIdx} rushDuration={rushDuration} rushMilestone={rushMilestone} rushMissed={rushMissed} rushMissedSolved={rushMissedSolved} playAgain={retryRush} rushMistakes={rushMistakes} rushMode={rushMode} rushResult={rushResult} rushSolved={rushSolved} rushSummaryOpen={rushSummaryOpen} rushTimeLeft={rushTimeLeft} saveDisplayName={saveDisplayName} setBotLine={setBotLine} setColorPick={setColorPick} setNameDraft={setNameDraft} setNameEditOpen={setNameEditOpen} setNewGameConfirm={setNewGameConfirm} setPlayerColor={setPlayerColor} setPromo={setPromo} setReplayIndex={setReplayIndex} setReviewIndex={setReviewIndex} setRushSummaryOpen={setRushSummaryOpen} setShareLinkFallback={setShareLinkFallback} setShareToast={setShareToast} setSiteView={setSiteView} shareLinkFallback={shareLinkFallback} shareToast={shareToast} spectateBlackIdx={spectateBlackIdx} spectateMode={spectateMode} spectateOpeningId={spectateOpeningId} spectatePaused={spectatePaused} spectateWhiteIdx={spectateWhiteIdx} startPuzzle={startPuzzle} startQuiz={startQuiz} startSpectate={startSpectate} status={status} stopSpectate={stopSpectate} sweetheart={sweetheart} thinking={thinking} toggleAnalyze={toggleAnalyze} toggleReplayPlay={toggleReplayPlay} uiT={uiT} undo={undo} youDiff={youDiff} youTaken={youTaken} onQuit={quitGame} profile={session?.user?.id ? profile : null} accountAvatar={session?.user?.id ? avatarFromSession(session) : null} signedIn={!!session?.user?.id} onSignIn={openSignIn} />
+      <PlayView dailyStreak={dailyStreak} rankMode={rankMode} rank={rank} rankDone={rankDone} rankLoading={rankLoading} rankStartRef={rankStartRef} startRankPuzzle={startRankPuzzle} showRankSolution={showRankSolution} mateFxProps={mateFxProps} rechecking={rechecking} betterMoveLine={betterMoveLine} rankTestNote={rankBotTest && difficultyRef.current.id === "rank" ? (rankTestNote || {}) : null} Tray={Tray} activeOpening={activeOpening} activePuzzle={activePuzzle} analysisBusy={analysisBusy} analysisContent={analysisContent} analysisLabel={analysisLabel} analysisMove={analysisMove} analyzing={analyzing} arrowLine={arrowLine} bestArrow={bestArrow} boardColorId={boardColorId} boardRef={boardRef} boardVars={boardVars} botColor={botColor} botLine={botLine} botMood={botMood} botTaken={botTaken} colorPick={colorPick} curMoveIdx={curMoveIdx} difficultyIdx={difficultyIdx} difficultyRef={difficultyRef} displayName={displayName} playerName={playerName} dragCellSize={dragCellSize} dragFrom={dragFrom} dragPos={dragPos} eng={eng} evalLabel={evalLabel} evalPawns={evalPawns} exitMissedAttempt={exitMissedAttempt} exitPractice={exitPractice} exitPuzzle={exitPuzzle} exitReplay={exitReplay} exitRush={exitRush} endRush={endRush} formatClock={formatClock} gameStyle={gameStyle} gradeDetail={gradeDetail} gradeProgress={gradeProgress} grading={grading} hideEvalBar={hideEvalBar} hideRushSummary={hideRushSummary} hinting={hinting} inChk={inChk} liveOpening={liveOpening} missedAttempt={missedAttempt} mode={mode} moveGrades={moveGrades} moveList={moveList} nameDraft={nameDraft} nameEditOpen={nameEditOpen} newGame={newGame} newGameConfirm={newGameConfirm} onCopyPgn={onCopyPgn} onDifficultyChange={onDifficultyChange} onHint={onHint} openLeaderboard={openLeaderboard} openReviewPage={openReviewPage} pairs={pairs} pastedGame={pastedGame} pauseSpectate={pauseSpectate} pgnToast={pgnToast} pieceImgSrc={pieceImgSrc} pieceSetId={pieceSetId} playMove={playMove} playerAdvantageCp={playerAdvantageCp} playerColor={playerColor} playerShare={playerShare} practice={practice} practiceMove={practiceMove} practiceNext={practiceNext} practiceReveal={practiceReveal} promo={promo} puzzleBand={puzzleBand} puzzleFeedback={puzzleFeedback} puzzleMove={puzzleMove} puzzleSolved={puzzleSolved} pz={pz} quizDoneToast={quizDoneToast} quizMove={quizMove} quizOpening={quizOpening} rankBotAssessedElo={rankBotAssessedElo} rankBotGames={rankBotGames} playerRating={playerRating} replayFull={replayFull} replayIndex={replayIndex} replayPlaying={replayPlaying} replayStep={replayStep} result={result} resumeSpectate={resumeSpectate} reviewSpectateGame={reviewSpectateGame} spectateFromFen={!!spectateStartFenRef.current} spectateFen={spectateFen} reviewIndex={reviewIndex} reviewInfo={reviewInfo} reviewMissedPuzzle={reviewMissedPuzzle} reviewing={reviewing} rows={rows} rushBandIdx={rushBandIdx} rushDuration={rushDuration} rushMilestone={rushMilestone} rushMissed={rushMissed} rushMissedSolved={rushMissedSolved} playAgain={retryRush} rushMistakes={rushMistakes} rushMode={rushMode} rushResult={rushResult} rushSolved={rushSolved} rushSummaryOpen={rushSummaryOpen} rushTimeLeft={rushTimeLeft} saveDisplayName={saveDisplayName} setBotLine={setBotLine} setColorPick={setColorPick} setNameDraft={setNameDraft} setNameEditOpen={setNameEditOpen} setNewGameConfirm={setNewGameConfirm} setPlayerColor={setPlayerColor} setPromo={setPromo} setReplayIndex={setReplayIndex} setReviewIndex={setReviewIndex} setRushSummaryOpen={setRushSummaryOpen} setShareLinkFallback={setShareLinkFallback} setShareToast={setShareToast} setSiteView={setSiteView} shareLinkFallback={shareLinkFallback} shareToast={shareToast} spectateBlackIdx={spectateBlackIdx} spectateMode={spectateMode} spectateOpeningId={spectateOpeningId} spectatePaused={spectatePaused} spectateWhiteIdx={spectateWhiteIdx} startPuzzle={startPuzzle} startQuiz={startQuiz} startSpectate={startSpectate} status={status} stopSpectate={stopSpectate} sweetheart={sweetheart} thinking={thinking} toggleAnalyze={toggleAnalyze} toggleReplayPlay={toggleReplayPlay} uiT={uiT} undo={undo} youDiff={youDiff} youTaken={youTaken} onQuit={quitGame} profile={session?.user?.id ? profile : null} accountAvatar={session?.user?.id ? avatarFromSession(session) : null} signedIn={!!session?.user?.id} onSignIn={openSignIn} />
     </Suspense>
   );
   };

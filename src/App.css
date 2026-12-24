@@ -822,6 +822,11 @@ select:hover{ border-color:var(--cyan); }
 @media (max-width:700px) and (orientation:portrait) and (hover:none) and (pointer:coarse){
   .root.noEval .board{ width:100vw; height:100vw; aspect-ratio:auto; flex:none; }
 }
+/* The same trouble in a narrow window on a computer. There 100vw counts the
+   scrollbar too, so only the box is held to it, not the board. */
+@media (max-width:700px) and (orientation:portrait) and (hover:hover){
+  .root.noEval .boardWrap{ min-height:100vw; }
+}
 /* Any page with a chessboard, and Chess Tactica (hooks/useNoZoom.js adds
    the class): scrolling works, pinch and double-tap zoom don't. */
 html.noZoom, html.noZoom body, html.noZoom .tactica{ touch-action:pan-x pan-y; }

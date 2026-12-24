@@ -9,7 +9,7 @@
 const pick = (arr) => arr[(Math.random() * arr.length) | 0];
 
 const WELCOME_FIRST_TIME = [
-  "New challenger. I'm ZLEGEND2700. Pick a mode, I'll be ready whenever you are.",
+  "New challenger. I'm Zlegend2700. Pick a mode, I'll be ready whenever you are.",
   "Never seen you before. Bot, puzzle, whatever you want first. I'm not picky about how I win.",
   "Fresh face! Fair warning: I don't go easy just because it's your first time.",
 ];
