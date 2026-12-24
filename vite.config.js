@@ -103,7 +103,7 @@ export default defineConfig({
                with the server one by one on every visit before a scene
                shows. Shown from the cache, refreshed behind, so a changed
                file appears on the visit after. */
-            urlPattern: ({ url, sameOrigin }) => sameOrigin && /^\/tactica\/(env|models|music|sfx)\//.test(url.pathname),
+            urlPattern: ({ url, sameOrigin }) => sameOrigin && /^\/tactica\/(env|models|worlds|bosses|portraits|music|sfx|pieces\.glb)/.test(url.pathname),
             handler: 'StaleWhileRevalidate',
             options: {
               cacheName: 'tactica-art',

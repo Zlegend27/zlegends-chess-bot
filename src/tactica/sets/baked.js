@@ -13,8 +13,14 @@ const loader = new THREE.TextureLoader();
 const files = new Map();
 const once = (url, load) => { if (!files.has(url)) files.set(url, load().catch(() => null)); return files.get(url); };
 
-function picture(url, anisotropy = 4) {
-  return once(url, () => loader.loadAsync(url).then((t) => { t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = anisotropy; return t; }));
+/* `spread`: what is seen all round is never drawn smaller than it is, so it
+   needs none of the shrunken copies the graphics card would keep of it. */
+function picture(url, { anisotropy = 4, spread = false } = {}) {
+  return once(url, () => loader.loadAsync(url).then((t) => {
+    t.colorSpace = THREE.SRGBColorSpace;
+    if (spread) { t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; } else t.anisotropy = anisotropy;
+    return t;
+  }));
 }
 
 /* A band of the view all round, as a patch of `shape` (a sphere, or the wall
@@ -77,10 +83,10 @@ export function bakedWorld(ts, world, { eye = [0, 3, 4], el = [-9, 50], at = onS
   const paint = () => { for (const [m, kind] of mats) m.color.copy(now.tint).multiplyScalar(now[kind]); };
   const add = (mesh, order = 0) => { mesh.renderOrder = order; mesh.matrixAutoUpdate = false; mesh.updateMatrix(); group.add(mesh); paint(); ts.wake?.(); };
   for (const [name, from, width] of [["far", -FRONT / 2, FRONT], ["back", FRONT / 2, 360 - FRONT]]) {
-    track(picture(`${base}/${name}.jpg`).then((t) => t && add(band(eye, el, from, width, at, make(t, "far")), 1)));
+    track(picture(`${base}/${name}.jpg`, { spread: true }).then((t) => t && add(band(eye, el, from, width, at, make(t, "far")), 1)));
   }
   const model = `${base}/ground.glb`;
-  track(Promise.all([once(model, () => glbLoader().loadAsync(model)), picture(`${base}/near.jpg`, 8), mid ? picture(`${base}/mid.jpg`, 8) : null]).then(([gltf, near, middle]) => {
+  track(Promise.all([once(model, () => glbLoader().loadAsync(model)), picture(`${base}/near.jpg`, { anisotropy: 8 }), mid ? picture(`${base}/mid.jpg`, { anisotropy: 8 }) : null]).then(([gltf, near, middle]) => {
     if (!gltf) return;
     gltf.scene.updateMatrixWorld(true);
     gltf.scene.traverse((o) => {
