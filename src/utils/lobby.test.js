@@ -1,5 +1,5 @@
 import { describe, test, expect } from "vitest";
-import { playersFrom, tablesFrom, holdsSeat, matchAt, clockText, eloChange, rematchOf } from "./lobby";
+import { playersFrom, tablesFrom, holdsSeat, matchAt, clockText, eloChange, rematchOf, turnedDown } from "./lobby";
 
 const player = (id, seat = null, extra = {}) => ({ id, name: id, seat, tc: "5+0", joinedAt: 1, ...extra });
 
@@ -195,5 +195,20 @@ describe("leaving the app to send an invite, and coming back", () => {
     expect(restoredSeat(inv, 1000 + INVITE_SEAT_FRESH_MS + 1)).toBe(null);
     expect(restoredSeat({ table: 2, side: 0, at: 1 }, 2)).toBe(null);
     expect(restoredSeat(null)).toBe(null);
+  });
+});
+
+describe("a match the other player turns down (they've blocked me)", () => {
+  const seat = { table: "seek-abc", side: 1, at: 2 };
+  const match = { id: "m1", white: { id: "me" }, black: { id: "them" }, seat };
+  const them = (extra) => [player("me", seat, { playing: "m1" }), player("them", null, extra)];
+  test("they've moved to another table, or stood up", () => {
+    expect(turnedDown(match, "me", them({ seat: { table: "seek-new", side: 0, at: 1 } }))).toBe(true);
+    expect(turnedDown(match, "me", them({}))).toBe(true);
+  });
+  test("not while they're at the table, playing it, or out of the lobby", () => {
+    expect(turnedDown(match, "me", them({ seat: { table: "seek-abc", side: 0, at: 1 } }))).toBe(false);
+    expect(turnedDown(match, "me", them({ playing: "m1" }))).toBe(false);
+    expect(turnedDown(match, "me", [player("me", seat)])).toBe(false);
   });
 });

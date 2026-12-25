@@ -20,13 +20,18 @@ export function openChannel(supabase, name, config, { signedIn, build, onStatus 
   let channel = null;
   let closed = false;
   let fellBack = false;
+  let joined = false;
   const open = (isPrivate) => {
     channel = supabase.channel(name, { config: { ...config, private: isPrivate } });
     build(channel);
     const mine = channel;
     channel.subscribe((status) => {
       if (closed || mine !== channel) return;
-      if (isPrivate && !fellBack && FAILED.has(status)) {
+      if (status === "SUBSCRIBED") joined = true;
+      /* Only a refused first join means "no private channels here". Once
+         it's been open, a failure is a dropped connection, and the library
+         rejoins by itself (going public then cut the game off for good). */
+      if (isPrivate && !joined && !fellBack && FAILED.has(status)) {
         fellBack = true;
         supabase.removeChannel(mine);
         open(false);
