@@ -13,6 +13,7 @@
 
    If the files can't be fetched (offline, or not deployed), callers fall
    back to the small set bundled with the site. */
+import { fetchInTime } from "../utils/fetchInTime.js";
 import { createEngine } from "../engine/chessEngine.js";
 
 const WIDTH = 300, LOWEST = 400, HIGHEST = 2500;
@@ -83,7 +84,7 @@ export function showyRows(rows, count = 12, random = Math.random) {
 const files = new Map(); // bucket -> Promise of light rows ([] if it couldn't be fetched)
 function loadBucket(bucket) {
   if (!files.has(bucket)) {
-    files.set(bucket, fetch(`/tactica-puzzles/${bucket}${mySet}.json`)
+    files.set(bucket, fetchInTime(`/tactica-puzzles/${bucket}${mySet}.json`)
       .then((res) => (res.ok ? res.json() : Promise.reject(new Error(String(res.status)))))
       .then((rows) => rows.map(lightRow))
       .catch(() => { files.delete(bucket); return []; }));

@@ -41,7 +41,7 @@ export function startVitals() {
     if (!el || !el.tagName) return null;
     const t = el.closest?.("button, a, [role=button], [role=gridcell], input, select, canvas") ?? el;
     if (t.tagName === "INPUT" || t.tagName === "TEXTAREA") return t.tagName.toLowerCase();
-    const label = (t.getAttribute("aria-label") || t.textContent || "").trim().replace(/s+/g, " ").slice(0, 30);
+    const label = (t.getAttribute("aria-label") || t.textContent || "").trim().replace(/\s+/g, " ").slice(0, 30);
     return `${t.tagName.toLowerCase()}${t.getAttribute("role") ? `[${t.getAttribute("role")}]` : ""} ${label}`.trim();
   };
 

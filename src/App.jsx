@@ -85,7 +85,8 @@ import { fetchSavedReview, markPracticed, restoreGrades, saveReview, slipPlies, 
 import { useSavedReview } from "./hooks/useSavedReview";
 import { arrowGeometry as arrowGeometryFor, arrowPoint as arrowPointAt } from "./utils/arrowGeometry";
 import { loadEcoOpenings, detectEcoOpening, theoryPlyCount } from "./utils/ecoOpenings";
-import { stockfishBestMove, stockfishAnalyze, warmUpStockfish, isStockfishWarm } from "./engine/stockfishEngine";
+import { engineSearch, restEngine, warmEngine } from "./engine/searchWorker";
+import { stockfishBestMove, stockfishInTime, stockfishAnalyze, warmUpStockfish, isStockfishWarm } from "./engine/stockfishEngine";
 import "./tokens.css";
 import "./App.css";
 
@@ -133,6 +134,7 @@ const posKey = (eng) => eng.fen().split(" ").slice(0, 2).join(" ");
    next Rush puzzle after a solve or a miss. Short in a Rush, where the clock
    is running. */
 const REPLY_MS = 500, RUSH_REPLY_MS = 300, RUSH_NEXT_MS = 250, RUSH_MISS_MS = 700;
+const ENGINE_REST_MS = 15000;
 
 export default function ZlegendsBot() {
   const initialHash = useRef(getSharedHash()).current;
@@ -233,34 +235,27 @@ export default function ZlegendsBot() {
     saveSetting("visitedBefore", true);
   }, []);
 
-  /* engine search runs in a worker so it never blocks the audio scheduler or UI.
-     The worker carries the ~500KB opening book, so it starts on the way into
-     Play (or on the first search) rather than on every page load. */
-  const workerRef = useRef(null);
-  const pendingSearchesRef = useRef(new Map());
-  const searchIdRef = useRef(0);
-  const engineWorker = useCallback(() => {
-    if (!workerRef.current) {
-      workerRef.current = new Worker(new URL("./engine/engineWorker.js", import.meta.url), { type: "module" });
-      workerRef.current.onmessage = (e) => {
-        const { id, result } = e.data;
-        const resolve = pendingSearchesRef.current.get(id);
-        if (resolve) { pendingSearchesRef.current.delete(id); resolve(result); }
-      };
+  /* The homemade engine's searches run in a worker (engine/searchWorker.js),
+     so they never block the sound or the page. It carries the ~500KB opening
+     book, so it starts on the way into Play rather than on every page load. */
+  /* Away from the board, it and Rank Bot's model are put down: together they
+     hold a few hundred MB, and an iPhone short of memory reloads the page.
+     Straight away for Chess Tactica, which needs the room; elsewhere after a
+     moment, in case the player comes right back. */
+  const shadowBotRef = useRef(null); // the module, once Rank Bot has played
+  useEffect(() => {
+    if (siteView === "play") {
+      warmEngine();
+      if (shadowStateRef.current) shadowBotRef.current?.warmMaia();
+      return undefined;
     }
-    return workerRef.current;
-  }, []);
-  useEffect(() => { if (siteView === "play") engineWorker(); }, [siteView, engineWorker]);
-  const runSearch = useCallback((searchMoveList, timeMs, blunderChance = 0, opts = {}) => {
-    const id = ++searchIdRef.current;
-    return new Promise((resolve) => {
-      pendingSearchesRef.current.set(id, resolve);
-      engineWorker().postMessage({
-        id, moveList: searchMoveList, timeMs, blunderChance,
-        personality: opts.personality, useBook: !!opts.useBook, bookStyle: opts.bookStyle || null, startFen: opts.startFen || null,
-      });
-    });
-  }, [engineWorker]);
+    const t = setTimeout(() => { restEngine(); shadowBotRef.current?.restMaia(); }, siteView === "tactica" ? 0 : ENGINE_REST_MS);
+    return () => clearTimeout(t);
+  }, [siteView]);
+  const runSearch = useCallback((searchMoveList, timeMs, blunderChance = 0, opts = {}) => engineSearch({
+    moveList: searchMoveList, timeMs, blunderChance,
+    personality: opts.personality, useBook: !!opts.useBook, bookStyle: opts.bookStyle || null, startFen: opts.startFen || null,
+  }), []);
 
   const [, force] = useState(0);
   const rerender = () => force(n => n + 1);
@@ -328,6 +323,7 @@ export default function ZlegendsBot() {
   const [grading, setGrading] = useState(false);
   const [gradeProgress, setGradeProgress] = useState(0);
   const [rechecking, setRechecking] = useState(false);
+  const [gradeStopped, setGradeStopped] = useState(false);
   /* Bumped whenever the game grading was analyzing gets replaced out from
      under it (new game, undo, a fresh pasted PGN) -- gradeMoves checks
      this after every await and abandons silently if it's changed, so a
@@ -1278,6 +1274,7 @@ export default function ZlegendsBot() {
     if (!list.length) return;
     const myRunId = ++gradeRunIdRef.current;
     setGrading(true);
+    setGradeStopped(false);
     setGradeProgress(0);
     /* A game opened straight from the Game Review page can get here before
        the play view's own fetch of the ECO book has landed. */
@@ -1326,13 +1323,23 @@ export default function ZlegendsBot() {
       }
     };
     for (let k = bookBoundary; k <= list.length; k++) {
-      const res = await stockfishAnalyze(fens[k], { nodes: GRADE_NODES, multiPv: 2 }).catch(() => null);
+      const search = () => stockfishAnalyze(fens[k], { nodes: GRADE_NODES, multiPv: 2 }).catch(() => null);
+      /* If the engine stopped, a new one takes over from the same move. */
+      const res = await search() ?? (gradeRunIdRef.current === myRunId ? await search() : null);
       /* The board this run was grading may not even be the current game
          anymore (new game, undo, a fresh pasted PGN all bump this) --
          bail out now rather than keep burning searches, and definitely
          don't let a stale run's eventual setMoveGrades land on top of
          whatever's on screen at that point. */
       if (gradeRunIdRef.current !== myRunId) return; // whoever replaced this run owns `grading` now
+      if (!res) {
+        /* Twice in a row: it can't run here now. Say so, rather than show a
+           report with nothing behind it. Analyze tries again. */
+        setGrading(false);
+        setAnalyzing(false);
+        setGradeStopped(true);
+        return;
+      }
       storeSearch(k, res);
       setGradeProgress(k + 1);
     }
@@ -1401,15 +1408,17 @@ export default function ZlegendsBot() {
   }, [eng]);
 
   const shadowMove = useCallback(async () => {
+    await stockfishInTime();
     const started = Date.now();
-    const [{ chooseShadowMove }, { newGameState, lostLeadMove }] = await Promise.all([
+    const [shadowBot, { newGameState, lostLeadMove }] = await Promise.all([
       import("./engine/shadowBot"), import("./utils/rankBotShadow"),
     ]);
+    shadowBotRef.current = shadowBot;
     shadowStateRef.current ??= newGameState(loadSetting("rankBotProfile", {}));
     const ply = eng.plyCount();
     if (ply <= 1 && !unratedRef.current) saveSetting("rankBotProfileBefore", loadSetting("rankBotProfile", {}));
     const fen = eng.fen();
-    const res = await chooseShadowMove(fen, ply, shadowStateRef.current);
+    const res = await shadowBot.chooseShadowMove(fen, ply, shadowStateRef.current);
     const move = res && eng.moveFromUci(res.uci);
     if (!move) return null;
     const { recent, peakElo } = shadowStateRef.current;
@@ -1528,8 +1537,10 @@ export default function ZlegendsBot() {
     const askedAt = moveListRef.current; // see engineMove
     const diff = eng.getSide() === 1 ? spectateWhiteRef.current : spectateBlackRef.current;
     const personality = pickPersonality(gameStyleRef.current, eng.plyCount(), 0);
+    /* An engine that can't answer is stood in for, as in engineMove. */
+    const fallback = () => runSearch(askedAt, 1200, 0, { personality, startFen: spectateStartFenRef.current });
     const searchPromise = diff.stockfishElo
-      ? stockfishMove(diff)
+      ? stockfishMove(diff).then((res) => (res && res.move ? res : fallback()), fallback)
       : runSearch(moveListRef.current, diff.ms, diff.blunderChance || 0, { personality, useBook: diff.book && !spectateStartFenRef.current, bookStyle: diff.styleBook ? gameStyleRef.current.label : null, startFen: spectateStartFenRef.current });
     searchPromise.then((res) => {
       if (res && res.move && spectateModeRef.current && moveListRef.current === askedAt) {
@@ -2182,7 +2193,8 @@ export default function ZlegendsBot() {
   const startRankPuzzle = async () => {
     if (rankLoading) return;
     setRankLoading(true);
-    await syncRankNow();
+    /* A slow account check doesn't hold up the puzzle. */
+    await Promise.race([syncRankNow(), new Promise((r) => setTimeout(r, 3000))]);
     const state = rankRef.current;
     let puzzle = null;
     try {
@@ -2996,7 +3008,8 @@ export default function ZlegendsBot() {
   }, [result]);
   /* Rank Bot opens every new game with a line (gone after the first moves). */
   useEffect(() => {
-    if (mode !== "play" || result || spectateMode || activePuzzle || rushMode || pastedGame || quizOpening || analyzing) return;
+    if (pastedGame) { setBotLine(null); return; } // a reviewed game isn't against him
+    if (mode !== "play" || result || spectateMode || activePuzzle || rushMode || quizOpening || analyzing) return;
     if (difficultyRef.current.id !== "rank") return;
     if (moveList.length === 0) setBotLine(pickOpeningLine({ rankElo: playerRating, games: rankBotGames }));
     else if (moveList.length === 3 || moveList.length === turnLinePlyRef.current + TURN_LINE_PLIES) setBotLine(null);
@@ -3116,6 +3129,8 @@ export default function ZlegendsBot() {
     /* Puzzles have no bot: say what the puzzle needs, and that it is done. */
     : activePuzzle
     ? (puzzleSolved ? (eng.inCheckNow() && eng.legalMoves().length === 0 ? "Checkmate. Puzzle done" : "Puzzle done") : eng.getSide() === playerColor ? "Your move" : "Their move")
+    : reviewing && gradeStopped && !moveGrades
+    ? "The engine stopped. Tap Analyze"
     : pastedGame && reviewInfo?.outcome
     ? reviewInfo.outcome
     : result

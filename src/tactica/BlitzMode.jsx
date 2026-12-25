@@ -46,6 +46,8 @@ const clock = (ms) => {
 export default function BlitzMode({ sweetheart, best, onBest, displayName, pieceImgSrc, onExit, exitLabel = "Back to the menu" }) {
   const canvasRef = useRef(null);
   const sceneRef = useRef(null);
+  /* Zlegend2700, watching: he reacts to how the run goes (sets/zlegend.js). */
+  const zlegendRef = useRef(null);
   const engRef = useRef(createEngine());
   const eng = engRef.current;
   const feedRef = useRef(null); // this run's puzzles
@@ -148,12 +150,13 @@ export default function BlitzMode({ sweetheart, best, onBest, displayName, piece
     sceneRef.current = scene;
     applyStory(scene);
     const space = dressSpaceRush(scene);
+    zlegendRef.current = space.zlegend;
     scene.everyFrame.push((dt) => space.update(dt));
     /* A rebuild mid-run puts the puzzle back as it was. */
     if (epoch > 0 && puzzle) { scene.setFlipped(puzzle.fen.split(" ")[1] === "b"); scene.setPieces(piecesNow()); }
     else scene.setPieces([]);
     scene.showBoard();
-    return () => { space.dispose(); scene.dispose(); sceneRef.current = null; };
+    return () => { space.dispose(); scene.dispose(); sceneRef.current = null; zlegendRef.current = null; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sweetheart, epoch]);
 
@@ -193,6 +196,7 @@ export default function BlitzMode({ sweetheart, best, onBest, displayName, piece
     setPromoting(null);
     setTimeLeft(BLITZ_SECONDS * 1000);
     setPhase("playing");
+    zlegendRef.current?.react("start");
     /* The clock stands still until the first puzzle is on the board. */
     holdRef.current = performance.now();
     try { await loadNext(0); } finally { if (game === gameIdRef.current) { release(); puzzleAtRef.current = timeLeftNow(); } }
@@ -232,6 +236,7 @@ export default function BlitzMode({ sweetheart, best, onBest, displayName, piece
     setSelected(null);
     track("tactica_blitz_end", { score });
     if (score > 0) submitRushScore({ duration: BLITZ_SECONDS, solved: score, displayName, mode: "tactica" });
+    zlegendRef.current?.react(score > (best || 0) ? "beaten" : "won");
     if (score > (best || 0)) { setNewBest(true); onBest(score); }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [phase, score]);
@@ -290,6 +295,7 @@ export default function BlitzMode({ sweetheart, best, onBest, displayName, piece
       playSound("error", { volume: 0.6 });
       setCombo(0);
       say("bad", `−${WRONG_PENALTY_S}s`);
+      zlegendRef.current?.react("wrong");
       sceneRef.current?.syncPieces(piecesNow());
       if (timeLeftNow() <= 0) return;
       /* The right move, then on to the next puzzle. */
@@ -323,6 +329,7 @@ export default function BlitzMode({ sweetheart, best, onBest, displayName, piece
         setCombo(newCombo);
         setBestCombo((b) => Math.max(b, newCombo));
         playSound("confirm", { volume: 0.6 });
+        zlegendRef.current?.react(newCombo % COMBO_EVERY === 0 ? "combo" : "solved");
         if (newCombo % COMBO_EVERY === 0) {
           playSound("coins", { volume: 0.8 });
           deadlineRef.current += COMBO_BONUS_S * 1000;
@@ -380,7 +387,7 @@ export default function BlitzMode({ sweetheart, best, onBest, displayName, piece
     if (selected != null && targets.includes(sq)) play(sq);
   });
 
-  if (import.meta.env.DEV) window.__blitz = { eng, phase, puzzle, played, busy: busyRef.current, timeLeft: () => timeLeftNow(), tap: (sq) => tapRef.current(sq), start, scene: () => sceneRef.current };
+  if (import.meta.env.DEV) window.__blitz = { zlegend: zlegendRef.current, eng, phase, puzzle, played, busy: busyRef.current, timeLeft: () => timeLeftNow(), tap: (sq) => tapRef.current(sq), start, scene: () => sceneRef.current };
   const low = timeLeft < 30000;
   const toMove = side === 1 ? "White" : "Black";
   return (

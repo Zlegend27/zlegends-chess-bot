@@ -66,6 +66,8 @@ export default defineConfig({
         // site, and a second or two later the new service worker reloaded
         // the page to the new one: every visit after a deploy loaded twice.
         navigateFallback: null,
+        // Keeps the saved pages in step with the version (public/sw-pages.js).
+        importScripts: ['sw-pages.js'],
         globIgnores: ['**/TacticaPage-*', '**/anime-*.js', '**/{icyLake,volcano,demonRealm,landform}-*.js', '**/three-*.js', '**/engineWorker-*.js', '**/maiaWorker-*.js', '**/ecoOpenings-*.js', '**/puzzles-*.js', 'sweetheart-*.png'],
         // Stockfish's ~7MB wasm/js never changes without a version bump in
         // the file name here, so cache it long-term instead of re-fetching
@@ -73,7 +75,8 @@ export default defineConfig({
         runtimeCaching: [
           {
             /* Pages: the newest from the server; the saved copy only when
-               the server can't be reached within 3 seconds (offline). */
+               the server can't be reached within 3 seconds (offline, or a
+               very slow connection). */
             urlPattern: ({ request }) => request.mode === 'navigate',
             handler: 'NetworkFirst',
             options: {

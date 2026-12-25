@@ -3,6 +3,7 @@
    openly, so no login or key is involved: the browser asks the site
    directly, and the only thing sent is the username or game id the player
    typed. Nothing here goes through our own database. */
+import { fetchInTime } from "./fetchInTime";
 
 export const SITES = {
   chesscom: { id: "chesscom", label: "Chess.com" },
@@ -97,8 +98,11 @@ export function lichessRow(game, username) {
 const unreachable = (site) => `Couldn't reach ${SITES[site].label}. Check your connection and try again, or paste the game instead.`;
 const noPlayer = (site, name) => `There's no ${SITES[site].label} player called "${name}". Check the spelling.`;
 
+/* A busy player's month is several MB, which a slow phone needs time for. */
+const MONTH_LIMIT_MS = 45000;
+
 async function getJson(url) {
-  const res = await fetch(url, { headers: { Accept: "application/json" } });
+  const res = await fetchInTime(url, { headers: { Accept: "application/json" } }, MONTH_LIMIT_MS);
   if (res.status === 404 || res.status === 410) return { missing: true };
   if (res.status === 429) return { busy: true };
   if (!res.ok) throw new Error(String(res.status));
@@ -140,7 +144,7 @@ export async function fetchChessComGames(username, before = null) {
 export async function fetchLichessGames(username, before = null) {
   try {
     const url = `https://lichess.org/api/games/user/${encodeURIComponent(username)}?max=${WANT}&pgnInJson=true&perfType=ultraBullet,bullet,blitz,rapid,classical,correspondence${before ? `&until=${before - 1}` : ""}`;
-    const res = await fetch(url, { headers: { Accept: "application/x-ndjson" } });
+    const res = await fetchInTime(url, { headers: { Accept: "application/x-ndjson" } }, MONTH_LIMIT_MS);
     if (res.status === 404) return { error: noPlayer("lichess", username) };
     if (res.status === 429) return { error: "Lichess is busy right now. Try again in a minute." };
     if (!res.ok) throw new Error(String(res.status));
@@ -157,7 +161,7 @@ export async function fetchLichessGames(username, before = null) {
 /** The PGN of one Lichess game, from its id. Returns { pgn } or { error }. */
 export async function fetchLichessGame(id) {
   try {
-    const res = await fetch(`https://lichess.org/game/export/${encodeURIComponent(id)}?clocks=false&evals=false`, { headers: { Accept: "application/x-chess-pgn" } });
+    const res = await fetchInTime(`https://lichess.org/game/export/${encodeURIComponent(id)}?clocks=false&evals=false`, { headers: { Accept: "application/x-chess-pgn" } });
     if (res.status === 404) return { error: "Lichess has no game at that link. Check that you copied all of it." };
     if (!res.ok) throw new Error(String(res.status));
     return { pgn: await res.text() };
@@ -243,7 +247,7 @@ export async function fetchSpeedGames(site, username, speed, want = 25) {
   try {
     if (site === "lichess") {
       const perf = speed === "daily" ? "correspondence" : speed;
-      const res = await fetch(`https://lichess.org/api/games/user/${encodeURIComponent(username)}?max=${want}&pgnInJson=true&perfType=${perf}`, { headers: { Accept: "application/x-ndjson" } });
+      const res = await fetchInTime(`https://lichess.org/api/games/user/${encodeURIComponent(username)}?max=${want}&pgnInJson=true&perfType=${perf}`, { headers: { Accept: "application/x-ndjson" } }, MONTH_LIMIT_MS);
       if (!res.ok) return { error: unreachable("lichess") };
       const games = (await res.text()).split("\n").filter(Boolean).map((l) => lichessRow(JSON.parse(l), username)).filter(Boolean);
       return { games };
