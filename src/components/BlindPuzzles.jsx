@@ -17,6 +17,7 @@ import { judgePuzzleMove } from "../utils/puzzleSession";
 import { describePieces, _internal } from "../utils/blindDrills";
 import { sanToSpeech, PIECE_SPOKEN } from "../utils/blindChess";
 import { createSpeaker, createRecognizer } from "../utils/speech";
+import { hearUtterance, isWholeMove } from "../utils/moveHearing";
 import { track } from "../utils/track";
 
 const MAX_PIECES = 12;
@@ -101,7 +102,9 @@ export default function BlindPuzzles({ sweetheart, pieceSetId = "standard" }) {
   useEffect(() => {
     if (!CAN_LISTEN) return undefined;
     recRef.current = createRecognizer({
-      onResult: (text) => submitRef.current(text),
+      onResult: (text, _confidence, guesses) => submitRef.current(text, guesses),
+      onInterim: (text) => setAnswer(text),
+      isDone: (text) => isWholeMove(engRef.current, text),
       onStart: () => setListening(true),
       onEnd: () => setListening(false),
       onError: () => setListening(false),
@@ -139,11 +142,18 @@ export default function BlindPuzzles({ sweetheart, pieceSetId = "standard" }) {
     track("text_puzzle", { solved, rating: puzzle.rating });
   };
 
-  const submit = (text) => {
+  const submit = (text, guesses) => {
     if (state !== "playing" || !String(text).trim()) return;
     const eng = engRef.current;
-    const moves = _internal.readMove(eng, text);
     setAnswer("");
+    /* Spoken: read from every guess the browser made. An unsure one costs
+       a repeat, never a try. */
+    let moves;
+    if (guesses) {
+      const heard = hearUtterance(eng, guesses);
+      if (heard.kind === "choose") { say([`I heard "${text}". Did you mean ${heard.matches.map((m) => sanToSpeech(m.san)).join(" or ")}? Say it once more.`]); return; }
+      moves = heard.kind === "move" || heard.kind === "promotion" ? heard.matches.map((m) => m.move) : null;
+    } else moves = _internal.readMove(eng, text);
     if (!moves) { say(["I didn't catch that. Give me a move, like Qh5 or knight to f3."]); return; }
     if (!moves.length) { say(["That move isn't possible here. Check where your pieces are."]); return; }
     if (moves.length > 1) { say(["Which piece? Say where it starts, like knight from g1 to f3."]); return; }
