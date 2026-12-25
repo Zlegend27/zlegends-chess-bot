@@ -11,25 +11,6 @@ export function loadEcoOpenings() {
   return dataPromise;
 }
 
-/* How many of the game's opening plies are known theory: the length of
-   the longest line whose moves the game followed exactly from move 1.
-   Used by move grading to tag those plies "book" instead of running
-   engine judgment on memorized theory (whose shallow-probe "grades"
-   were mostly noise anyway). */
-export function theoryPlyCount(moveList, data) {
-  let best = 0;
-  for (const op of data) {
-    const len = Math.min(moveList.length, op.moves.length);
-    if (len <= best) continue;
-    let matches = true;
-    for (let i = 0; i < len; i++) {
-      if (moveList[i] !== op.moves[i]) { matches = false; break; }
-    }
-    if (matches) best = len;
-  }
-  return best;
-}
-
 /* The longest opening whose own moves have all been played. One the game
    has only started (the Bongcloud after 1.e4 e5) isn't named yet. Once the
    game runs past a line's own moves it keeps naming that opening, since

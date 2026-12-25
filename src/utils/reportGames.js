@@ -1,10 +1,12 @@
 /* Getting games ready for the chess report (utils/chessReport.js), keeping
    what was read, and opening one of its moments again in Game Review. Kept
-   on this device only: `own` for the player themselves, `other` for the last
-   name they were just curious about. */
+   on this device: `own` for the player themselves, which also goes on their
+   account when signed in (progressSync.js), and `other` for the last name
+   they were just curious about, which never does. */
 import { createEngine } from "../engine/chessEngine.js";
 import { parsePgnMoves, replayForeignPgn, buildPgn } from "./pgn.js";
 import { FINDINGS, buildReport, clocksOf, REPORT_GAMES } from "./chessReport.js";
+import { noteProgress } from "./progressNote.js";
 import { loadSetting, saveSetting } from "./storage.js";
 
 const KEYS = { own: "chessReport", other: "chessReportOther", part: "chessReportPart" };
@@ -14,11 +16,12 @@ const SHORTEST = 10;
 export const reportKey = (site, name) => `${site}:${(name || "").toLowerCase()}`;
 
 const usable = (s) => s?.v === VERSION && Array.isArray(s.games) && Array.isArray(s.report?.findings);
+export const reportFrom = (saved) => (usable(saved) ? saved : null);
 /** The player's own report, or null. */
-export function ownReport() {
-  const saved = loadSetting(KEYS.own, null);
-  return usable(saved) ? saved : null;
-}
+export const ownReport = () => reportFrom(loadSetting(KEYS.own, null));
+/** Puts a synced report on the device. */
+export const setOwnReport = (saved) => saveSetting(KEYS.own, saved);
+export const keepOther = (saved) => saveSetting(KEYS.other, saved);
 /** The report kept for this player, theirs or not, or null. */
 export function savedReport(key) {
   const own = ownReport();
@@ -27,8 +30,13 @@ export function savedReport(key) {
   return usable(other) && other.key === key ? other : null;
 }
 export function keepReport(saved, own) {
-  saveSetting(own ? KEYS.own : KEYS.other, saved);
   saveSetting(KEYS.part, null);
+  if (!own) { keepOther(saved); return; }
+  /* When they picked this player as themselves, for telling which of two
+     devices' reports is the one they meant. */
+  const old = ownReport();
+  setOwnReport({ ...saved, chosen: old?.key === saved.key ? old.chosen ?? old.at : Date.now() });
+  noteProgress("report");
 }
 /* The games read so far, so closing the page halfway loses little. */
 export const keepPart = (key, games) => saveSetting(KEYS.part, { v: VERSION, key, games });
@@ -60,8 +68,10 @@ export function gameToRead(game) {
  *  against. */
 export function keptGame(game, moves, digest) {
   const mine = game.color === 1 ? game.whiteElo : game.blackElo;
+  const theirs = game.color === 1 ? game.blackElo : game.whiteElo;
+  const rating = (elo) => (Number.isFinite(elo) ? elo : null);
   return {
-    ...digest, moves: moves.join(" "), opponent: game.opponent, endedAt: game.endedAt ?? null, elo: Number.isFinite(mine) ? mine : null,
+    ...digest, moves: moves.join(" "), opponent: game.opponent, endedAt: game.endedAt ?? null, elo: rating(mine), opponentElo: rating(theirs),
   };
 }
 
@@ -92,7 +102,12 @@ export function gameToReview(kept, site, name) {
   const result = kept.outcome === "draw" ? "1/2-1/2" : (kept.outcome === "win") === (kept.side === 1) ? "1-0" : "0-1";
   const clean = (s) => String(s || "").replace(/["\\\]]/g, "");
   const white = clean(kept.side === 1 ? name : kept.opponent), black = clean(kept.side === 1 ? kept.opponent : name);
-  const pgn = `[White "${white}"]\n[Black "${black}"]\n[Result "${result}"]\n\n${buildPgn(kept.moves.split(" "), result)}`;
+  /* Game Review grades by rating, so the ratings come along. Reports read
+     before the opponent's was kept take the player's own, which is close. */
+  const elos = kept.elo ? [kept.elo, kept.opponentElo ?? kept.elo] : [];
+  const [whiteElo, blackElo] = kept.side === 1 ? elos : [...elos].reverse();
+  const ratings = elos.length ? `[WhiteElo "${whiteElo}"]\n[BlackElo "${blackElo}"]\n` : "";
+  const pgn = `[White "${white}"]\n[Black "${black}"]\n${ratings}[Result "${result}"]\n\n${buildPgn(kept.moves.split(" "), result)}`;
   return { id: kept.id, site, pgn, color: kept.side, opponent: kept.opponent, outcome: kept.outcome, endedAt: kept.endedAt, siteAccuracy: null };
 }
 

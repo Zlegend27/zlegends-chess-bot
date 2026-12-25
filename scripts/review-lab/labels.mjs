@@ -1,12 +1,12 @@
 /* How often each move label fires, per player per game, using the app's own
-   gradeGame. Chess.com's public data has no labels to compare with, so this
-   shows whether the rates are sensible, and SHOW=<label> prints examples to
+   gradeGame, over games that have no labels to compare with (compare.mjs
+   uses the ones that do). It shows whether the rates are sensible, and SHOW=<label> prints examples to
    check by hand.
 
    Usage: node scripts/review-lab/labels.mjs [nodesPerMove] */
 import { readFileSync } from "node:fs";
 import { createEngine } from "../../src/engine/chessEngine.js";
-import { theoryPlyCount } from "../../src/utils/ecoOpenings.js";
+import { bookPlyCount, fensOf, readBook } from "../../src/utils/bookMoves.js";
 import { gradeGame } from "../../src/utils/gradeGame.js";
 import { BANDS, bandFor } from "./bands.mjs";
 
@@ -14,10 +14,10 @@ const NODES = Number(process.argv[2]) || 100000;
 const SHOW = process.env.SHOW;
 const DATA = new URL("./data/", import.meta.url);
 const readJsonl = (name) => readFileSync(new URL(name, DATA), "utf8").split("\n").filter(Boolean).map((l) => JSON.parse(l));
-const eco = JSON.parse(readFileSync(new URL("../../src/utils/ecoOpenings.json", import.meta.url), "utf8"));
+const book = readBook(JSON.parse(readFileSync(new URL("../../src/utils/bookPositions.json", import.meta.url), "utf8")));
 const evals = new Map(readJsonl(`evals-${NODES}.jsonl`).map((e) => [e.id, e.plies]));
 
-const LABELS = ["brilliant", "great", "best", "excellent", "good", "inaccuracy", "miss", "mistake", "blunder"];
+const LABELS = ["brilliant", "great", "best", "excellent", "good", "forced", "inaccuracy", "miss", "mistake", "blunder"];
 const counts = Object.fromEntries(BANDS.map((b) => [b, { sides: 0 }]));
 let shown = 0;
 for (const game of readJsonl("games.jsonl")) {
@@ -35,8 +35,10 @@ for (const game of readJsonl("games.jsonl")) {
     scores: plies.map((p) => p.s),
     secondScores: plies.map((p) => p.s2 ?? null),
     bestSans,
+    lines: plies.map((p) => p.pv),
+    elo: { white: game.whiteElo, black: game.blackElo },
     scoreOk: plies.map(() => true),
-    theoryPlies: theoryPlyCount(game.moves, eco),
+    theoryPlies: bookPlyCount(fensOf(createEngine(), game.moves), book),
   });
   counts[bandFor(game.whiteElo)].sides++;
   counts[bandFor(game.blackElo)].sides++;

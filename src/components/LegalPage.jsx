@@ -5,7 +5,7 @@ import { getUiTheme } from "../utils/uiTheme";
    sign-in setup links to both). Written in plain words, and it has to match
    what the site really does: if the site starts collecting or sending
    anything new, update the policy and its date. */
-const UPDATED = { privacy: "December 24, 2026", terms: "November 23, 2026", accessibility: "December 24, 2026" };
+const UPDATED = { privacy: "December 25, 2026", terms: "November 23, 2026", accessibility: "December 24, 2026" };
 const CONTACT = "support@zlegend2700.com";
 
 function Section({ title, children, T }) {
@@ -34,14 +34,15 @@ function Privacy({ T }) {
         </ul>
       </Section>
       <Section title="If you make an account" T={T}>
-        <p className="m-0">You can log in with Google, Discord or an email code. We then keep your email address, the name and profile picture that Google or Discord share, the name and look you choose on your profile, your games, scores and ratings, and your Blind Chess Trainer and Chess Tactica progress. Anything you did on this browser before logging in is moved onto your account.</p>
+        <p className="m-0">You can log in with Google, Discord or an email code. We then keep your email address, the name and profile picture that Google or Discord share, the name and look you choose on your profile, your games, scores and ratings, your Blind Chess Trainer and Chess Tactica progress, the puzzles you missed, your daily streak, and your training. Anything you did on this browser before logging in is moved onto your account.</p>
+        <p className="m-0">If you make a chess report on your own games, your account keeps it too: your username on that site, and the moves, results, players&apos; names and ratings, and mistakes in the games it read (up to 30). A report on someone you only look up stays on your device.</p>
         <p className="m-0">Your account also keeps the reviews you save in Game Review (the game, its players&apos; names and every move&apos;s grade; the newest 300). Reviews of games you play here and of games from your own Chess.com account save by themselves. You can remove any of them under Saved games in Game Review.</p>
       </Section>
       <Section title="If you say which Chess.com player you are" T={T}>
         <p className="m-0">Connecting a Chess.com username keeps that username and the link to its public picture in your browser and, once you log in, on your account. Only you see them. If you prove the account is yours, our database reads its public Chess.com profile once to find the code we gave you; after that, other players can see that picture if you use it. Disconnect takes all of it away again.</p>
       </Section>
       <Section title="Playing other people" T={T}>
-        <p className="m-0">In the 1v1 lobbies, other players see the name you picked (or &quot;Anonymous&quot;), your look, your rating, and the game you&apos;re waiting for or playing. Your moves are sent to your opponent as you play, and the game is saved to your history. If you block or report a player, we keep which account it was and the reason you picked.</p>
+        <p className="m-0">In the 1v1 lobbies, other players see the name you picked (or &quot;Anonymous&quot;), your look, your rating, and the game you&apos;re waiting for or playing. Your moves are sent to your opponent as you play, and the game is saved to your history. Our database also keeps the moves and clocks of each game to decide the result, and deletes them after 30 days. If you block or report a player, we keep which account it was and the reason you picked.</p>
       </Section>
       <Section title="Voice in No-Look Chess" T={T}>
         <p className="m-0">No-Look Chess uses your browser&apos;s own speech recognition. Depending on the browser, your voice may be processed by the browser&apos;s maker (for example Google, in Chrome). We never receive or keep recordings, only the text described above.</p>

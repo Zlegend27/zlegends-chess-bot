@@ -12,12 +12,14 @@
 import { readFileSync } from "node:fs";
 import { beforeAll, describe, expect, test } from "vitest";
 import { PGlite } from "@electric-sql/pglite";
+import { TIME_CONTROLS } from "../src/utils/lobby.js";
 
 const FILES = [
   "../supabase_setup.sql", "001_link_accounts.sql", "002_ios_sign_in_handoff.sql", "003_rank_bot_detail.sql",
   "004_delete_account.sql", "005_events.sql", "006_leaderboard_safety.sql", "007_private_data.sql", "008_lobby_access.sql",
   "009_tactica_leaderboard.sql", "010_run_leaderboard.sql", "012_abuse_limits.sql", "013_blind_training.sql",
-  "014_puzzle_rank.sql", "015_kinnda_play.sql", "016_profiles.sql", "017_wall_of_fame.sql",
+  "014_puzzle_rank.sql", "015_kinnda_play.sql", "016_profiles.sql", "017_wall_of_fame.sql", "018_chess_progress.sql",
+  "019_fair_1v1.sql",
 ];
 const ALICE = "11111111-1111-4111-8111-111111111111";
 const BOB = "22222222-2222-4222-8222-222222222222";
@@ -506,5 +508,208 @@ describe("the Wall of Fame", () => {
       expect(await rows("select * from rank_bot_wall")).toHaveLength(1);
       await expect(db.query("delete from rank_bot_wall")).rejects.toThrow();
     });
+  });
+});
+
+describe("Chess progress (018)", () => {
+  const save = (user, part, value) =>
+    db.query(`insert into chess_progress (user_id, ${part}) values ($1, $2) on conflict (user_id) do update set ${part} = excluded.${part} returning updated_at`, [user, JSON.stringify(value)]);
+
+  test("an account saves one part at a time, and only sees its own", async () => {
+    await as(ALICE, async () => {
+      await save(ALICE, "report", { v: 1 });
+      const [first] = await rows("select updated_at from chess_progress");
+      await save(ALICE, "misses", { list: [], solved: {} });
+      const [row] = await rows("select * from chess_progress");
+      expect(row).toMatchObject({ report: { v: 1 }, training: null, misses: { list: [], solved: {} } });
+      expect(+row.updated_at).toBeGreaterThan(+first.updated_at);
+    });
+    await as(BOB, async () => {
+      expect(await rows("select * from chess_progress")).toHaveLength(0);
+      expect((await db.query("update chess_progress set report = null")).affectedRows).toBe(0);
+      await expect(save(ALICE, "report", { v: 2 })).rejects.toThrow();
+      await expect(db.query("delete from chess_progress")).rejects.toThrow();
+    });
+    await as(null, async () => { await expect(rows("select * from chess_progress")).rejects.toThrow(); });
+  });
+
+  test("room for the biggest report, but not for anything", async () => {
+    /* Thirty 150-move games with twenty mistakes each. */
+    const slip = { i: 100, k: "walked", t: "f", loss: 20, end: false, low: false, best: "Nbxd7+", only: true };
+    const game = { id: "1".repeat(12), side: 1, plies: 300, outcome: "loss", how: "resignation", slips: Array(20).fill(slip), made: { end: 50, rest: 100 }, won: false, behind: false, moves: Array(300).fill("Nbxd7+").join(" "), opponent: "x".repeat(25), endedAt: 1766000000000, elo: 1200 };
+    await as(ALICE, async () => {
+      await save(ALICE, "report", { games: Array(30).fill(game) });
+      await expect(save(ALICE, "report", { x: "y".repeat(300000) })).rejects.toThrow();
+    });
+  });
+
+  test("goes when the account does", async () => {
+    const CARA = "33333333-3333-4333-8333-333333333333";
+    await db.query("insert into auth.users (id) values ($1)", [CARA]);
+    await as(CARA, async () => { await save(CARA, "report", {}); await db.query("select delete_my_account()"); });
+    expect(await rows("select * from chess_progress where user_id = $1", [CARA])).toHaveLength(0);
+  });
+});
+
+describe("1v1 results", () => {
+  const CARL = "33333333-3333-4333-8333-333333333333";
+  let id, n = 0;
+  const call = async (uid, sql, params) => (await as(uid, () => rows(`select ${sql} as r`, params)))[0].r;
+  const join = (uid, { white = ALICE, black = BOB, tc = "3+2", ranked = true } = {}) => call(uid, "pvp_join($1, $2, $3, $4, $5)", [id, white, black, tc, ranked]);
+  const move = (uid, ply, san, { spent = 0, ending = null } = {}) => call(uid, "pvp_move($1, $2, $3, $4, $5)", [id, ply, san, spent, ending]);
+  const act = (uid, what, ply = null) => call(uid, "pvp_act($1, $2, $3)", [id, what, ply]);
+  /* Lets time pass for this game: everything in it moves back. `except`
+     says who kept checking in meanwhile. */
+  const pass = (seconds, ...here) => db.query(`update pvp_games set turn_at = turn_at - make_interval(secs => $2),
+    white_since = white_since - make_interval(secs => $2), black_since = black_since - make_interval(secs => $2)
+    ${here.includes(ALICE) ? "" : ", white_seen = white_seen - make_interval(secs => $2)"} ${here.includes(BOB) ? "" : ", black_seen = black_seen - make_interval(secs => $2)"}
+    where id = $1`, [id, seconds]);
+  const start = async (opts = {}) => {
+    id = `${opts.tactica ? "tc-" : ""}tseek-abcdefghjk-1766600000000-11111111-22222222-r${++n}`;
+    await join(ALICE, opts); await join(BOB, opts);
+    if (opts.moves === false) return;
+    await move(ALICE, 0, "e4"); await move(BOB, 1, "e5");
+  };
+  beforeAll(async () => { await db.query("insert into auth.users values ($1) on conflict do nothing", [CARL]); await db.exec("insert into auth.users values ('" + ALICE + "'), ('" + BOB + "') on conflict do nothing"); });
+
+  test("the player who dropped gets the loss, however late, with the winner already gone", async () => {
+    await start();
+    await pass(70, BOB);
+    expect(await act(BOB, "left")).toMatchObject({ winner: -1, reason: "Opponent left" });
+    await pass(3000);
+    expect(await act(ALICE, "look")).toMatchObject({ winner: -1, reason: "Opponent left" });
+    expect(await act(ALICE, "left")).toMatchObject({ winner: -1, reason: "Opponent left" });
+    expect(await move(ALICE, 2, "Nf3")).toMatchObject({ winner: -1, moves: ["e4", "e5"] });
+  });
+
+  test("nobody wins by leaving claims while the other is here, or just after coming back themselves", async () => {
+    await start({ tc: "none" });
+    await pass(70, ALICE, BOB);
+    expect(await act(BOB, "left")).toMatchObject({ reason: null });
+    await pass(200);
+    expect(await act(ALICE, "left")).toMatchObject({ reason: null });
+    await pass(60, ALICE);
+    expect(await act(ALICE, "left")).toMatchObject({ winner: 1, reason: "Opponent left" });
+  });
+
+  test("time runs on the database's clock, and a late move doesn't beat it", async () => {
+    await start();
+    await pass(150);
+    expect(await act(BOB, "look")).toMatchObject({ reason: null });
+    await pass(40);
+    expect(await move(ALICE, 2, "Nf3", { spent: 1000 })).toMatchObject({ winner: -1, reason: "Timeout", moves: ["e4", "e5"] });
+    expect(await act(BOB, "look")).toMatchObject({ winner: -1, reason: "Timeout" });
+  });
+
+  test("a move costs the time the player counted, but no less than really passed, give or take the slack", async () => {
+    await start();
+    await pass(30);
+    const g = await move(ALICE, 2, "Nf3", { spent: 1000 });
+    expect(g.w).toBeGreaterThan(180_000 + 2 * 2000 - 30_000);
+    expect(g.w).toBeLessThan(180_000 + 2 * 2000 - 27_000);
+    await start({ tactica: true });
+    await pass(9);
+    expect((await move(ALICE, 2, "Nf3", { spent: 4000 })).w).toBe(180_000 + 2 * 2000 - 4000);
+  });
+
+  test("a flag is only for the side to move, on the same move", async () => {
+    await start();
+    expect(await act(BOB, "flag", 2)).toMatchObject({ reason: null });
+    expect(await act(ALICE, "flag", 1)).toMatchObject({ reason: null });
+    expect(await act(ALICE, "flag", 2)).toMatchObject({ winner: -1, reason: "Timeout" });
+  });
+
+  test("moves are taken in turn, once, and only from whose turn it is", async () => {
+    await start();
+    expect((await move(BOB, 2, "Nf6")).moves).toHaveLength(2);
+    expect((await move(ALICE, 0, "d4")).moves).toEqual(["e4", "e5"]);
+    expect((await move(ALICE, 4, "Nf3")).moves).toHaveLength(2);
+    await move(ALICE, 2, "Nf3");
+    expect((await move(ALICE, 2, "Nf3")).moves).toEqual(["e4", "e5", "Nf3"]);
+    await expect(move(BOB, 3, "<script>")).rejects.toThrow();
+    await expect(move(BOB, 3, "Nc6", { ending: "I win" })).rejects.toThrow();
+  });
+
+  test("a draw needs both players, and playing on turns it down", async () => {
+    await start();
+    expect(await act(ALICE, "draw")).toMatchObject({ offer: 1, reason: null });
+    expect(await act(ALICE, "draw")).toMatchObject({ offer: 1, reason: null });
+    expect(await act(BOB, "decline")).toMatchObject({ offer: null });
+    await act(BOB, "draw");
+    expect(await move(ALICE, 2, "Nf3")).toMatchObject({ offer: null });
+    await act(BOB, "draw");
+    expect(await act(ALICE, "draw")).toMatchObject({ winner: 0, reason: "Agreement" });
+  });
+
+  test("resigning, checkmate and calling it off", async () => {
+    await start();
+    expect(await act(BOB, "abort")).toMatchObject({ reason: null });
+    expect(await act(BOB, "resign")).toMatchObject({ winner: 1, reason: "Resignation" });
+    expect(await act(ALICE, "resign")).toMatchObject({ winner: 1, reason: "Resignation" });
+    await start({ moves: false });
+    await move(ALICE, 0, "e4");
+    expect(await act(BOB, "abort")).toMatchObject({ winner: 0, reason: "Aborted" });
+    await start();
+    expect(await move(ALICE, 2, "Qh5#", { ending: "Checkmate" })).toMatchObject({ winner: 1, reason: "Checkmate" });
+    await start();
+    expect(await act(ALICE, "mated")).toMatchObject({ winner: -1, reason: "Checkmate" });
+    await start();
+    await move(ALICE, 2, "Qh5");
+    await act(ALICE, "mated");
+    expect(await act(BOB, "dispute")).toMatchObject({ winner: -1, reason: "Checkmate" });
+  });
+
+  test("a made-up ending is voided by the player it cheats, soon after, and by nobody else", async () => {
+    await start();
+    await move(ALICE, 2, "Qh5#", { ending: "Checkmate" });
+    expect(await act(ALICE, "dispute")).toMatchObject({ winner: 1 });
+    expect(await act(BOB, "dispute")).toMatchObject({ winner: 0, reason: "No result" });
+    await start();
+    await move(ALICE, 2, "Qh5#", { ending: "Checkmate" });
+    await db.query("update pvp_games set ended_at = ended_at - interval '2 minutes' where id = $1", [id]);
+    expect(await act(BOB, "dispute")).toMatchObject({ winner: 1, reason: "Checkmate" });
+    await start();
+    await act(BOB, "resign");
+    expect(await act(ALICE, "dispute")).toMatchObject({ winner: 1, reason: "Resignation" });
+  });
+
+  test("the clock waits until both have joined, and they must agree on the game", async () => {
+    id = `t1-1766600000000-11111111-22222222-x${++n}`;
+    expect(await join(ALICE)).toMatchObject({ both: false, age: null });
+    expect((await move(ALICE, 0, "e4")).moves).toEqual([]);
+    expect(await join(BOB, { white: BOB, black: ALICE })).toBeNull();
+    expect(await join(BOB, { ranked: false })).toBeNull();
+    expect(await join(BOB)).toMatchObject({ both: true, moves: [], w: 180_000 });
+  });
+
+  test("other people can't join, read or end the game, and nobody touches the table", async () => {
+    await start();
+    expect(await join(CARL)).toBeNull();
+    expect(await act(CARL, "resign")).toBeNull();
+    expect(await move(CARL, 2, "Nf3")).toBeNull();
+    await expect(call(null, "pvp_act($1, 'look')", [id])).rejects.toThrow();
+    for (const who of [null, CARL, ALICE]) {
+      await as(who, async () => {
+        await expect(db.query("select * from pvp_games")).rejects.toThrow();
+        await expect(db.query("update pvp_games set winner = 1")).rejects.toThrow();
+        await expect(db.query("select pvp_enter($1)", [id])).rejects.toThrow();
+      });
+    }
+    expect(await act(ALICE, "look")).toMatchObject({ reason: null });
+  });
+
+  test("the clocks are the lobby's", async () => {
+    for (const { id: tc, baseMs, incMs } of TIME_CONTROLS) {
+      expect((await rows("select * from pvp_clock($1)", [tc]))[0]).toEqual({ base_ms: baseMs, inc_ms: incMs });
+    }
+    expect(TIME_CONTROLS).toHaveLength(4);
+  });
+
+  test("old games are cleared out", async () => {
+    await start();
+    const old = id;
+    await db.query("update pvp_games set created_at = now() - interval '31 days' where id = $1", [old]);
+    await start();
+    expect(await rows("select 1 from pvp_games where id = $1", [old])).toHaveLength(0);
   });
 });

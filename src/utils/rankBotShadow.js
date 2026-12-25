@@ -4,7 +4,7 @@
    Below that it stops being human and plays the engine's best moves until
    it's back in front. Mid-game (design 5) he puts on a show: he makes the
    mistakes a person makes until the player is clearly winning, lets them
-   enjoy it, then takes it back. The numbers come from 1,500 real games and
+   enjoy it, then takes it back with traps (design 6). The numbers come from 1,500 real games and
    from simulated games in scripts/review-lab (rankbot-maia-sim.mjs). */
 import { MATE_EVAL } from "./reviewScoring.js";
 
@@ -51,17 +51,25 @@ const OPENING_GIVE = 40;
    over. Once the player has been ahead for a few turns, he takes it back. */
 const SHOW_PLY_MIN = 16;
 const SHOW_PLY_MAX = 24;
-const SHOW_TURNS_MIN = 4;
-const SHOW_TURNS_MAX = 7;
+const SHOW_TURNS_MIN = 3;
+const SHOW_TURNS_MAX = 6;
 /* The lead the player is given, in steps: enough to feel won, and smaller
-   for a strong player, who would really win from it. */
-const SHOW_DEPTH = 6;
+   for a strong player, who would really win from it. Design 6 (2026-12-25)
+   lowered it from 6 steps and at most 5 pawns: in a real game he gave a bishop
+   and a knight, then kept giving until his queen was gone, and never got back. */
+const SHOW_DEPTH = 4;
 const SHOW_MIN_CP = 200;
-const SHOW_MAX_CP = 500;
+const SHOW_MAX_CP = 300;
 /* The show counts as reached at this share of that lead. */
-const SHOW_REACHED = 0.7;
+const SHOW_REACHED = 0.75;
 /* He may land a little past the target, never far past it. */
-const SHOW_SLACK = 1.25;
+const SHOW_SLACK = 1.15;
+/* Once the player has the lead, the most he gives up on any one move. */
+const HOLD_GIVE = 40;
+/* Behind by this much outside the show, he stops waiting for a mistake and
+   sets traps. A trap may cost this much against the engine's best move. */
+const SWINDLE_CP = -50;
+const SWINDLE_GIVE = 70;
 /* A show that hasn't worked gets this many plies past his usual closing move. */
 const SHOW_OVERTIME = 20;
 /* Turns of trying before he cares as much about the lead as he ever will. */
@@ -167,7 +175,7 @@ export const isNewGame = (state, ply) => ply < state.lastPly && (ply <= 1 || sta
  *  back after that, and null the rest of the time. */
 export function noteTurn(state, best, step, ply) {
   if (-best > state.peak.lead) state.peak = { lead: -best, move: Math.floor(ply / 2) + 1 };
-  if (!state.said.ahead && best <= -SHOW_REACHED * showLead(step)) {
+  if (!state.said.ahead && isShowReached(best, step)) {
     state.said = { ahead: true, turned: false };
     return "ahead";
   }
@@ -235,9 +243,12 @@ export function phaseFor(ply, state, pieces) {
 /** Notes how the show is going: a turn the player spent clearly ahead, or
  *  another one spent trying to get them there. */
 export function countShowTurn(state, best, step) {
-  if (best <= -SHOW_REACHED * showLead(step)) state.showTurns--;
+  if (isShowReached(best, step)) state.showTurns--;
   else state.showTries++;
 }
+
+/** Whether the player already has the lead the show is meant to give them. */
+const isShowReached = (best, step) => best <= -SHOW_REACHED * showLead(step);
 
 /** The score he steers toward, from his side: level in the opening, a step
  *  ahead in the middle, and the player's lead in the show. */
@@ -247,10 +258,14 @@ export function targetFor(step, phase) {
 }
 
 /** The lead he has to keep: a step, about level in the opening, or in the
- *  show as far behind as the player's lead is meant to go. */
-export function barFor(step, phase = "middle") {
+ *  show as far behind as the player's lead is meant to go. Once the player has
+ *  that lead (`best`), he holds the game there instead of giving more. */
+export function barFor(step, phase = "middle", best = null) {
   if (phase === "opening") return OPENING_FLOOR;
-  if (phase === "show") return -SHOW_SLACK * showLead(step);
+  if (phase === "show") {
+    const deepest = -SHOW_SLACK * showLead(step);
+    return best != null && isShowReached(best, step) ? Math.max(deepest, best - HOLD_GIVE) : deepest;
+  }
   return step;
 }
 
@@ -265,6 +280,19 @@ export function soundOptions(lines) {
   if (best.score >= MATE_EVAL) return [best];
   return lines.filter((l) => l.score >= best.score - SOUND_GIVE && l.material >= Math.min(0, best.material));
 }
+
+/** Whether he's far enough behind to play for tricks. */
+export const isSwindling = (best, phase) => phase !== "show" && best <= SWINDLE_CP;
+
+/** The moves worth trying when he's behind: near the best, and not leaving a
+ *  piece for free unless that is the best move. */
+export const swindleOptions = (lines, hangs) =>
+  lines.filter((l, i) => i === 0 || (l.score >= lines[0].score - SWINDLE_GIVE && !hangs(l.uci)));
+
+/** Those moves by where the game should stand after the player's reply:
+ *  `traps` is what they're expected to lose answering each one. */
+export const rankSwindles = (options, traps) =>
+  [...options].sort((a, b) => (b.score + (traps[b.uci] ?? 0)) - (a.score + (traps[a.uci] ?? 0)));
 
 /** Which of `chances` ({ uci: chance }) a person would really play here. */
 export const humanMoves = (chances) => {

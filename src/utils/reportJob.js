@@ -2,9 +2,10 @@
    game, so it carries on while they look around the site. It waits while a
    board is in play (reportPause.js), so it never slows down a bot. Games
    read for an earlier report aren't read again. */
+import { createEngine } from "../engine/chessEngine.js";
 import { stockfishAnalyze } from "../engine/stockfishEngine.js";
+import { bookPlyCount, fensOf, loadBook } from "./bookMoves.js";
 import { LEAST_GAMES, readGame } from "./chessReport.js";
-import { loadEcoOpenings, theoryPlyCount } from "./ecoOpenings.js";
 import { fetchLatestGames } from "./gameImport.js";
 import { gameToRead, keepPart, keepReport, keptGame, makeSaved, pickGames, savedPart, savedReport } from "./reportGames.js";
 import { untilResumed } from "./reportPause.js";
@@ -38,7 +39,7 @@ export async function startReport({ key, site, name, list, own }) {
   }
   if (picked.length < LEAST_GAMES) { fail("few"); return; }
 
-  const eco = await loadEcoOpenings().catch(() => []);
+  const book = await loadBook().catch(() => null);
   const search = async (fen, nodes, multiPv) => {
     await untilResumed();
     const look = () => stockfishAnalyze(fen, { nodes, multiPv });
@@ -55,7 +56,8 @@ export async function startReport({ key, site, name, list, own }) {
       if (old) { games.push(old); continue; }
       const toRead = gameToRead(game);
       if (!toRead) continue;
-      const digest = await readGame(toRead, search, theoryPlyCount(toRead.moves, eco));
+      const theory = book ? bookPlyCount(fensOf(createEngine(), toRead.moves), book) : 0;
+      const digest = await readGame(toRead, search, theory);
       games.push(keptGame(game, toRead.moves, digest));
       fresh++;
       if (fresh % 3 === 0) keepPart(key, games);

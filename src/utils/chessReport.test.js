@@ -4,7 +4,7 @@ import { FINDINGS, buildReport, clocksOf, readGame, tacticOf, whySlip } from "./
 import { gameToReview, momentsFor, pickGames } from "./reportGames.js";
 import { SET_SIZE, afterPuzzle, ownPuzzles, themedPuzzles, trainingDone } from "./training.js";
 import { createEngine } from "../engine/chessEngine.js";
-import { parsePgnMoves, replayForeignPgn } from "./pgn.js";
+import { parsePgnHeaders, parsePgnMoves, replayForeignPgn } from "./pgn.js";
 
 const game = (over = {}) => ({ id: "g", side: 1, plies: 60, outcome: "loss", how: "resignation", slips: [], made: { end: 0, rest: 30 }, won: false, behind: false, ...over });
 const slip = (k, over = {}) => ({ i: 20, k, t: "", loss: 20, end: false, low: false, best: "Nf3", only: false, ...over });
@@ -89,6 +89,14 @@ describe("its games", () => {
     const back = gameToReview(m.game, "lichess", 'M"e]');
     expect(replayForeignPgn(createEngine(), parsePgnMoves(back.pgn)).sans.join(" ")).toBe(MOVES);
     expect(back).toMatchObject({ color: 1, outcome: "loss", opponent: "Sam" });
+  });
+  it("opens a moment with both ratings, so it's graded like the game itself", () => {
+    const [m] = momentsFor("hung", saved([slip("hung", { i: 6 })]).games);
+    const headers = (over) => parsePgnHeaders(gameToReview({ ...m.game, ...over }, "lichess", "me").pgn);
+    expect(headers({ elo: 880, opponentElo: 910 })).toMatchObject({ WhiteElo: "880", BlackElo: "910" });
+    expect(headers({ elo: 880, opponentElo: 910, side: -1 })).toMatchObject({ WhiteElo: "910", BlackElo: "880" });
+    expect(headers({ elo: 880, opponentElo: undefined })).toMatchObject({ BlackElo: "880" });
+    expect(headers({ elo: null })).not.toHaveProperty("WhiteElo");
   });
 });
 
