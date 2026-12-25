@@ -6,6 +6,8 @@
 import * as THREE from "three";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { finishing } from "./finish.js";
+import { twoFingers, TURN_PER_PX } from "./fingers.js";
+import { takeRenderer, giveBack, leftovers, letGo } from "./stageRenderer.js";
 import { woodTexture, eyeMaterial, makeMats } from "./pieces/pawn.js";
 import { PieceMesh, pieceMaterial, canJoin, bakeFinish, addLighter } from "./pieces/onePiece.js";
 import { carve } from "./pieces/carved.js";
@@ -62,9 +64,11 @@ const KNIGHT_HOP = 1.1;
 const BOND_GLOW = "#ffc864";
 /* How see-through a boss's hand gets where it covers a character. */
 const SEE_THROUGH = 0.35, SEE_THROUGH_MAX_RADIUS = 2.6;
-/* Turning the view with a second finger: radians per pixel slid (slowed
-   from 0.012, the creator found it too fast). */
-const TURN_PER_PX = 0.0075;
+/* A turn of the whole-board view smaller than this straightens itself, and
+   how long after a turn it settles. */
+const STRAIGHT = 0.14, SETTLE_MS = 160;
+/* A mouse wheel or trackpad changes the view once per push, not per notch. */
+const WHEEL_PX = 40, WHEEL_REST_MS = 260;
 /* Kept faint and inside the piece's own square: a bond is a keepsake, and a
    strong gold glow read like a move highlight (the creator, 2026-11-17). */
 const BOND_GLOW_OPACITY = [0, 0, 0.13, 0.16, 0.22, 0.28];
@@ -94,9 +98,9 @@ const EDGE_DWELL_MS = 350;
 const CAMERA_SMOOTH = 0.32;
 /* Angles the close view may swing to, around the selected character, so it
    can see past whatever is in the way. Zero is the view from the player's
-   side; it never swings further than side-on, so the player never ends up
-   looking from the enemy's side. */
-const AUTO_TURNS = [0, 0.45, -0.45, 0.9, -0.9, 1.4, -1.4];
+   side; never as far as side-on (whatever is still in the way fades, see
+   FADE_OPACITY), so going from one character to the next keeps its bearings. */
+const AUTO_TURNS = [0, 0.45, -0.45, 0.9, -0.9];
 /* Half the board's width including its frame, and the furthest the
    whole-board view pulls back to fit it on a narrow screen. */
 const BOARD_EDGE = 4.6, MAX_BOARD_PULL = 2.2;
@@ -306,6 +310,8 @@ function idleFor(kind) {
   return idleClips.get(kind);
 }
 
+const twoFrames = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+
 export class TacticaScene {
   /** `colors` is { light, dark, background, highlight, target, select }. The
    *  solver's side is always nearest the camera. */
@@ -314,8 +320,8 @@ export class TacticaScene {
   /** `onDragStart(sq)` returns whether that character may be dragged;
    *  `onDrop(sq)` gets the square it was let go over, or null, and returns
    *  whether it took the move; if not, the character slides home. */
-  constructor(canvas, { colors, flipped, onTap, onDoubleTap, onSwipe, onDragStart, onDrop, onLost, onView, onTurn }) {
-    this.canvas = canvas;
+  /** `host` is the element the 3D view fills. */
+  constructor(host, { colors, flipped, onTap, onDoubleTap, onSwipe, onDragStart, onDrop, onLost, onView, onTurn, onPinch, turns = true, later = false }) {
     this.flipped = flipped;
     this.onTap = onTap;
     this.onDoubleTap = onDoubleTap;
@@ -323,11 +329,12 @@ export class TacticaScene {
     this.onView = onView;
     /* `onTurn(angle)`: the player turned the view with two fingers. */
     this.onTurn = onTurn;
+    /* `onPinch(way, nearest)`: a pinch or the mouse wheel, "in" to a
+       character or "out" to the whole board. `nearest(squares)` is the one
+       of them nearest the fingers. `turns` false keeps the view still. */
+    this.onPinch = onPinch;
+    this.turns = turns;
     if (import.meta.env.DEV) window.__tcScene = this;
-    /* A scene that never gets characters (the Memories list) still tells
-       the loading screen it's ready. Timers wait for the build to finish, so
-       this can't fire in the middle of it. */
-    this.frameTimer = setTimeout(() => { if (!this.framed && this.running !== false) this.announceReady(); }, 300);
     /* How far the view is turned from the player's side, the point it turns
        around, and whether the player turned it with the map. */
     this.turn = 0;
@@ -342,24 +349,21 @@ export class TacticaScene {
     /* Bond levels by kind, shown on the player's characters. */
     this.bonds = {};
     this.dragging = false;
-    /* The screen itself is multisampled only where FXAA isn't used (see
-       setupPost): on a sharp phone screen it would cost every frame and
-       smooth nothing the FXAA pass doesn't already. */
-    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: (window.devicePixelRatio || 1) < 1.5, powerPreference: "low-power" });
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 0.85;
-    /* Shadows are redrawn every other frame (see loop), not every frame. */
-    this.renderer.shadowMap.autoUpdate = false;
-    this.renderer.localClippingEnabled = true;
+    /* One renderer serves every screen in turn (stageRenderer.js). */
+    this.kit = takeRenderer(host);
+    this.renderer = this.kit.renderer;
+    this.canvas = this.kit.canvas;
     this.scene = new THREE.Scene();
     this.scene.background = new THREE.Color(colors.background);
     /* Soft room reflections for the polish and steel, a warm key light and a
        cool rim light. */
-    const pmrem = new THREE.PMREMGenerator(this.renderer);
-    this.scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+    if (!this.kit.room) {
+      const pmrem = new THREE.PMREMGenerator(this.renderer);
+      this.kit.room = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+      pmrem.dispose();
+    }
+    this.scene.environment = this.kit.room;
     this.scene.environmentIntensity = 0.45;
-    pmrem.dispose();
     const key = new THREE.DirectionalLight("#ffe9cc", 2.0);
     key.position.set(3, 8, 5);
     const rim = new THREE.DirectionalLight("#9fc4ff", 0.7);
@@ -397,20 +401,25 @@ export class TacticaScene {
     this.scene.add(this.marks, this.hoverMark, this.hints);
 
     let lostTold = false;
-    this.onLostEvent = (e) => { e?.preventDefault(); if (lostTold) return; lostTold = true; onLost?.(); };
-    canvas.addEventListener("webglcontextlost", this.onLostEvent);
+    this.onLostEvent = (e) => { e?.preventDefault(); if (lostTold) return; lostTold = true; this.kit.lost = true; onLost?.(); };
+    this.canvas.addEventListener("webglcontextlost", this.onLostEvent);
     /* Some phones drop the 3D without sending that event (or send it while
        the page is hidden and it never arrives): checked every 2 seconds too. */
     const gl = this.renderer.getContext();
     this.lostCheck = setInterval(() => { if (gl.isContextLost()) this.onLostEvent(); }, 2000);
     this.bindPointer();
     this.resizeObserver = new ResizeObserver(() => this.resize());
-    this.resizeObserver.observe(canvas.parentElement);
+    this.resizeObserver.observe(host);
     this.resize();
     this.running = true;
     this.lastFrame = performance.now();
     this.loop = this.loop.bind(this);
     requestAnimationFrame(this.loop);
+    /* Nothing is drawn until everything to draw is ready (see open). With
+       `later`, the screen calls open itself, once its world is in. A tick
+       first, so the screen has put its world and characters in. */
+    this.waiting = true;
+    if (!later) setTimeout(() => this.open(), 0);
   }
 
   /** The finishing passes: bright things glow (the light through the hole,
@@ -540,8 +549,6 @@ export class TacticaScene {
     this.pieces.clear();
     for (const piece of pieces) this.addPiece(piece);
     this.wake();
-    /* Warm up after the first frames are on screen, during the opening view. */
-    if (!this.warmTimer) this.warmTimer = setTimeout(() => this.prewarm(), 900);
   }
 
   /** One character standing on its square, facing the other side, breathing
@@ -712,17 +719,96 @@ export class TacticaScene {
     }
   }
 
-  /** Compiles, in the background, the shaders the attacks will need: the
-   *  see-through and cut-in-two versions of every piece material and the
-   *  glow, smoke and sparkle materials. Otherwise the first lightning bolt
-   *  or first cut stalls for a moment while the phone compiles them. */
-  prewarm() {
-    if (this.warmed || !this.running || !this.renderer.compileAsync) return;
-    this.warmed = true;
-    this.compileFor(this.warmupGroup(), this.scene);
-    this.prewarmLive();
-    /* And once the scenery's art has all arrived, everything else. */
-    artSettled(8000).then(() => requestAnimationFrame(() => this.warmAll()));
+  /** Shows the scene, once: waits for the world's pictures, has every shader
+   *  built off to the side (the page keeps moving meanwhile), then draws, and
+   *  tells the loading screen it can come down ("tactica-frame"). With
+   *  `quick` (the menu), only what is in view is waited for; what the games
+   *  will need follows while the menu is up, so the next tap finds it ready.
+   *  Every wait has a limit: a slow connection still gets a picture. */
+  async open({ quick = false } = {}) {
+    if (this.opened) return;
+    this.opened = true;
+    const allIn = await artSettled(3500);
+    if (!this.running) return;
+    /* A phone that can't build shaders off to the side does it all here,
+       under the loading screen. */
+    const aside = quick && this.renderer.extensions.has("KHR_parallel_shader_compile");
+    await this.ready(() => (aside ? [this.compileFor(this.scene)] : this.compileAll()));
+    if (!this.running) return;
+    letGo(this.kit, leftovers(this.scene, new Set([...this.pieces.values()].map((e) => e.group))));
+    if (!aside) this.warmAll();
+    this.waiting = false;
+    this.lastDraw = undefined;
+    this.wake();
+    await twoFrames();
+    if (!this.running) return;
+    try { window.dispatchEvent(new CustomEvent("tactica-frame")); } catch { /* no window */ }
+    if (aside) this.warmAside();
+    /* Pictures that came late change their materials' shaders. */
+    else if (!allIn) artSettled(8000).then(() => { if (this.running) this.warm(); });
+  }
+
+  /** Everything the games will need, while the menu is up: a character at a
+   *  time, so the menu never stops moving. */
+  async warmAside() {
+    const breath = () => new Promise((r) => setTimeout(r, 60));
+    await Promise.all([artSettled(8000), new Promise((r) => setTimeout(r, 400))]);
+    for (const kind of KINDS.slice(1)) for (const colour of ["white", "black"]) {
+      if (!this.running) return;
+      modelFor(kind, colour);
+      await breath();
+    }
+    if (this.running) await this.warm();
+  }
+
+  /** warmAll without the pause: the shaders are built off to the side first. */
+  async warm() {
+    await this.ready(() => this.compileAll());
+    if (this.running) this.warmAll();
+  }
+
+  /** Starts building shaders (`start` returns promises) and waits for them,
+   *  though never for long: a phone that drops the 3D never answers. */
+  async ready(start) {
+    let built = [];
+    try { built = start(); } catch { /* the context is gone */ }
+    await Promise.race([Promise.allSettled(built), new Promise((r) => setTimeout(r, 4000))]);
+  }
+
+  /** Starts every shader warmAll will want. */
+  compileAll() {
+    const built = [this.compileFor(this.scene)];
+    this.asFaded(() => built.push(this.compileFor(this.scene)));
+    built.push(this.compileFor(this.warmupGroup(), this.scene));
+    this.withCast(() => built.push(this.prewarmLive()));
+    return built;
+  }
+
+  /** Runs `fn` with the bosses as they look while faded. */
+  asFaded(fn) {
+    const swapped = [];
+    for (const root of this.seeThrough ?? []) {
+      root.traverse((o) => {
+        if (!o.isMesh || !o.geometry || o.userData.seeOrig) return;
+        seeMats(o);
+        swapped.push([o, o.material]);
+        o.material = Array.isArray(o.material) ? o.userData.seeMat : o.userData.seeMat[0];
+      });
+    }
+    if (!swapped.length) return;
+    try { fn(); } finally { for (const [o, m] of swapped) o.material = m; }
+  }
+
+  /** Highlights and faded characters need characters to build on: with an
+   *  empty board (a world just built), a stand-in of each kind and colour is
+   *  put down for the moment and taken away again. */
+  withCast(fn) {
+    if (this.pieces.size) { fn(); return; }
+    const cast = [];
+    for (let type = 1; type <= 6; type++) cast.push({ sq: type - 1, type, white: true }, { sq: 56 + type - 1, type, white: false });
+    this.setPieces(cast);
+    fn();
+    this.setPieces([]);
   }
 
   /** The warm-up materials (made once, kept: disposing them would also
@@ -738,11 +824,12 @@ export class TacticaScene {
     skinGeo.setAttribute("skinWeight", new THREE.Float32BufferAttribute(new Float32Array(skinGeo.attributes.position.count * 4).map((_, i) => (i % 4 ? 0 : 1)), 4));
     /* The modelled characters are painted point by point, another layout. */
     for (const g of [geometry, skinGeo]) g.setAttribute("color", new THREE.Float32BufferAttribute(new Float32Array(g.attributes.position.count * 3).fill(1), 3));
+    const bone = new THREE.Bone(), skeleton = new THREE.Skeleton([bone]);
+    group.add(bone);
     const add = (material) => {
       group.add(new THREE.Mesh(geometry, material));
-      const sm = new THREE.SkinnedMesh(skinGeo, material), bone = new THREE.Bone();
-      sm.add(bone);
-      sm.bind(new THREE.Skeleton([bone]));
+      const sm = new THREE.SkinnedMesh(skinGeo, material);
+      sm.bind(skeleton);
       group.add(sm);
     };
     const plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
@@ -786,29 +873,18 @@ export class TacticaScene {
    *  froze for 60-100 ms. */
   /** Compiles shaders for `objects` as the frame will really draw them: with
    *  post-processing on, the scene is drawn into the composer's buffer, and
-   *  three.js makes different shaders for a buffer than for the screen. */
+   *  three.js makes different shaders for a buffer than for the screen. With
+   *  `now` the shaders are finished by their first use; without, off to the
+   *  side, and a promise says when. */
   compileFor(objects, scene = undefined, now = false) {
     const target = this.renderer.getRenderTarget();
     if (this.post && this.composer) this.renderer.setRenderTarget(this.composer.readBuffer);
     try {
-      if (now || !this.renderer.compileAsync) this.renderer.compile(objects, this.camera, scene);
-      else this.renderer.compileAsync(objects, this.camera, scene).catch(() => {});
+      if (!now) return this.renderer.compileAsync(objects, this.camera, scene);
+      this.renderer.compile(objects, this.camera, scene);
     } finally {
       this.renderer.setRenderTarget(target);
     }
-  }
-
-  /** The first picture is up: tells the loading screen it can come down,
-   *  but only once the scenery's art has arrived and every shader is built
-   *  (warmAll), so the first seconds on screen don't stutter. The loading
-   *  screen gives up waiting after a few seconds regardless. */
-  announceReady() {
-    this.framed = true;
-    artSettled(3500)
-      .then(() => new Promise((r) => requestAnimationFrame(r)))
-      .then(() => { if (this.running) this.warmAll(); })
-      .then(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))))
-      .then(() => { try { window.dispatchEvent(new CustomEvent("tactica-frame")); } catch { /* no window */ } });
   }
 
   /** Everything ready to draw, all at once, while something covers the
@@ -834,35 +910,16 @@ export class TacticaScene {
     try {
       if (this.post && this.composer) this.renderer.setRenderTarget(this.composer.readBuffer);
       compile();
-      /* The bosses as they look while faded. */
-      const swapped = [];
-      for (const root of this.seeThrough ?? []) {
-        root.traverse((o) => {
-          if (!o.isMesh || !o.geometry || o.userData.seeOrig) return;
-          seeMats(o);
-          swapped.push([o, o.material]);
-          o.material = Array.isArray(o.material) ? o.userData.seeMat : o.userData.seeMat[0];
-        });
-      }
-      if (swapped.length) { compile(); for (const [o, m] of swapped) o.material = m; }
+      this.asFaded(compile);
     } finally {
       this.renderer.setRenderTarget(target);
     }
-    /* The attack and bond materials, now rather than in the background. */
-    this.warmed = true;
     this.compileFor(this.warmupGroup(), this.scene, true);
+    /* The shadows once too: a shader that reads them can't be drawn with, so
+       isn't finished, until there are some. */
+    this.renderer.shadowMap.needsUpdate = true;
     this.drawOnce(this.warmupGroup());
-    /* Highlights and faded characters need characters to build on: with an
-       empty board (a world just built), a stand-in of each kind and colour
-       is put down for the moment and taken away again. */
-    const empty = !this.pieces.size;
-    if (empty) {
-      const cast = [];
-      for (let type = 1; type <= 6; type++) cast.push({ sq: type - 1, type, white: true }, { sq: 56 + type - 1, type, white: false });
-      this.setPieces(cast);
-    }
-    this.prewarmLive(true);
-    if (empty) this.setPieces([]);
+    this.withCast(() => this.prewarmLive(true));
     this.wake();
   }
 
@@ -898,7 +955,7 @@ export class TacticaScene {
       });
     }
     const entries = [...this.pieces.entries()];
-    if (!entries.length) return;
+    if (!entries.length) return undefined;
     const [sq] = entries[0];
     const others = entries.slice(1, 4).map(([s]) => s);
     const empty = [];
@@ -917,7 +974,7 @@ export class TacticaScene {
     try {
       this.setMarks({ selected: sq, held: true, targets: [...empty, ...others], chosen: empty[0] ?? null, captures: others, confirm: true });
       this.setHints(empty.length > 1 ? [{ from: empty[0], to: empty[1], color: "#3FE07A" }] : []);
-      this.compileFor(this.scene, undefined, now);
+      return this.compileFor(this.scene, undefined, now);
     } finally {
       /* Back to exactly what was showing (still silent: no tap sound). */
       this.setMarks(this.lastMarks ?? {});
@@ -1315,7 +1372,6 @@ export class TacticaScene {
     into.add(mesh);
   }
 
-  /** Strategic view: the whole board. */
   /** Makes room in the whole-board view for a boss (0 none, 1 full). */
   setBossRoom(k) {
     if ((this.bossRoom ?? 0) === k) return;
@@ -1323,22 +1379,25 @@ export class TacticaScene {
     if (this.inBoardView) this.showBoard();
   }
 
+  /** Strategic view: the whole board. */
   showBoard() {
     if (this.holdCamera(() => this.showBoard())) return;
-    /* The whole-board view always faces the board from the player's side. */
+    /* Coming out to it, the board is seen from the player's side; turned from
+       there, it stays as they turned it. */
+    const turned = this.inBoardView && this.manualTurn ? this.turn : 0;
     this.lastSq = null;
     this.inBoardView = true;
     this.pivot.set(0, 0, 0);
-    this.manualTurn = false;
-    this.setTurn(0);
-    const { position, look } = this.boardFit();
+    this.manualTurn = turned !== 0;
+    this.setTurn(turned);
+    const { position, look } = this.boardFit(turned);
     this.moveCamera(position, look);
   }
 
   /** The whole-board view, pulled back until all four corners of the board
    *  (frame included) fit across the screen and between the bars at the top
    *  and bottom, so a narrow phone doesn't cut the near corners off. */
-  boardFit() {
+  boardFit(turn = 0) {
     /* With a boss standing over the board (`bossRoom` 1), the view looks
        further back and keeps the board in the lower part of the screen, so
        he is in the picture too. */
@@ -1350,10 +1409,12 @@ export class TacticaScene {
     probe.updateProjectionMatrix();
     const edge = BOARD_EDGE;
     const corners = [[-edge, -edge], [edge, -edge], [-edge, edge], [edge, edge]].map(([x, z]) => new THREE.Vector3(x, 0, z));
+    const middle = new THREE.Vector3();
+    const from = (pull) => turnAround(middle, look.clone().addScaledVector(away, pull), turn), at = turnAround(middle, look, turn);
     let pull = 1;
     for (; pull < MAX_BOARD_PULL; pull += 0.04) {
-      probe.position.copy(look).addScaledVector(away, pull);
-      probe.lookAt(look);
+      probe.position.copy(from(pull));
+      probe.lookAt(at);
       probe.updateMatrixWorld();
       const fits = corners.every((c) => {
         const p = c.clone().project(probe);
@@ -1361,7 +1422,7 @@ export class TacticaScene {
       });
       if (fits) break;
     }
-    return { position: look.clone().addScaledVector(away, pull), look };
+    return { position: from(pull), look: at };
   }
 
   setTurn(angle) {
@@ -1407,19 +1468,49 @@ export class TacticaScene {
     this.onView({ cam: { x: p.x, z: p.z }, look: { x: l.x, z: l.z }, area: area.map((v) => ({ x: v.x, z: v.z })), whole });
   }
 
-  /** Turns the view by `angle` around what the close view is looking at
-   *  (the selected character and its squares), at once; used when the
-   *  player drags the map. The turn holds until another character is
-   *  chosen. */
+  /** Turns the view by `angle`, at once, around the selected character, or
+   *  the middle of the whole board. The turn holds from one character to the
+   *  next, until the player goes back out to the whole board. */
   spinBy(angle) {
-    if (this.active.length || this.moving) return;
+    if (!this.turns || this.active.length || this.moving) return;
     this.manualTurn = true;
     for (const p of [this.goalPos, this.goalLook, this.camPos, this.camLook]) p.copy(turnAround(this.pivot, p, angle));
     this.setTurn(this.turn + angle);
     /* Remembered, so the view comes back to it (after a drag, say) for as
        long as the same character stays selected. */
     this.manualView = { position: this.goalPos.clone(), look: this.goalLook.clone() };
+    clearTimeout(this.settling);
+    this.settling = setTimeout(() => this.settleTurn(), SETTLE_MS);
     this.wake();
+  }
+
+  /** Once the turning stops, the view is framed again from where it now
+   *  stands, so the board, or the character and all its squares, fit on the
+   *  screen. A turn of the whole board too small to be meant is straightened. */
+  settleTurn() {
+    if (!this.running || !this.manualTurn) return;
+    if (this.touched) { this.settling = setTimeout(() => this.settleTurn(), SETTLE_MS); return; }
+    if (!this.inBoardView) {
+      if (this.lastSq == null || !this.closeUp) return;
+      this.manualView = null;
+      this.showCloseUp(...this.closeUp);
+      return;
+    }
+    if (Math.abs(this.turn) < STRAIGHT) this.manualTurn = false;
+    this.showBoard();
+  }
+
+  /** The one of `squares` whose character is nearest a point on the page. */
+  nearest(x, y, squares) {
+    const rect = this.canvas.getBoundingClientRect(), v = new THREE.Vector3();
+    let best = null, least = Infinity;
+    for (const sq of squares) {
+      v.copy(this.worldOf(sq)).setY(0.6).project(this.camera);
+      if (v.z > 1) continue;
+      const d = Math.hypot(rect.left + ((v.x + 1) / 2) * rect.width - x, rect.top + ((1 - v.y) / 2) * rect.height - y);
+      if (d < least) { least = d; best = sq; }
+    }
+    return best;
   }
 
   /** The turn for a character's close view. It only turns on its own when
@@ -1529,6 +1620,7 @@ export class TacticaScene {
     if (sq == null) { this.showBoard(); return; }
     if (this.holdCamera(() => this.showCloseUp(sq, destination, widen, targets))) return;
     this.inBoardView = false;
+    this.closeUp = [sq, destination, widen, targets];
     const at = this.worldOf(sq);
     const toward = destination != null ? this.worldOf(destination) : at.clone().add(new THREE.Vector3(0, 0, -3.5));
     const reach = destination != null ? at.distanceTo(toward) : 3.5;
@@ -1536,17 +1628,16 @@ export class TacticaScene {
     const look = new THREE.Vector3().addVectors(at, toward).multiplyScalar(0.5).setY(0.35);
     const positionFor = (extra) => at.clone().add(new THREE.Vector3(0.7, 2.2 * pull * extra, 3.1 * pull * extra));
     /* A new character gets a clear view of itself, from the player's side
-       where possible; the same one keeps a turn the player made with the
-       map. Then the camera pulls back until every glowing square is in
+       where possible, or from wherever the player has turned the view to. Then the camera pulls back until every glowing square is in
        view, so none is favoured. */
-    if (sq !== this.lastSq) this.manualTurn = false;
+    if (sq !== this.lastSq) this.manualView = null;
     this.lastSq = sq;
     /* The same character, turned with the map: back to where it was put. */
     if (this.manualTurn && this.manualView) {
       this.moveCamera(this.manualView.position, this.manualView.look);
       return;
     }
-    this.setTurn(this.clearTurn(sq, positionFor(1), look));
+    if (!this.manualTurn) this.setTurn(this.clearTurn(sq, positionFor(1), look));
     /* A wide spread of squares (a long diagonal, a rook's rank) slides the
        view sideways to the middle of them before pulling back. */
     /* The camera itself only slides half as far, so it stays behind the
@@ -1557,10 +1648,10 @@ export class TacticaScene {
     const sidePositionFor = (extra) => positionFor(extra).add(new THREE.Vector3(shift / 2, 0, 0));
     const position = sidePositionFor(this.fitPull(sq, sidePositionFor, lookAt, this.turn, targets.length ? [sq, ...targets] : []));
     const finalLook = turnAround(at, lookAt, this.turn);
-    /* Turning with the map circles the point the camera looks at, so the
-       character and its squares stay in the middle of the view. */
-    this.pivot.copy(finalLook).setY(0);
+    /* Turning circles the character, so it keeps its place on the screen. */
+    this.pivot.copy(at);
     this.moveCamera(turnAround(at, position, this.turn), finalLook);
+    if (this.manualTurn) this.manualView = { position: this.goalPos.clone(), look: this.goalLook.clone() };
   }
 
   /** View of a character with every square it can reach in sight, from
@@ -1971,6 +2062,7 @@ export class TacticaScene {
     if (flipped === this.flipped) return;
     this.flipped = flipped;
     this.nearColour = flipped ? "black" : "white";
+    this.manualTurn = false;
     for (const tile of this.tiles) tile.position.copy(this.worldOf(tile.userData.sq));
     for (const [sq, e] of this.pieces) {
       e.group.position.copy(this.worldOf(sq));
@@ -2245,12 +2337,28 @@ export class TacticaScene {
       return { order, points };
     };
     let down = null, drag = null, lastTap = null;
-    /* Turning the view: with a character selected, one finger held down
-       anywhere and a second finger sliding sideways turns the camera round
-       it (the same sensitivity the map's drag had). The first finger can be
-       anywhere, since after a turn the character is no longer under it.
-       Lifting either finger ends it; nothing counts as a tap or a move. */
-    let turning = null;
+    /* Two fingers: a pinch or a turn (fingers.js). Until both are up again
+       nothing they do is a tap, a swipe or a move. */
+    let pair = null;
+    /* A mouse turns the view with its right button. */
+    let spinning = null;
+    const turnBy = (angle) => {
+      this.spinBy(angle);
+      this.onTurn?.(angle);
+      this.turnedBy = (this.turnedBy ?? 0) + Math.abs(angle);
+      if (this.turnedBy > 0.3) { this.turnedBy = -Infinity; try { window.dispatchEvent(new CustomEvent("tactica-turn")); } catch { /* no window */ } }
+    };
+    const zoom = (way, x, y) => {
+      if (!this.onPinch) return;
+      this.onPinch(way, (squares) => this.nearest(x, y, squares));
+      try { window.dispatchEvent(new CustomEvent("tactica-pinch")); } catch { /* no window */ }
+    };
+    const lifted = (e) => {
+      if (!pair) return false;
+      pair.up.add(e.pointerId);
+      if (pair.fingers.ids.every((id) => pair.up.has(id))) { pair = down = null; this.touched = false; this.turnedBy = 0; }
+      return true;
+    };
     /* A dragged character stays under the point of it that was grabbed: the
        finger slides it across a level through that point, so picking a
        piece up by its head doesn't make it jump to the square behind (and a
@@ -2312,21 +2420,33 @@ export class TacticaScene {
     };
 
     this.onDown = (e) => {
-      /* A second finger while the first holds the selected character: turn. */
-      if (down && e.pointerId !== down.id) {
-        const holding = this.held != null;
-        if (!holding || turning) return;
-        if (drag?.piece) {
-          /* The hold had started to lift it: put it back down first. */
-          drag.piece.group.position.copy(this.worldOf(drag.sq));
+      if (pair) {
+        /* Both gone without a word (a phone can swallow the end of a touch
+           when something covers the page): a first finger starts afresh. */
+        if (!e.isPrimary) return;
+        pair = down = null;
+        this.touched = false;
+      }
+      if (e.pointerType === "mouse" && e.button !== 0) {
+        if (e.button !== 2 || down) return;
+        spinning = { id: e.pointerId, x: e.clientX };
+        try { this.canvas.setPointerCapture?.(e.pointerId); } catch { /* the pointer is already gone */ }
+        return;
+      }
+      /* A second finger. */
+      if (down && e.pointerId !== down.id && !e.isPrimary) {
+        if (drag) {
+          /* The hold had started to lift a character: put it back down first. */
+          if (drag.piece) drag.piece.group.position.copy(this.worldOf(drag.sq));
           this.setHover(null);
           drag = null;
           this.dragging = false;
           this.onDrop?.(null);
         }
-        down.turning = true;
-        turning = { id: e.pointerId, x: e.clientX };
-        try { this.canvas.setPointerCapture?.(e.pointerId); } catch { /* the pointer is already gone */ }
+        pair = { fingers: twoFingers({ id: down.id, x: down.lastX, y: down.lastY, at: down.stamp }, { id: e.pointerId, x: e.clientX, y: e.clientY, at: e.timeStamp }), up: new Set() };
+        this.touched = true;
+        lastTap = null;
+        for (const id of pair.fingers.ids) try { this.canvas.setPointerCapture?.(id); } catch { /* the pointer is already gone */ }
         return;
       }
       if (down && drag) return;
@@ -2335,21 +2455,24 @@ export class TacticaScene {
          a fast tap drifts, sometimes onto the next square or off the board. */
       const tile = raycaster.intersectObjects(this.tiles)[0]?.object.userData.sq ?? null;
       const { order: hits, points } = pieceHits(e);
-      down = { id: e.pointerId, x: e.clientX, y: e.clientY, sq: hits[0] ?? null, hits, points, tile, at: performance.now() };
+      down = { id: e.pointerId, x: e.clientX, y: e.clientY, lastX: e.clientX, lastY: e.clientY, sq: hits[0] ?? null, hits, points, tile, at: performance.now(), stamp: e.timeStamp };
     };
     this.onMove = (e) => {
-      if (turning && e.pointerId === turning.id) {
-        const dx = e.clientX - turning.x;
-        turning.x = e.clientX;
-        if (dx) {
-          this.spinBy(dx * TURN_PER_PX);
-          this.onTurn?.(dx * TURN_PER_PX);
-          turning.total = (turning.total ?? 0) + Math.abs(dx);
-          if (turning.total > 40 && !turning.told) { turning.told = true; try { window.dispatchEvent(new CustomEvent("tactica-turn")); } catch { /* no window */ } }
-        }
+      if (spinning?.id === e.pointerId) {
+        if (!(e.buttons & 2)) { spinning = null; return; }
+        turnBy((e.clientX - spinning.x) * TURN_PER_PX);
+        spinning.x = e.clientX;
         return;
       }
-      if (!down || e.pointerId !== down.id || down.turning) return;
+      if (pair) {
+        const did = pair.fingers.move(e.pointerId, e.clientX, e.clientY, e.timeStamp);
+        if (did?.turn) turnBy(did.turn);
+        if (did?.pinch) zoom(did.pinch, did.x, did.y);
+        return;
+      }
+      if (!down || e.pointerId !== down.id || down.swiped) return;
+      down.lastX = e.clientX;
+      down.lastY = e.clientY;
       /* A mouse released outside the page never sends pointerup here. */
       if (e.pointerType === "mouse" && e.buttons === 0 && !drag) { down = null; return; }
       const mx = e.clientX - down.x, my = e.clientY - down.y;
@@ -2377,15 +2500,22 @@ export class TacticaScene {
           try { this.canvas.setPointerCapture?.(e.pointerId); } catch { /* the pointer is already gone */ }
         } else { down.sq = null; this.dragging = false; }
       }
+      /* Nothing under the finger to pick up: a swipe counts as soon as it is
+         one, without waiting for the finger to lift. */
+      if (!drag && down.sq == null && Math.abs(mx) > SWIPE_PX && Math.abs(mx) > Math.abs(my) * SIDEWAYS) {
+        down.swiped = true;
+        this.swiped(mx < 0 ? 1 : -1);
+        return;
+      }
       if (!drag?.piece) return;
       drag.pointer = { clientX: e.clientX, clientY: e.clientY };
       follow(e);
       this.wake();
     };
     this.onUp = (e) => {
-      if (turning && e.pointerId === turning.id) { turning = null; return; }
-      if (down?.turning && e.pointerId === down.id) { down = null; turning = null; return; }
-      if (!down || e.pointerId !== down.id) return;
+      if (spinning?.id === e.pointerId) { spinning = null; this.turnedBy = 0; return; }
+      if (lifted(e) || !down || e.pointerId !== down.id) return;
+      if (down.swiped) { down = null; return; }
       const dx = e.clientX - down.x, dy = e.clientY - down.y;
       const pressed = down;
       down = null;
@@ -2437,8 +2567,8 @@ export class TacticaScene {
       this.onTap?.(sq);
     };
     this.onCancel = (e) => {
-      if (turning && e?.pointerId === turning.id) { turning = null; return; }
-      if (down?.turning) { down = null; turning = null; return; }
+      if (spinning && e?.pointerId === spinning.id) { spinning = null; return; }
+      if (lifted(e)) return;
       if (down && e?.pointerId !== down.id) return;
       const wasDragging = !!drag;
       if (drag?.piece) {
@@ -2451,6 +2581,25 @@ export class TacticaScene {
          thinking a drag is in progress and stop moving the camera. */
       if (wasDragging) this.onDrop?.(null);
     };
+    /* The wheel, or two fingers on a trackpad (a pinch there arrives as the
+       wheel with Ctrl): up goes in to the character under the pointer, down
+       goes out. One push is one change, however long it rolls on. */
+    let rolled = 0, rolledAt = 0;
+    this.onWheel = (e) => {
+      if (!this.onPinch) return;
+      e.preventDefault();
+      const now = performance.now();
+      if (now - rolledAt > WHEEL_REST_MS) rolled = 0;
+      rolledAt = now;
+      if (Number.isNaN(rolled)) return;
+      rolled += e.deltaY * (e.deltaMode ? 30 : 1) * (e.ctrlKey ? 5 : 1);
+      if (Math.abs(rolled) < WHEEL_PX) return;
+      zoom(rolled < 0 ? "in" : "out", e.clientX, e.clientY);
+      rolled = NaN;
+    };
+    this.onMenu = (e) => e.preventDefault();
+    this.canvas.addEventListener("wheel", this.onWheel, { passive: false });
+    this.canvas.addEventListener("contextmenu", this.onMenu);
     this.canvas.addEventListener("pointerdown", this.onDown);
     this.canvas.addEventListener("pointermove", this.onMove);
     this.canvas.addEventListener("pointerup", this.onUp);
@@ -2505,6 +2654,8 @@ export class TacticaScene {
     const ratio = this.renderer.getPixelRatio();
     if (ratio > 1) {
       this.renderer.setPixelRatio(Math.max(1, ratio - 0.25));
+      /* The next screen starts from here, not from full and slow again. */
+      this.kit.slow = { ratio: this.renderer.getPixelRatio() };
       this.resize();
     } else if (this.post) this.dropPost();
   }
@@ -2540,6 +2691,7 @@ export class TacticaScene {
      second, unless the scene is `continuous`. */
   loop(now) {
     if (!this.running) return;
+    if (this.waiting) { this.lastFrame = now; requestAnimationFrame(this.loop); return; }
     const busy = this.tweens.length > 0 || now < this.awakeUntil || this.dragging || this.pulse.length > 0 || this.active.length > 0 || this.continuous || this.cameraMoving();
     const sinceDraw = now - (this.lastDraw ?? 0);
     /* The screen's own refresh, measured: the cap below is only for 120 Hz
@@ -2637,10 +2789,6 @@ export class TacticaScene {
       if (this.shadowFrame) this.renderer.shadowMap.needsUpdate = true;
       if (this.post) this.composer.render();
       else this.renderer.render(this.scene, this.camera);
-      /* The loading screen waits for a mode's first picture. */
-      /* The first picture with its characters (a scene with none, like the
-         Memories list, says so from a timer: see the constructor). */
-      if (!this.framed && this.pieces.size) this.announceReady();
       if (busy && dt < 200) this.adaptResolution(dt, now);
     }
     this.lastFrame = now;
@@ -2649,25 +2797,25 @@ export class TacticaScene {
 
   dispose() {
     this.running = false;
-    clearTimeout(this.warmTimer);
-    clearTimeout(this.frameTimer);
     clearInterval(this.lostCheck);
+    clearTimeout(this.settling);
     this.resizeObserver.disconnect();
+    this.canvas.removeEventListener("wheel", this.onWheel);
+    this.canvas.removeEventListener("contextmenu", this.onMenu);
     this.canvas.removeEventListener("pointerdown", this.onDown);
     this.canvas.removeEventListener("pointerup", this.onUp);
     this.canvas.removeEventListener("pointermove", this.onMove);
     this.canvas.removeEventListener("pointercancel", this.onCancel);
     this.canvas.removeEventListener("lostpointercapture", this.onLostCapture);
     this.canvas.removeEventListener("webglcontextlost", this.onLostEvent);
+    for (const pass of this.composer?.passes ?? []) pass.dispose();
     this.composer?.dispose();
-    this.renderer.dispose();
-    /* Hand the WebGL context back now rather than whenever the browser gets
-       round to it: phones allow only a few at once, and every screen makes
-       a new one, so without this the oldest get killed after some menu
-       hopping and a later screen can go black. Only once the canvas has
-       left the page: a canvas that stays (a scene rebuilt in place) would
-       otherwise be left with a dead context. */
-    const renderer = this.renderer, canvas = this.canvas;
-    setTimeout(() => { if (!canvas.isConnected) renderer.forceContextLoss(); }, 0);
+    const cast = new Set();
+    for (const entry of this.pieces.values()) { cast.add(entry.group); freeBones(entry.group); }
+    this.scene.traverse((o) => { if (o.isLight) o.shadow?.dispose(); });
+    if (this.warmup) { freeBones(this.warmup); for (const o of this.warmup.children) o.geometry?.dispose(); }
+    /* Pictures this scene drew for itself. */
+    for (const t of [this.bondKit?.glow[0].map, this.bondKit?.aura.map, this.beamTexture, this.sparkMap]) t?.dispose();
+    giveBack(this.kit, leftovers(this.scene, cast));
   }
 }

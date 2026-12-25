@@ -24,7 +24,7 @@ export default function TacticaLoading({ visible = true, label = "Chess Tactica"
         background: "radial-gradient(circle at 50% 42%, #2a1a10 0%, #120b07 62%, #080504 100%)",
         /* Not quite opaque, so the scene behind is never hidden outright (see
            EntryFilm: uncovering a hidden 3D canvas costs a long frame). */
-        opacity: visible ? 0.985 : 0, transition: visible ? "none" : "opacity 320ms ease", pointerEvents: visible ? "auto" : "none",
+        opacity: visible ? 0.985 : 0, transition: visible ? "none" : "opacity 220ms ease", pointerEvents: visible ? "auto" : "none",
       }}
     >
       <style>{STYLE}</style>
@@ -53,7 +53,7 @@ export default function TacticaLoading({ visible = true, label = "Chess Tactica"
  *  draws its first picture (the "tactica-frame" event, scene.js), after at
  *  least `minMs` and at most `maxMs`. A mode with no 3D world (the opening
  *  film) passes `flat` and gets no wait. Also up on first load. */
-export function useVeil({ minMs = 450, maxMs = 6000 } = {}) {
+export function useVeil({ minMs = 250, maxMs = 6000 } = {}) {
   const [visible, setVisible] = useState(true);
   const armRef = useRef(null);
   const arm = useCallback((flat = false) => {

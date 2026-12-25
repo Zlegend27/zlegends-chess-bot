@@ -64,7 +64,7 @@ export default function EntryFilm({ world, sceneRef, setRef, ready, onDone }) {
        *  black, draw two frames, then fade in. */
       ready: async () => {
         if (!alive) return;
-        scene.warmAll();
+        await scene.warm();
         await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
         if (alive) setFade({ to: 0, s: 0.8 });
       },

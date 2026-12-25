@@ -56,6 +56,15 @@ drawn in one go (`sets/billboards.js`). Scenery in the demon's realm casts no
 shadow. The first world's pictures are sent for while the code is still
 arriving (`headStart.js`). When changing a character's lighter shape, compare it
 close up with the full one: too light and the rook's battlements look dented.
+One renderer serves every screen in turn (`stageRenderer.js`): a new one builds
+every shader again, which was nearly all of the wait between the menu and a
+game. The menu gets the rest ready while it is up (`scene.js` `open`), so
+nothing is drawn, or the loading screen lifted, before its shaders exist.
+
+**The view:** a quick pinch (or the mouse wheel) goes in to a character or out
+to the whole board; two fingers that stay down (or the right mouse button)
+turn it (`fingers.js`). A turn lasts from character to character until the
+player goes back out to the whole board.
 
 ## Why
 
