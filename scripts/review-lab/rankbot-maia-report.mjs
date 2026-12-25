@@ -26,6 +26,9 @@ function summarize(games) {
     "ahead 1.5+": pct(each.filter((g) => g.lead >= WINNING_CP).length, each.length),
     "ahead 3+": pct(each.filter((g) => g.lead >= 300).length, each.length),
     "up 2+ points": pct(each.filter((g) => g.material >= 2).length, each.length),
+    "up 5+ points": pct(each.filter((g) => g.material >= 5).length, each.length),
+    /* Moves of his that left a whole piece for free with better ones around. */
+    hungPerGame: (moves.filter((n) => n.hung >= 3 && n.rank !== 1).length / each.length).toFixed(1),
     /* The ragebait moment: winning, then lost. */
     comebacks: pct(botWon.filter((g) => g.lead >= WINNING_CP).length, each.length),
     medianBestLead: median(each.map((g) => g.lead)),
