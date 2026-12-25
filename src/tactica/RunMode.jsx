@@ -481,11 +481,14 @@ export default function RunMode({ pieceImgSrc, sweetheart, best, onBest, display
   const pausedWasRunning = useRef(false);
   const pausedRef = useRef(false);
   const openPause = () => {
+    /* A run that is falling apart can't be paused. */
+    if (stage === "defeat") return;
     pausedRef.current = true;
     /* Running only for an animation's grace: the animation's end restarts it. */
     pausedWasRunning.current = timerRef.current.running && !timerRef.current.graceTimer;
     pauseTimer();
-    runRef.current.pauses = (runRef.current.pauses ?? 0) + 1;
+    /* Only a pause over a floor counts: between floors no clock is running. */
+    if (stage === "playing") runRef.current.pauses = (runRef.current.pauses ?? 0) + 1;
     duckMusic(true);
     setMenuOpen(true);
   };
@@ -773,6 +776,7 @@ export default function RunMode({ pieceImgSrc, sweetheart, best, onBest, display
     setPuzzle(p);
     setPlayed([]);
     setChosen(null);
+    setPromoting(null);
     setMisses(0);
     setSelectedIdx(0);
     setPhase(index);
@@ -943,6 +947,14 @@ export default function RunMode({ pieceImgSrc, sweetheart, best, onBest, display
   const nextRef = useRef(null);
   const endRun = (how = "lost") => {
     runIdRef.current++;
+    /* A run can end with the pause screen up (quit from it, or paused during
+       the move that took the last health). Left paused, the next run's clock
+       never started and the music stayed quiet. */
+    pausedRef.current = false;
+    pausedWasRunning.current = false;
+    setMenuOpen(false);
+    setMenuSettings(false);
+    duckMusic(false);
     undoRef.current?.done(true);
     floorCardRef.current?.();
     busyRef.current = false;
@@ -1369,6 +1381,8 @@ export default function RunMode({ pieceImgSrc, sweetheart, best, onBest, display
        for that moment, so a move could still be played at 0%), and only this
        run ends (one quit and restarted in that moment carries on). */
     if (left <= 0) { await wait(700); if (run === runIdRef.current) endRun(); return; }
+    /* The rush is watched over the whole board; with No map, back in close after. */
+    if (effect?.id === "nomap") setView("close");
     busyRef.current = false;
     setBusy(false);
     resetTimer(puzzle, effect, escape?.start);
@@ -1488,7 +1502,8 @@ export default function RunMode({ pieceImgSrc, sweetheart, best, onBest, display
             <div className="flex items-start justify-between gap-2">
               <div className="flex flex-col items-start gap-2">
               {streak > 1 && <div key={"streak" + streak} data-tactica-hud className="tacticaNote tc-plate tc-streak text-sm">{streak} in a row</div>}
-              {effect && (
+              {/* A heal is over the moment it's taken: nothing to show. */}
+              {effect && effect.id !== "heal" && (
                 <div data-tactica-hud className="tc-panel px-3 py-1 text-xs">
                   <span className="tc-display">{effect.kind === "challenge" ? "Challenge" : "Reward"}:</span> {effect.name}{effect.id === "shield" && effect.shieldUsed ? " (used)" : ""} · {effect.floorsLeft} floor{effect.floorsLeft === 1 ? "" : "s"} left
                 </div>
@@ -1509,25 +1524,6 @@ export default function RunMode({ pieceImgSrc, sweetheart, best, onBest, display
             </div>
           </div>
 
-          {menuOpen && (
-            <div className="tc-scrim absolute inset-0 z-20 flex flex-col items-center justify-center gap-4 overflow-y-auto p-6 text-center" style={{ background: "radial-gradient(circle at 50% 40%, #2a1a10, #0c0806)" }} role="dialog" aria-label="Paused">
-              {menuSettings ? <InGameSettings onBack={() => setMenuSettings(false)}><ConfirmMovesSetting /></InGameSettings> : <>
-              <h2 className="tc-title m-0 text-[30px]">Paused</h2>
-              <p className="m-0 text-sm text-[var(--tc-cream-dim)]">The clock is stopped. Floor {floor}, {worldOf(floor).name}.</p>
-              <div className="flex w-56 flex-col gap-3">
-                <button type="button" className="tc-plank tc-center tc-small" onClick={closePause}>Resume</button>
-                <SettingsPlank onClick={() => setMenuSettings(true)} />
-                <button type="button" className="tc-plank tc-center tc-small" onClick={() => { pausedRef.current = false; setMenuOpen(false); endRun("quit"); }}>Quit run</button>
-              </div>
-              {fullRun && (
-                <p className="m-0 max-w-[30ch] text-xs text-[var(--tc-cream-dim)]">
-                  {(runRef.current.pauses ?? 0) > 1 ? "This run has been paused more than once, so it won't go on the leaderboard." : "One pause per run is free. Pause again and this run won't go on the leaderboard."}
-                </p>
-              )}
-              </>}
-            </div>
-          )}
-
           {banner && (
             <p key={"banner" + banner.id} role="status" className={"tacticaNote fades tc-note pointer-events-none absolute inset-x-0 m-0 mx-auto w-max rounded-lg px-4 py-1.5 text-center text-sm " + (banner.sub ? "top-[208px] max-w-[88%] " : "top-48 whitespace-nowrap ") + (banner.kind === "bad" ? "tc-bad" : banner.kind === "good" ? "tc-good" : "tc-info")}>{banner.sub ? <><span className="block text-base">{banner.text}</span><span className="block font-normal">{banner.sub}</span></> : banner.text}</p>
           )}
@@ -1541,6 +1537,27 @@ export default function RunMode({ pieceImgSrc, sweetheart, best, onBest, display
             <button type="button" className="tc-round tc-cycle" onClick={() => cycle(1)} disabled={busy} aria-label="Next character">›</button>
           </div>
         </>
+      )}
+
+      {/* The pause screen covers whatever part of the run is up: a floor, a
+          story card, the reward choice. */}
+      {menuOpen && inRun && (
+        <div className="tc-scrim absolute inset-0 z-20 flex flex-col items-center justify-center gap-4 overflow-y-auto p-6 text-center" style={{ background: "radial-gradient(circle at 50% 40%, #2a1a10, #0c0806)" }} role="dialog" aria-label="Paused">
+          {menuSettings ? <InGameSettings onBack={() => setMenuSettings(false)}><ConfirmMovesSetting /></InGameSettings> : <>
+          <h2 className="tc-title m-0 text-[30px]">Paused</h2>
+          <p className="m-0 text-sm text-[var(--tc-cream-dim)]">The clock is stopped. Floor {floor}, {worldOf(floor).name}.</p>
+          <div className="flex w-56 flex-col gap-3">
+            <button type="button" className="tc-plank tc-center tc-small" onClick={closePause}>Resume</button>
+            <SettingsPlank onClick={() => setMenuSettings(true)} />
+            <button type="button" className="tc-plank tc-center tc-small" onClick={() => endRun("quit")}>Quit run</button>
+          </div>
+          {fullRun && (
+            <p className="m-0 max-w-[30ch] text-xs text-[var(--tc-cream-dim)]">
+              {(runRef.current.pauses ?? 0) > 1 ? "This run has been paused more than once, so it won't go on the leaderboard." : "One pause per run is free. Pause again and this run won't go on the leaderboard."}
+            </p>
+          )}
+          </>}
+        </div>
       )}
 
       {stage === "intro" && (

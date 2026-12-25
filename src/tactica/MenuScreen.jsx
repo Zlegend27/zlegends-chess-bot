@@ -233,7 +233,9 @@ export default function MenuScreen({ onPick, onExit, onOpening, blitzBest, sweet
         <section aria-labelledby="tacticaBondsTitle" className="tc-sheet">
           <div>
             <h2 id="tacticaBondsTitle" className="tc-title m-0 text-2xl">Bonds</h2>
-            <p className="m-0 mt-1 text-sm text-[var(--tc-cream-dim)]">Every correct puzzle move grows that character&apos;s bond. Captures and finishing moves grow it more.</p>
+            <p className="m-0 mt-1 text-sm text-[var(--tc-cream-dim)]">{bondsOpen(story)
+              ? "Every correct puzzle move grows that character\u2019s bond. Captures and finishing moves grow it more."
+              : "You refused the bond, so none of these can grow until you beat the run or ask the question again in Settings."}</p>
           </div>
           <ul className="tc-panel m-0 flex list-none flex-col gap-3 p-4">
             {BOND_KINDS.map((kind) => {
