@@ -14,6 +14,12 @@ describe("Puzzle Rush's climb", () => {
     expect(rushRating(500)).toBeLessThanOrEqual(2800);
   });
 
+  test("each solve brings a harder puzzle than the last", () => {
+    const pool = Array.from({ length: 1000 }, (_, i) => p(380 + i, 1));
+    const run = Array.from({ length: 15 }, (_, n) => pickRush(pool, n, new Set(), new Set()).rating);
+    for (let n = 1; n < run.length; n++) expect(run[n]).toBeGreaterThanOrEqual(run[n - 1]);
+  });
+
   test("early puzzles are short", () => {
     const pool = [p(400, 9), p(410, 3)];
     for (let i = 0; i < 20; i++) expect(pickRush(pool, 0, new Set(), new Set()).plies).toBe(3);

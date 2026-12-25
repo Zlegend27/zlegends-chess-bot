@@ -105,7 +105,7 @@ export function pickNext(pool, state, rand = Math.random) {
   if (!pool.length) return null;
   const seen = new Set(state.seen);
   const aim = aimFor(state);
-  for (const reach of [75, 150, 250, 400, Infinity]) {
+  for (const reach of [20, 75, 150, 250, 400, Infinity]) {
     const near = pool.filter((p) => Math.abs(p.rating - aim) <= reach && !seen.has(p.id));
     if (near.length) return near[Math.floor(rand() * near.length)];
   }

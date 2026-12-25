@@ -26,7 +26,7 @@ const pliesOf = (p) => p.plies ?? p.moves.length;
 export function pickRush(pool, solved, used, seen, random = Math.random) {
   const rating = rushRating(solved), longest = rushMaxPlies(solved);
   let stale = null;
-  for (const reach of [50, 100, 200, 400, Infinity]) {
+  for (const reach of [20, 50, 100, 200, 400, Infinity]) {
     const near = pool.filter((p) => !used.has(p.id) && Math.abs(p.rating - rating) <= reach && (reach === Infinity || pliesOf(p) <= longest));
     const fresh = near.filter((p) => !seen.has(p.id));
     if (fresh.length) return fresh[Math.floor(random() * fresh.length)];
