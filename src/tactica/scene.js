@@ -8,7 +8,8 @@ import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment
 import { finishing } from "./finish.js";
 import { twoFingers, TURN_PER_PX } from "./fingers.js";
 import { takeRenderer, giveBack, leftovers, letGo } from "./stageRenderer.js";
-import { woodTexture, eyeMaterial, makeMats } from "./pieces/pawn.js";
+import { eyeMaterial, makeMats } from "./pieces/pawn.js";
+import { BOARDS, boardMaterials, skinMaterial, skinPieces } from "./pieces/skins.js";
 import { PieceMesh, pieceMaterial, canJoin, bakeFinish, addLighter } from "./pieces/onePiece.js";
 import { carve } from "./pieces/carved.js";
 import { KINDS, BUILD, clipsFor, reactionFor, attackEffects, swingOf, PAWN_ATTACK_END } from "./pieces/attacks.js";
@@ -30,7 +31,7 @@ const IMPACT_KICK = { pawn: 0.05, knight: 0.11, bishop: 0.07, rook: 0.09, queen:
    cover the squares behind it. Roughly the height of the model on the board. */
 const TAP_HEIGHT = { pawn: 1.1, knight: 1.4, bishop: 1.55, rook: 1.25, queen: 1.65, king: 1.75 };
 /* The chess set's colours (Dubrovnik II): squares and the board frame. */
-export const SET_BOARD = { light: "#EED6B0", dark: "#8A5229", frame: "#5C3317" };
+export const SET_BOARD = BOARDS.wood;
 /* Idle breathing only needs about 30 frames a second. */
 const IDLE_FRAME_MS = 33;
 /* The shortest gap between drawn frames (a little under 1/60 s, so a 60 Hz
@@ -312,7 +313,7 @@ function idleFor(kind) {
 const twoFrames = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
 
 export class TacticaScene {
-  /** `colors` is { light, dark, background, highlight, target, select }. The
+  /** `colors` is { background, highlight, target, attack, select }. The
    *  solver's side is always nearest the camera. */
   /** `onView(view)` reports what the camera sees whenever it moves, for the
    *  map (see reportView). */
@@ -470,22 +471,14 @@ export class TacticaScene {
     return new THREE.Vector3(x, 0, z);
   }
 
-  /** The set's board: wooden squares in its two colours inside a dark
-   *  wooden frame. */
+  /** The set's board: squares in its two colours inside a dark frame. Wood
+   *  until setBoard puts another skin on it. */
   buildBoard() {
-    const grain = (base, seed) => {
-      const t = woodTexture({ base, shade: base, grain: "#3b2210" }, { seed, lines: 30 });
-      t.repeat.set(0.5, 0.5);
-      return t;
-    };
-    const frameMat = new THREE.MeshStandardMaterial({ map: grain(SET_BOARD.frame, 3), roughness: 0.55 });
-    const base = new THREE.Mesh(new THREE.BoxGeometry(8.7, 0.4, 8.7), frameMat);
+    const squareMat = boardMaterials("wood");
+    const base = new THREE.Mesh(new THREE.BoxGeometry(8.7, 0.4, 8.7), squareMat.frame);
     base.position.y = -0.21;
     this.scene.add(base);
-    const squareMat = {
-      light: new THREE.MeshStandardMaterial({ map: grain(this.colors.light, 5), roughness: 0.6 }),
-      dark: new THREE.MeshStandardMaterial({ map: grain(this.colors.dark, 9), roughness: 0.6 }),
-    };
+    this.boardFrame = base;
     /* The squares are drawn as two meshes, all the light ones and all the
        dark ones (2 draw calls a frame instead of 64). A board turned round
        looks the same, so these never move. The 64 tiles stay, unseen, to
@@ -504,11 +497,19 @@ export class TacticaScene {
       this.scene.add(tile);
       this.tiles.push(tile);
       const at = this.worldOf(sq);
-      parts[light ? "light" : "dark"].push(tileGeometry.clone().applyMatrix4(place.makeTranslation(at.x, at.y, at.z).multiply(turn)));
+      const part = tileGeometry.clone().applyMatrix4(place.makeTranslation(at.x, at.y, at.z).multiply(turn));
+      /* A second set of picture coordinates, each square showing its own
+         piece of the picture, for boards whose marks would show repeating. */
+      const uv = part.attributes.uv, spread = uv.clone(), dx = (sq * 0.618) % 2, dy = (sq * 0.382 * 3) % 2;
+      for (let i = 0; i < uv.count; i++) spread.setXY(i, uv.getX(i) + dx, uv.getY(i) + dy);
+      part.setAttribute("spread", spread);
+      parts[light ? "light" : "dark"].push(part);
     }
     this.boardMeshes = ["light", "dark"].map((k) => {
       const m = new THREE.Mesh(mergeGeometries(parts[k], false), squareMat[k]);
       m.receiveShadow = true;
+      m.userData.uv = { together: m.geometry.attributes.uv, spread: m.geometry.attributes.spread };
+      m.geometry.deleteAttribute("spread");
       this.scene.add(m);
       return m;
     });
@@ -520,6 +521,44 @@ export class TacticaScene {
     this.spots.renderOrder = -0.5;
     this.scene.add(this.spots);
     this.standing = new Set();
+  }
+
+  /** What the board is made of: a skin's id (looks.js). */
+  setBoard(id) {
+    const mats = boardMaterials(id);
+    this.boardFrame.material = mats.frame;
+    ["light", "dark"].forEach((k, i) => {
+      const m = this.boardMeshes[i];
+      m.material = mats[k];
+      m.geometry.setAttribute("uv", m.userData.uv[BOARDS[id] && id !== "wood" ? "spread" : "together"]);
+    });
+    this.wake();
+  }
+
+  /** The skin the player's own characters wear (the side nearest the
+   *  camera): its id (looks.js). The other side stays in plain wood. */
+  setSkin(id) {
+    this.skin = id;
+    for (const entry of this.pieces.values()) this.wearSkin(entry);
+    this.hits.wear({ [this.nearColour]: skinPieces(id, this.nearColour) });
+    this.wake();
+  }
+
+  /** The skin a side wears. */
+  skinOf(colour) { return colour === this.nearColour ? this.skin ?? "wood" : "wood"; }
+
+  /** Puts a character in its side's skin: only its one material changes, so
+   *  this is instant, and draws no more than before. */
+  wearSkin(entry) {
+    const id = this.skinOf(entry.colour);
+    if (entry.spirit || (entry.skin ?? "wood") === id) return;
+    this.unfade(entry);
+    this.setGhost(entry, false);
+    entry.skin = id;
+    this.paintSkin(entry.model, id, entry.colour);
+  }
+  paintSkin(model, id, colour) {
+    model.traverse((o) => { if (o.material?.isPieceMaterial) o.material = skinMaterial(id, colour); });
   }
 
   /** Puts the spots under the characters where they are now: those being
@@ -678,6 +717,7 @@ export class TacticaScene {
   /** Puts a character's bond look on it, or takes it off: only the player's
    *  side shows bonds, so this runs again when the board turns. */
   decorate(entry) {
+    this.wearSkin(entry);
     this.paintEyes(entry);
     for (const part of entry.bondParts ?? []) part.removeFromParent();
     entry.bondParts = [];
@@ -987,6 +1027,7 @@ export class TacticaScene {
   previewOf(entry) {
     this.previewMats ??= new Map();
     const model = modelFor(entry.kind, entry.colour);
+    this.paintSkin(model, this.skinOf(entry.colour), entry.colour);
     model.scale.multiplyScalar(PIECE_SCALE);
     model.traverse((o) => {
       if (!o.isMesh) return;
@@ -2028,6 +2069,7 @@ export class TacticaScene {
       e.holder.rotation.y = e.colour === this.nearColour ? Math.PI : 0;
       this.decorate(e);
     }
+    this.hits.wear({ [this.nearColour]: skinPieces(this.skin, this.nearColour) });
     this.wake();
   }
 

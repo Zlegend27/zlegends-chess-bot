@@ -16,7 +16,7 @@ const PASTE = "__paste";
 /* The feature pages one level below a section: Openings, Watch Bots, Ranked
    and Puzzle Rush. Loaded only when one of them is showing (see App.jsx).
    Everything they read or do comes in as a prop. */
-export default function ModePages({ rushLoading = false, rank, rankLoading, startRankPuzzle, siteView, openLeaderboard, rushBestMap, spectateFen = "", setSpectateFen, spectateSpeed = "normal", setSpectateSpeed, setSiteView, setSpectateBlackIdx, setSpectateOpeningId, setSpectateWhiteIdx, spectateBlackIdx, spectateOpeningId, spectateWhiteIdx, startOpening, startRush, startSpectate, onCourses, sweetheart, onResumeGame = null }) {
+export default function ModePages({ rushRace = null, leaveRace, rushLoading = false, rank, rankLoading, startRankPuzzle, siteView, openLeaderboard, rushBestMap, spectateFen = "", setSpectateFen, spectateSpeed = "normal", setSpectateSpeed, setSiteView, setSpectateBlackIdx, setSpectateOpeningId, setSpectateWhiteIdx, spectateBlackIdx, spectateOpeningId, spectateWhiteIdx, startOpening, startRush, startSpectate, onCourses, sweetheart, onResumeGame = null }) {
   /* Watch Bots: a pasted position's error, shown under the box. */
   const [fenError, setFenError] = useState(null);
   if (siteView === "openings") {
@@ -103,7 +103,7 @@ export default function ModePages({ rushLoading = false, rank, rankLoading, star
 
   if (siteView === "ranked") return <PuzzleRankStart {...{ setSiteView, rank, rankLoading, startRankPuzzle, sweetheart, onResumeGame }} />;
 
-  if (siteView === "rush") return <RushStart {...{ rushLoading, setSiteView, startRush, openLeaderboard, rushBestMap, sweetheart, onResumeGame }} />;
+  if (siteView === "rush") return <RushStart {...{ rushRace, leaveRace, rushLoading, setSiteView, startRush, openLeaderboard, rushBestMap, sweetheart, onResumeGame }} />;
   return null;
 }
 
@@ -135,14 +135,23 @@ function PuzzleRankStart({ setSiteView, rank, rankLoading, startRankPuzzle, swee
 }
 
 /* Puzzle Rush's start: pick a time (each shows your best), then Start.
-   The leaderboard is a quiet link. Same look as the rest of the site
+   The leaderboard is a quiet link. Opened from a friend's link it offers
+   that race instead, with their time already set. Same look as the rest of the site
    (2026-11-24 redesign: the shattered-heart theme is gone). */
-function RushStart({ rushLoading, setSiteView, startRush, openLeaderboard, rushBestMap = {}, sweetheart, onResumeGame = null }) {
+function RushStart({ rushRace = null, leaveRace, rushLoading, setSiteView, startRush, openLeaderboard, rushBestMap = {}, sweetheart, onResumeGame = null }) {
   const [pick, setPick] = useState(() => {
     const saved = loadSetting("rushLastDuration", DEFAULT_RUSH_SECONDS);
     return RUSH_DURATIONS.some((d) => d.seconds === saved) ? saved : DEFAULT_RUSH_SECONDS;
   });
   const choose = (seconds) => { setPick(seconds); saveSetting("rushLastDuration", seconds); };
+  if (rushRace) return (
+    <SubPage onBack={() => setSiteView("puzzlesHome")} sweetheart={sweetheart} liveGame={onResumeGame}>
+      <h1 className="pageTitle raceTitle">Race {rushRace.name}</h1>
+      <p className="rushIntro">{rushRace.name} solved {rushRace.solved} {rushRace.seconds == null ? "with no clock" : `in a ${rushRace.seconds / 60}-minute rush`}. You get the same puzzles and see both scores as you go. Three misses end the run.</p>
+      <button type="button" className="btn gold" style={{ width: "100%" }} onClick={() => startRush(rushRace.seconds, rushRace)} disabled={rushLoading}>{rushLoading ? "Getting puzzles…" : "Start"}</button>
+      <button type="button" className="rushTextLink" onClick={leaveRace}>Play a normal Puzzle Rush</button>
+    </SubPage>
+  );
   return (
     <SubPage onBack={() => setSiteView("puzzlesHome")} sweetheart={sweetheart} liveGame={onResumeGame}>
       <h1 className="pageTitle">Puzzle Rush</h1>

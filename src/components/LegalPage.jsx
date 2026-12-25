@@ -29,6 +29,7 @@ function Privacy({ T }) {
           <li>games against the bots, finished or left partway (the moves and the result)</li>
           <li>moves played against Rank Bot, to tune its play, and the level it measured, with the name you type</li>
           <li>Puzzle Rush, Puzzle Rush Tactica and Chess Run scores, with the name you type, which are shown on the leaderboards</li>
+          <li>If you beat Rank Bot without Undo or hints: that game, with the name you typed, which is shown on the Wall of Fame</li>
           <li>in No-Look Chess, the text of spoken moves it couldn&apos;t understand, to improve it</li>
         </ul>
       </Section>

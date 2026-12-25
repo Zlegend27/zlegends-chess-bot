@@ -184,7 +184,7 @@ export function gradeGame({ list, scores, secondScores, bestSans, lines, scoreOk
     const hanging = hangingPieces(eng);
     hangingAfter[i] = hanging;
     /* Book comes first, before the scoreOk gate: it's derived from
-       theoryPlyCount, not an engine score, so a ply inside known theory
+       the book file, not an engine score, so a ply inside known theory
        stays graded even if its score failed. */
     if (i < theoryPlies) { skip("book", { before: 0, after: 0, isBest: false, forced, book: true }); continue; }
     if (!scoreOk[i] || !scoreOk[i + 1]) { skip(null, null); continue; }

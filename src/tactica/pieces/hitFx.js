@@ -288,10 +288,14 @@ export class HitFx {
     }
     this.add(life, (k) => { for (const pts of arms) this.line(pts, (e) => 0.03 * (1 - e * 0.85), () => 1, dark, 0, 0.8 * Math.min(1, (1 - k) * 2.2)); });
   }
+  /** What a side in a skin breaks into (skins.js), in place of its wood:
+   *  { white: { chips, inside }, black: ... }. */
+  wear(worn) { this.worn = worn; }
+
   /** Splinters of a character's own wood. `dir` is the way they mostly fly;
    *  `ring` throws them outwards all round, low, from under a landing. */
   splinters(at, side, { count = 14, dir = null, speed = 2.6, size = 0.085, ring = false, tall = 0.5, reach = 0.14, life = 0.72, delay = 0 } = {}) {
-    const palette = CHIPS[side] ?? CHIPS.white, ringAt = palette.length - 1;
+    const palette = this.worn?.[side]?.chips ?? CHIPS[side] ?? CHIPS.white, ringAt = palette.length - 1;
     for (let i = 0; i < count; i++) {
       const a = (i / count) * Math.PI * 2 + rand(-0.3, 0.3);
       const vel = new THREE.Vector3(Math.cos(a), ring ? rand(0.5, 1.2) : rand(0.4, 1.7), Math.sin(a)).multiplyScalar(speed * rand(0.45, 1));

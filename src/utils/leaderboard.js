@@ -1,6 +1,9 @@
 import { getSupabase } from "./supabase";
 import { getClientId } from "./clientId";
 import { cleanName } from "./cleanName";
+import { createEngine } from "../engine/chessEngine";
+import { gameResult } from "./gameResult";
+import { replayIntoEngine } from "./share";
 
 /* The two leaderboards share one table, told apart by `mode`: "rush" is
    Puzzle Rush, "tactica" is Puzzle Rush Tactica (always three minutes). */
@@ -138,6 +141,35 @@ export async function fetchRunLeaderboard(limit = 10, since = null) {
       if (best.length >= limit) break;
     }
     return best;
+  } catch {
+    return LOAD_FAILED;
+  }
+}
+
+/** One row of the Wall of Fame as the page shows it, or null if its game
+ *  isn't a real checkmate by the player: the database can't tell, so every
+ *  game is replayed here first. */
+export function wallEntry(row) {
+  const color = row.player_color === -1 ? -1 : 1;
+  const eng = createEngine();
+  const moves = Array.isArray(row.moves) ? row.moves : [];
+  if (!moves.length || replayIntoEngine(eng, moves).applied.length !== moves.length) return null;
+  const over = gameResult(eng);
+  if (over?.reason !== "Checkmate" || over.winner !== color) return null;
+  return { display_name: cleanName(row.display_name), wins: row.wins, created_at: row.created_at, color, moves };
+}
+
+/** The Wall of Fame: everyone who beat Rank Bot without help, newest win
+ *  first (supabase/017_wall_of_fame.sql). LOAD_FAILED when it couldn't be
+ *  fetched. */
+export async function fetchWall(limit = 50) {
+  const supabase = await getSupabase();
+  if (!supabase) return [];
+  try {
+    const { data, error } = await supabase.from("rank_bot_wall")
+      .select("display_name, player_color, moves, created_at, wins")
+      .order("created_at", { ascending: false }).limit(limit).retry(false);
+    return error || !data ? LOAD_FAILED : data.map(wallEntry).filter(Boolean);
   } catch {
     return LOAD_FAILED;
   }

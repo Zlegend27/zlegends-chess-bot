@@ -8,6 +8,7 @@ import { loadSetting, saveSetting } from "../utils/storage";
 import { parsePgnHeaders } from "../utils/pgn";
 import { SITES, cleanUsername, parseGameLink, fetchChessComGames, fetchLichessGames, fetchLichessGame, findChessComGame, fetchAccountStats, fetchSpeedGames, fetchChessComPlayer } from "../utils/gameImport";
 import AccountAvatar from "./AccountAvatar";
+import ChessReport from "./ChessReport";
 import SavedGames from "./SavedGames";
 import { isNotMe, isSameName, rememberNotMe, safePicture } from "../utils/chesscomLink";
 import { GameRow } from "./GameHistoryPage";
@@ -163,8 +164,11 @@ function SpeedStats({ speed, rating, games, T }) {
 }
 
 /* A player's stats: a tab per time control they play (the one with the
-   most games first), plus All. Folds away with Hide, remembered. */
-function StatsCard({ account, games, rating, site, name, T }) {
+   most games first), plus All. The chess report is its other side, so it
+   takes no more room. Folds away with Hide, remembered. */
+function StatsCard({ account, games, rating, site, name, report, T }) {
+  const [view, setView] = useState(() => (loadSetting("reviewStatsView", "report") === "stats" ? "stats" : "report"));
+  const show = (v) => { setView(v); saveSetting("reviewStatsView", v); };
   const [hidden, setHidden] = useState(() => !!loadSetting("reviewStatsHidden", false));
   const toggle = () => setHidden((h) => { saveSetting("reviewStatsHidden", !h); return !h; });
   const list = games || [];
@@ -197,12 +201,17 @@ function StatsCard({ account, games, rating, site, name, T }) {
     ?? (speed === "all" && rating != null ? { rating, label: "Elo" } : null);
   const allRecord = speed === "all" ? account?.record : null;
   return (
-    <section className="statsCard" aria-label="Stats">
+    <section className="statsCard" aria-label="Report and stats">
       <div className="flex items-center justify-between">
-        <h3 className={"m-0 text-sm font-bold " + T.ink}>Stats</h3>
+        <div className="statViews" role="group" aria-label="Show">
+          {[["report", "Report"], ["stats", "Stats"]].map(([id, label]) => (
+            <button key={id} type="button" aria-pressed={view === id} onClick={() => { show(id); if (hidden) toggle(); }}>{label}</button>
+          ))}
+        </div>
         <button type="button" className="statsToggle" onClick={toggle} aria-expanded={!hidden}>{hidden ? "Show" : "Hide"}</button>
       </div>
-      {!hidden && (
+      {!hidden && view === "report" && <ChessReport {...report} games={list} T={T} />}
+      {!hidden && view === "stats" && (
         <>
           {tabs.length > 0 && (
             <div className="statTabs" role="tablist" aria-label="Time control">
@@ -232,7 +241,7 @@ function StatsCard({ account, games, rating, site, name, T }) {
  *  by name shows with their picture and is asked "Is this you?" once;
  *  `link` is the answer so far and `onLink` saves it. Saved games lists the
  *  reviewed games kept on the account, from all of those (`onOpenKept`). */
-export default function GameReviewPage({ onBack, sweetheart, onReview, onImport, onOpenSaved, onHistory, hasLiveGame, rating, link, onLink, userId, onOpenKept, onSignIn }) {
+export default function GameReviewPage({ onBack, sweetheart, onReview, onImport, onOpenSaved, onHistory, hasLiveGame, rating, link, onLink, userId, onOpenKept, onSignIn, onTrain, trainingLoading }) {
   const T = getUiTheme(sweetheart);
   const [tab, setTab] = useState(() => { const t = loadSetting("reviewSource", "chesscom"); return [...TABS, ...EXTRAS].some((x) => x.id === t) ? t : "chesscom"; });
   const cardRef = useRef(null);
@@ -372,6 +381,8 @@ export default function GameReviewPage({ onBack, sweetheart, onReview, onImport,
   const list = site ? found[site] : null;
   /* The player on screen, if they're on Chess.com and their profile came back. */
   const face = site === "chesscom" && list && isSameName(player?.username, list.name) ? player : null;
+  /* "Is this you?" is on screen. */
+  const asking = !!face && !editing && !link && !notMe;
   const speeds = face ? (accounts.chesscom?.ratings ?? []).filter((r) => r.games).sort((a, b) => b.games - a.games).slice(0, 2) : [];
 
   return (
@@ -420,7 +431,7 @@ export default function GameReviewPage({ onBack, sweetheart, onReview, onImport,
                 </button>
               </div>
             )}
-            {face && !editing && !link && !notMe && (
+            {asking && (
               <div className="flex flex-col gap-2" role="group" aria-labelledby="isThisYou">
                 <h3 id="isThisYou" className={"m-0 text-[15px] font-bold " + T.ink}>Is this you?</h3>
                 <div className="flex gap-2">
@@ -447,7 +458,11 @@ export default function GameReviewPage({ onBack, sweetheart, onReview, onImport,
               </div>
             </form>}
             {siteError && <p role="alert" className="pasteError m-0 text-[13px] font-bold leading-relaxed">{siteError}</p>}
-            {list && !editing && <StatsCard key={site + list.name} site={site} name={list.name} account={accounts[site]} games={list.games} T={T} />}
+            {list && !editing && <StatsCard key={site + list.name} site={site} name={list.name} account={accounts[site]} games={list.games} T={T}
+              report={{
+                site, name: list.name, onOpen: (game, at) => { const r = onImport(game, list.name, at); if (!r.ok) setSiteError(r.error); }, onTrain, trainingLoading, quiet: asking,
+                who: site === "chesscom" && link ? (isSameName(link.username, list.name) ? "me" : "them") : site === "chesscom" && (notMe || isNotMe(list.name)) ? "them" : "maybe",
+              }} />}
             {list && (
               <div>
                 {list.games.length === 0
@@ -480,7 +495,8 @@ export default function GameReviewPage({ onBack, sweetheart, onReview, onImport,
               <p className={"m-0 text-sm " + T.dimText}>Games you play against the bots and in 1v1 will show up here.</p>
             ) : (
               <>
-                <StatsCard games={recent} rating={rating} T={T} />
+                <StatsCard games={recent} rating={rating} T={T}
+                  report={{ site: "zlegend", name: "You", who: "me", onOpen: (game, at) => { const r = onImport(game, null, at); if (!r.ok) setRecentError(r.error); }, onTrain, trainingLoading }} />
                 <div>
                   {recent.slice(0, RECENT).map((g) => (
                     <GameRow key={g.id} game={g} onOpen={(game) => { const r = onOpenSaved(game); if (!r.ok) setRecentError(r.error); }} />
@@ -543,7 +559,7 @@ export default function GameReviewPage({ onBack, sweetheart, onReview, onImport,
             <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" className="ml-auto transition-transform group-open:rotate-180"><path d="M7.41 8.59 12 13.17l4.59-4.58L18 10l-6 6-6-6z" /></svg>
           </summary>
           <p className={"m-0 mt-1 text-sm leading-relaxed " + T.mutedLabel}>
-            Type a Chess.com or Lichess username and their latest finished games show up. Tap one and every move gets graded: your accuracy, your best moves and your mistakes, then practice the ones you missed. No password or account needed. Log in to keep your reviews on your profile. A game from anywhere else can come in as a PGN or a link, with Paste a game.
+            Type a Chess.com or Lichess username and their latest finished games show up. Tap one and every move gets graded: your accuracy, your best moves and your mistakes, then practice the ones you missed. Report reads their last 30 games and finds what keeps going wrong. No password or account needed. Log in to keep your reviews on your profile. A game from anywhere else can come in as a PGN or a link, with Paste a game.
           </p>
         </details>
 

@@ -17,7 +17,7 @@ const FILES = [
   "../supabase_setup.sql", "001_link_accounts.sql", "002_ios_sign_in_handoff.sql", "003_rank_bot_detail.sql",
   "004_delete_account.sql", "005_events.sql", "006_leaderboard_safety.sql", "007_private_data.sql", "008_lobby_access.sql",
   "009_tactica_leaderboard.sql", "010_run_leaderboard.sql", "012_abuse_limits.sql", "013_blind_training.sql",
-  "014_puzzle_rank.sql", "015_kinnda_play.sql", "016_profiles.sql",
+  "014_puzzle_rank.sql", "015_kinnda_play.sql", "016_profiles.sql", "017_wall_of_fame.sql",
 ];
 const ALICE = "11111111-1111-4111-8111-111111111111";
 const BOB = "22222222-2222-4222-8222-222222222222";
@@ -466,5 +466,45 @@ describe("Proving a Chess.com account (016)", () => {
   test("deleting the account deletes the proof", async () => {
     await as(EVE, () => db.query("select delete_my_account()"));
     expect(await rows("select 1 from chesscom_links")).toHaveLength(0);
+  });
+});
+
+describe("the Wall of Fame", () => {
+  /* The flood tests above filled these. */
+  beforeAll(() => db.exec("delete from games; delete from rank_bot_moves; delete from players;"));
+  const MATE = ["f3", "e5", "g4", "Qh4#"];
+  const win = async (client, { user = null, fair = true, moves = MATE, logged = 2, uid = crypto.randomUUID(), reason = "Checkmate", winner = -1 } = {}) => {
+    await db.query("insert into games (client_id, user_id, difficulty_label, player_color, winner, result_reason, pgn, moves, game_uid, fair) values ($1, $2, 'Rank Bot', -1, $6, $5, '1. f3', $3, $4, $7)", [client, user, JSON.stringify(moves), uid, reason, winner, fair]);
+    for (let ply = 0; ply < logged; ply++) await db.query("insert into rank_bot_moves (client_id, game_uid, ply, loss, elo_before, elo_after) values ($1, $2, $3, 0, 1000, 1000)", [client, uid, ply * 2]);
+  };
+
+  test("lists each winner once, by their typed name, without their private id", async () => {
+    await as(null, async () => {
+      await win("wall-one"); await win("wall-one");
+      await db.query("select sync_player('wall-one', 'Ann', 1000, 2)");
+      const wall = await rows("select * from rank_bot_wall");
+      expect(wall).toHaveLength(1);
+      expect(wall[0]).toMatchObject({ display_name: "Ann", player_color: -1, wins: 2, moves: MATE });
+      expect(Object.keys(wall[0]).sort()).toEqual(["created_at", "display_name", "moves", "player_color", "wins"]);
+    });
+  });
+
+  test("leaves out helped, unlogged, unfinished and lost games, and broken rows", async () => {
+    await as(null, async () => {
+      await win("wall-two", { fair: false });
+      await win("wall-two", { fair: null });
+      await win("wall-two", { logged: 0 });
+      await win("wall-two", { reason: "Abandoned" });
+      await win("wall-two", { winner: 1 });
+      await win("wall-two", { moves: "not a list" });
+      expect(await rows("select * from rank_bot_wall")).toHaveLength(1);
+    });
+  });
+
+  test("nobody can write to it, and it shows signed-in players the same thing", async () => {
+    await as(BOB, async () => {
+      expect(await rows("select * from rank_bot_wall")).toHaveLength(1);
+      await expect(db.query("delete from rank_bot_wall")).rejects.toThrow();
+    });
   });
 });

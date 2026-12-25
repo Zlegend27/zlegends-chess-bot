@@ -68,7 +68,7 @@ export default defineConfig({
         navigateFallback: null,
         // Keeps the saved pages in step with the version (public/sw-pages.js).
         importScripts: ['sw-pages.js'],
-        globIgnores: ['**/TacticaPage-*', '**/anime-*.js', '**/{icyLake,volcano,demonRealm,landform}-*.js', '**/three-*.js', '**/engineWorker-*.js', '**/maiaWorker-*.js', '**/ecoOpenings-*.js', '**/puzzles-*.js', 'sweetheart-*.png'],
+        globIgnores: ['**/TacticaPage-*', '**/anime-*.js', '**/{icyLake,volcano,demonRealm,landform}-*.js', '**/three-*.js', '**/{HeartbreakReplay,record}-*.js', '**/engineWorker-*.js', '**/maiaWorker-*.js', '**/ecoOpenings-*.js', '**/puzzles-*.js', 'sweetheart-*.png'],
         // Stockfish's ~7MB wasm/js never changes without a version bump in
         // the file name here, so cache it long-term instead of re-fetching
         // every time a below-2000 difficulty tier is picked.

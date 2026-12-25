@@ -46,6 +46,8 @@ All of those stay with their owners, and all rights in them are reserved.
   https://huggingface.co/bqrio/maia3-onnx with the same weights.
 - **ONNX Runtime Web** by Microsoft, MIT license. Source:
   https://github.com/microsoft/onnxruntime
+- **Mediabunny** by Vanilagy and contributors, MPL 2.0, unmodified (makes the
+  replay videos). Source: https://github.com/Vanilagy/mediabunny
 - **Stockfish 18** (`public/stockfish/`), GNU GPL version 3. See
   `public/stockfish/Copying.txt`. Source: https://github.com/nmrugg/stockfish.js
 - **Standard piece set** (`src/utils/cburnettPieceSvg.js`) by Colin M.L.

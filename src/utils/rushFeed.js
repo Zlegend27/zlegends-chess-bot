@@ -3,7 +3,7 @@
    every solve. A miss doesn't make it harder or easier. Puzzles come from
    the big pool (tactica/puzzlePool.js), and ones seen in recent runs are
    kept for last, so runs don't repeat. */
-import { poolNear, expandPuzzle } from "../tactica/puzzlePool";
+import { poolNear, rowById, expandPuzzle, mySet } from "../tactica/puzzlePool";
 import { loadSetting, saveSetting } from "./storage";
 
 const START = 400, STEP = 40;
@@ -38,30 +38,46 @@ export function pickRush(pool, solved, used, seen, random = Math.random) {
 
 /** One run's puzzles. `next(solved)` resolves to the next full puzzle, and
  *  starts fetching what comes later. If the pool can't be fetched it falls
- *  back to the set bundled with the site. */
-export function createRushFeed() {
+ *  back to the set bundled with the site. In a race (utils/rushRace.js) the
+ *  friend's puzzles come first, in the order they had them; past the end of
+ *  their run it carries on as usual. `set` is where the puzzles come from,
+ *  and `known` how many of the race's puzzles were already seen here. */
+export function createRushFeed(race = null) {
+  const set = race?.set ?? mySet;
+  const ahead = [...(race?.rows ?? [])];
   const used = new Set();
   const saved = loadSetting(SEEN_KEY, []);
   let recent = Array.isArray(saved) ? saved : [];
+  const known = ahead.filter((r) => recent.includes(r.id)).length;
+  const remember = (puzzle) => {
+    used.add(puzzle.id);
+    recent = [...recent.filter((id) => id !== puzzle.id), puzzle.id].slice(-SEEN_KEEP);
+    saveSetting(SEEN_KEY, recent);
+    return puzzle;
+  };
   const next = async (solved) => {
-    let pool = await poolNear(rushRating(solved), 100);
+    while (ahead.length) {
+      const { id, bucket } = ahead.shift();
+      if (ahead.length) rowById(ahead[0].id, ahead[0].bucket, set);
+      const row = (await rowById(id, bucket, set)) ?? (await import("./puzzles")).PUZZLES.find((p) => p.id === id);
+      const puzzle = expandPuzzle(row);
+      if (puzzle) return remember(puzzle);
+    }
+    let pool = await poolNear(rushRating(solved), 100, set);
     if (!pool.length) pool = (await import("./puzzles")).PUZZLES;
-    poolNear(rushRating(solved + 8), 100);
+    poolNear(rushRating(solved + 8), 100, set);
     const seen = new Set(recent);
     for (let tries = 0; tries < 4; tries++) {
       const row = pickRush(pool, solved, used, seen);
       if (!row) break;
       used.add(row.id);
       const puzzle = expandPuzzle(row);
-      if (!puzzle) continue;
-      recent = [...recent.filter((id) => id !== puzzle.id), puzzle.id].slice(-SEEN_KEEP);
-      saveSetting(SEEN_KEY, recent);
-      return puzzle;
+      if (puzzle) return remember(puzzle);
     }
     return null;
   };
-  return { next };
+  return { next, set, known };
 }
 
 /** Starts fetching a run's first puzzles without waiting for them. */
-export const warmRush = () => { poolNear(START, 100); };
+export const warmRush = (set = mySet) => { poolNear(START, 100, set); };

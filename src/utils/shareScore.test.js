@@ -17,5 +17,6 @@ describe("shared puzzle results", () => {
       "I solved 12 chess puzzles in Puzzle Rush with no clock. Can you beat that?",
     ]);
     expect(rushShareText(1, 60)).toContain("1 chess puzzle in");
+    expect(rushShareText(12, 180, true)).toBe("I solved 12 chess puzzles in a 3-minute Puzzle Rush. Race me on the same ones?");
   });
 });

@@ -110,7 +110,13 @@ export default function BlindTrainerPage({ onBack, onRegisterBack, sweetheart, p
   useEffect(() => {
     if (!CAN_LISTEN) return undefined;
     recRef.current = createRecognizer({
-      onResult: (text) => submitRef.current(text),
+      /* The first of the browser's guesses that answers the question. */
+      onResult: (text, _confidence, guesses) => {
+        setAnswer("");
+        submitRef.current((guesses.find((g) => qRef.current?.check(g.text).understood) || { text }).text);
+      },
+      onInterim: (text) => setAnswer(text),
+      isDone: (text) => !!qRef.current && qRef.current.kind !== "number" && qRef.current.check(text).understood,
       onStart: () => setListening(true),
       onEnd: () => setListening(false),
       onError: (err) => { setListening(false); if (err === "no-speech") setVerdict({ retry: "I didn't hear anything. Tap the mic and try again." }); },
@@ -154,6 +160,8 @@ export default function BlindTrainerPage({ onBack, onRegisterBack, sweetheart, p
   };
 
   const q = run?.queue[idx] || null;
+  const qRef = useRef(q);
+  qRef.current = q;
   const step = run?.step || null;
   const blind = step?.view === "blind";
 

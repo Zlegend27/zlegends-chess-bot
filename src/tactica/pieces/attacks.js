@@ -87,7 +87,7 @@ function bishopCut({ hits, victim, from, to, scale, victimColour, swing }) {
     victim.updateMatrixWorld(true);
     const centre = victim.getWorldPosition(new THREE.Vector3()).add(new THREE.Vector3(0, 0.62 * scale, 0));
     victim.visible = false;
-    const cutColour = victimColour === "white" ? "#efe2c8" : "#7a5236";
+    const cutColour = hits.worn?.[victimColour]?.inside ?? (victimColour === "white" ? "#efe2c8" : "#7a5236");
     const halves = [1, -1].map((sign) => {
       /* Skinned characters (scene.js skinParts) need their bones copied too. */
       const obj = cloneSkinned(victim);
@@ -345,7 +345,7 @@ function bodyOf(victim, height) {
    `last` is how long the light lasts, in the clip's seconds. */
 const SWINGS = {
   pawn: [{ part: "sword", near: [0, 0.14, 0], tip: [0, 0.45, 0], from: 0.4, to: 0.8, last: 0.17 }],
-  knight: ["R", "L"].map((s) => ({ part: "gauntlet" + s, near: [0, -0.02, 0], tip: [0, -0.2, 0], from: 0.9, to: LEAP.impact, last: 0.16, strength: 0.7 })),
+  knight: ["R", "L"].map((s) => ({ part: "gauntlet" + s, near: [0, -0.03, 0], tip: [0, -0.32, 0], from: 0.9, to: LEAP.impact, last: 0.16, strength: 0.7 })),
   bishop: [{ part: "katana", near: [-0.01, 0.3, 0], tip: [-0.05, 0.88, 0], from: 0.44, to: 0.85, last: 0.1 }],
   rook: [{ part: "spear", near: [0, 0.72, 0], tip: [0, 1.01, 0], from: CHARGE.twirlStart, to: CHARGE.twirlEnd, last: 0.13, strength: 0.6 },
     { part: "spear", near: [0, -0.4, 0], tip: [0, -0.6, 0], from: CHARGE.twirlStart, to: CHARGE.twirlEnd, last: 0.1, strength: 0.35 }],

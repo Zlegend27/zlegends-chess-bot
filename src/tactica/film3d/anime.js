@@ -30,6 +30,7 @@ function toToon(m) {
     emissive: m.emissive, emissiveMap: m.emissiveMap, emissiveIntensity: m.emissiveIntensity,
     normalMap: m.normalMap, normalScale: m.normalScale, alphaMap: m.alphaMap,
     transparent: m.transparent, opacity: m.opacity, side: m.side, depthWrite: m.depthWrite,
+    ...(m.isPieceMaterial ? { skin: m.skin } : {}),
   });
   t.name = (m.name || "") + "_toon";
   toonCache.set(m.uuid, t);

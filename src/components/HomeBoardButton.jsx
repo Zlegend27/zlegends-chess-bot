@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import PixelAvatar, { ZPAL, ZPIX } from "./PixelAvatar";
+import PixelAvatar, { ZGUN, ZGUN_PAL } from "./PixelAvatar";
 
 /* Home's main button: "Play Rank Bot" on a solid label, over a short strip
    of chessboard (three ranks, in the player's board colours). Zlegend2700,
@@ -17,18 +17,6 @@ const START = {
 };
 /* He only stands and shoots in the columns either side of the label. */
 const SPOTS = [0, 1, 6, 7];
-
-/* The site's Zlegend2700 with a small yellow laser gun in his right hand. */
-const GUN_PAL = { ...ZPAL, Y: "#F5D93E", Z: "#B8901A", W: "#FFFFFF" };
-const GUNNED = (() => {
-  const rows = ZPIX.map((r) => [...r]);
-  const put = (y, x, c) => { rows[y][x] = c; };
-  for (let x = 23; x <= 28; x++) put(21, x, "p");
-  put(22, 22, "p"); for (let x = 23; x <= 27; x++) put(22, x, "Y"); put(22, 28, "W");
-  put(23, 22, "p"); put(23, 23, "Y"); put(23, 24, "Z"); for (let x = 25; x <= 28; x++) put(23, x, "p");
-  put(24, 23, "p"); put(24, 24, "p");
-  return rows.map((r) => r.join(""));
-})();
 
 const TYPE = { p: 1, n: 2, b: 3, r: 4, q: 5, k: 6 };
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -138,7 +126,7 @@ export default function HomeBoardButton({ boardColors, pieceImgSrc, hasLiveGame,
                 filter: "drop-shadow(0 2px 2px rgba(0,0,0,0.55))",
               }}>
               <span className="block" style={{ transform: `scaleX(${hero.facing})` }}>
-                <PixelAvatar rows={GUNNED} pal={GUN_PAL} size={spriteSize} />
+                <PixelAvatar rows={ZGUN} pal={ZGUN_PAL} size={spriteSize} />
               </span>
             </span>
           </span>

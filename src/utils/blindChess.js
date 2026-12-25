@@ -31,7 +31,7 @@ const PIECE_WORD = {
   queen: WQ, king: WK,
 };
 const FILE_WORD = {
-  a: 0, alpha: 0,
+  a: 0, alpha: 0, alfa: 0,
   b: 1, bee: 1, be: 1, bravo: 1,
   c: 2, see: 2, sea: 2, charlie: 2,
   d: 3, dee: 3, delta: 3,
@@ -40,6 +40,8 @@ const FILE_WORD = {
   g: 6, gee: 6, golf: 6,
   h: 7, aitch: 7, hotel: 7,
 };
+/* The spelling alphabet, for when b, d and e get mixed up. */
+const SPELLED_FILE = new Set(["alpha", "alfa", "bravo", "charlie", "delta", "echo", "foxtrot", "golf", "hotel"]);
 const RANK_WORD = {
   1: 0, one: 0, won: 0,
   2: 1, two: 1, to: 1, too: 1,
@@ -196,9 +198,24 @@ export function parseMoveSpec(text) {
   let fromMarkerNext = false;   // saw "from": the next square is the origin
   let promoNext = false;        // saw "promote(s) to" / "equals": next piece word is the promotion
   let sawPiece = false;
+  /* A square starting at token i: "e5", "e" "five". */
+  const squareAt = (i) => /^[a-h][1-8]$/.test(tokens[i] || "")
+    || (FILE_WORD[tokens[i]] !== undefined && RANK_WORD[tokens[i + 1]] !== undefined);
 
   for (let i = 0; i < tokens.length; i++) {
     const t = tokens[i];
+    /* Which file the piece comes from: "b takes c3" (the b pawn), "rook a
+       takes d1", "knight b to d7" (where "b to" is not the square b2). */
+    if (FILE_WORD[t] !== undefined && spec.fromFile === null && !squares.length) {
+      const takes = CAPTURE_WORD.has(tokens[i + 1]) && squareAt(i + 2);
+      const goes = sawPiece && tokens[i + 1] === "to" && squareAt(i + 2);
+      if (takes || goes) {
+        spec.fromFile = FILE_WORD[t];
+        if (!sawPiece) { spec.piece = WP; sawPiece = true; }
+        if (goes) i++;
+        continue;
+      }
+    }
     if (/^[a-h][1-8]$/.test(t)) {
       squares.push({ sq: t, from: fromMarkerNext });
       fromMarkerNext = false;
@@ -334,9 +351,9 @@ export function parseClarification(rawText) {
       square = "abcdefgh"[FILE_WORD[t]] + (RANK_WORD[tokens[i + 1]] + 1); i++; continue;
     }
     if (PIECE_WORD[t] !== undefined) { piece = PIECE_WORD[t]; continue; }
-    if (t.length === 1 && FILE_WORD[t] !== undefined && t !== "a") { file = FILE_WORD[t]; continue; }
+    if (FILE_WORD[t] !== undefined && ((t.length === 1 && t !== "a") || SPELLED_FILE.has(t))) { file = FILE_WORD[t]; continue; }
   }
-  if (!square && !file && piece === null) return null;
+  if (!square && file === null && piece === null) return null;
   return { square, file, piece };
 }
 

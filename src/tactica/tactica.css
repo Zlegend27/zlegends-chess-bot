@@ -162,7 +162,7 @@
 .tactica .tc-front-modes { display: flex; flex-direction: column; justify-content: flex-end; gap: 30px; }
 .tactica .tc-front-heading { min-height: 60px; display: grid; place-items: center; font-size: 26px; margin: 0; }
 /* While Settings or Bonds is open the menu is only holding its place. */
-.tactica .tc-front:is([data-page="settings"], [data-page="bonds"]) :is(.tc-front-menu, .tc-logo) { visibility: hidden; }
+.tactica .tc-front:is([data-page="settings"], [data-page="bonds"], [data-page="skins"]) :is(.tc-front-menu, .tc-logo) { visibility: hidden; }
 .tactica .tc-front:is([data-page="settings"], [data-page="bonds"]) .tc-front-shade { background: rgba(10, 5, 2, 0.78); }
 /* A mode: a carved niche with its character standing up out of it. */
 .tactica .tc-tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
@@ -197,6 +197,18 @@
 .tactica .tc-sheet > .tc-plank { flex: none; }
 .tactica .tc-sheet .tc-portrait { flex: none; width: 52px; height: 52px; }
 @keyframes tc-sheet { from { opacity: 0; transform: translate(-50%, 14px); } }
+/* Skins: a row of pawns and a row of boards; the one worn has a brass rim. */
+.tactica .tc-skins { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
+.tactica .tc-skin { position: relative; display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 0; border: 0; padding: 6px 2px; border-radius: 10px; background: rgba(23, 11, 4, 0.6); color: var(--tc-cream); font-weight: 700; font-size: 13px; line-height: 1.1; }
+.tactica .tc-skin[aria-pressed="true"] { box-shadow: inset 0 0 0 2px var(--tc-gold); background: rgba(107, 60, 27, 0.75); }
+.tactica .tc-skin:disabled { opacity: 1; color: var(--tc-cream-dim); }
+.tactica .tc-skin:disabled :is(img, svg.tc-swatch) { filter: brightness(0.32) saturate(0.5); }
+.tactica .tc-skin img, .tactica .tc-skin .tc-swatch { width: 48px; height: 48px; }
+.tactica .tc-skin .tc-swatch { width: 40px; height: 40px; margin: 4px; border-radius: 5px; }
+.tactica .tc-skin .tc-lock { position: absolute; left: 50%; top: 21px; transform: translateX(-50%); color: var(--tc-gold-hi); }
+.tactica .tc-earned { display: flex; align-items: center; justify-content: center; gap: 18px; }
+.tactica .tc-earned img { width: 150px; height: 150px; }
+.tactica .tc-earned .tc-swatch { width: 104px; height: 104px; border-radius: 8px; }
 
 @media (min-width: 700px) and (orientation: landscape) {
   .tactica .tc-front { --col: clamp(340px, 36vw, 480px); --edge: clamp(16px, 5vw, 88px); }

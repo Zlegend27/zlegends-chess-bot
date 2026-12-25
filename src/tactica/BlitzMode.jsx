@@ -6,7 +6,7 @@ import { addMiss, clearMiss } from "../utils/missedPuzzles";
 import RushTiles from "../components/RushTiles";
 import PuzzleReplay from "./PuzzleReplay";
 import { judgePuzzleMove } from "../utils/puzzleSession";
-import { TacticaScene, SET_BOARD } from "./scene";
+import { TacticaScene } from "./scene";
 import { dressSpaceRush } from "./sets/spaceRush";
 import { BrassButton, useLostRebuild, useBackLayer, CogButton, CogIcon, SettingsOverlay, PromotionPicker } from "./ui";
 import { play as playSound, playMusic, stopMusic, preloadMusic } from "./sound";
@@ -139,7 +139,7 @@ export default function BlitzMode({ sweetheart, best, onBest, displayName, piece
       flipped: false,
       turns: false,
       colors: {
-        light: SET_BOARD.light, dark: SET_BOARD.dark, background: "#0E0620",
+        background: "#0E0620",
         highlight: "#3EE7F5", target: "#F5D93E", attack: "#F05348", select: "#3EE7F5",
       },
       onTap: (sq) => tapRef.current(sq),
