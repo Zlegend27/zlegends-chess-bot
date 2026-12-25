@@ -10,7 +10,7 @@ import EvalGraph from "./EvalGraph";
 import BoltIcon from "./BoltIcon";
 import SaveReview from "./SaveReview";
 
-export default function AnalysisPanel({ siteAccuracy, activePuzzle, missedAttempt, puzzleSolved, puzzleFeedback, eng, rushMode, rushResult, toggleAnalyze, analyzing, analysisBusy, pz, rushBandIdx, quizOpening, moveList, quizFeedback, activeOpening, replayIndex, grading, gradeProgress, reviewing, moveGrades, mode, pastedGame, playerColor, gradeDetail, reviewIndex, setReviewIndex, practiceQueue, practice, startPractice, info, evalLabel, sweetheart, uiT, playerAdvantageCp, onShareReview, saving, me, onOpenProfile }) {
+export default function AnalysisPanel({ hideLine = false, siteAccuracy, activePuzzle, missedAttempt, puzzleSolved, puzzleFeedback, eng, rushMode, rushResult, toggleAnalyze, analyzing, analysisBusy, pz, rushBandIdx, quizOpening, moveList, quizFeedback, activeOpening, replayIndex, grading, gradeProgress, reviewing, moveGrades, mode, pastedGame, playerColor, gradeDetail, reviewIndex, setReviewIndex, practiceQueue, practice, startPractice, info, evalLabel, sweetheart, uiT, playerAdvantageCp, onShareReview, saving, me, onOpenProfile }) {
   /* The tab itself is already named (Rush/Puzzle/Quiz/Opening/Analysis via
      analysisLabel), so no state repeats a heading inside its own content
      anymore -- each shows one small context chip where it earns its place,
@@ -222,7 +222,8 @@ export default function AnalysisPanel({ siteAccuracy, activePuzzle, missedAttemp
               <div className={"mt-1 text-[10px] font-bold uppercase tracking-[0.14em] " + uiT.dimText}>Depth</div>
             </div>
           </div>
-          {info.pv.length > 0 && (
+          {/* In a rated game the line would name the player's best reply. */}
+          {!hideLine && info.pv.length > 0 && (
             <div>
               <div className={"mb-1.5 text-[10px] font-bold uppercase tracking-[0.14em] " + uiT.dimText}>Expected line</div>
               <div className="flex flex-wrap gap-1">
@@ -237,7 +238,7 @@ export default function AnalysisPanel({ siteAccuracy, activePuzzle, missedAttemp
         </div>
       )
     ) : (
-      !pastedGame && analysisHint("After each bot move, its eval, search depth, and the line it expects will show up here.")
+      !pastedGame && analysisHint(hideLine ? "After each bot move, its eval and search depth will show up here." : "After each bot move, its eval, search depth, and the line it expects will show up here.")
     )}
     </div>
   );

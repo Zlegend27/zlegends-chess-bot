@@ -112,6 +112,8 @@
 /* The same outline for a black piece drawn on a dark card (Play's 1v1 row). */
 .pawnEdge{ filter:drop-shadow(1px 0 0 #C9C2E8) drop-shadow(-1px 0 0 #C9C2E8) drop-shadow(0 1px 0 #C9C2E8) drop-shadow(0 -1px 0 #C9C2E8); }
 .trayEmpty{ font-size:11px; color:var(--dim); font-style:italic; }
+.trayEmpty.unratedTag{ color:#FF5A6E; font-style:normal; font-weight:800; }
+:root[data-theme="sweetheart"] .trayEmpty.unratedTag{ color:#C4122F; }
 .trayEmpty.openingTag{ color:var(--cyan); font-style:normal; font-weight:700;
   white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 .puzzleMeta{ font-style:normal; line-height:1.3; margin-top:2px; }
@@ -854,6 +856,35 @@ html.noZoom, html.noZoom body, html.noZoom .tactica{ touch-action:pan-x pan-y; }
   .card{ width:calc(var(--deskBoard) + 24px); }
   .root.noEval .card{ width:min(52vw, max(58vh, calc(100dvh - var(--headerH, 57px) - 330px)), 1000px); padding-left:12px; }
   .panel{ width:min(22vw,340px); }
+}
+
+/* A phone held sideways: the board takes the height, everything else sits
+   beside it and scrolls past. */
+@media (orientation:landscape) and (max-height:500px) and (pointer:coarse){
+  .root:has(> .layout){ padding-top:8px; }
+  .root .layout{ --sideBoard:min(calc(100dvh - var(--headerH, 57px) - 24px), 55vw);
+    display:grid; grid-template-columns:auto minmax(0,360px); grid-template-rows:repeat(14,auto) 1fr;
+    justify-content:center; align-content:start; align-items:start; gap:0 12px; }
+  .root .layout > .boardCol, .root .layout > .panel{ display:contents; }
+  .root .boardCol > *, .root .panel > *{ grid-column:2; justify-self:stretch; width:auto; margin-bottom:6px; }
+  .root .boardCol > .botCard, .root .boardCol > .rushHud, .root .boardCol > .puzzleHud{ order:1; }
+  .root .panel > .reviewCoach{ order:2; }
+  .root .boardCol > .youCard{ order:3; }
+  .root .boardCol > .ctrls, .root .panel > .ctrls, .root .boardCol > .reviewCtrls, .root .panel > .reviewCtrls, .root .panel > .newGameConfirm, .root .panel > .toast{ order:4; }
+  .root .boardCol > .statusRow{ order:5; }
+  .root .boardCol > .analyzeHint, .root .boardCol > .playBubble{ order:6; }
+  .root .panel > .gamePanelSlot{ order:7; }
+  .root .layout .card{ width:auto; min-height:0; }
+  .root .layout .botCard{ height:auto; }
+  .root .boardCol > .boardWrap{ grid-column:1; grid-row:1 / -1; justify-self:start; margin:0; min-height:0; }
+  .root .layout .board{ width:var(--sideBoard); height:var(--sideBoard); flex:none; }
+  /* Play with yourself has its own layout: just keep its board on screen. */
+  .selfPlayLayout .selfPlayBoard{ width:min(calc(100dvh - var(--headerH, 57px) - 24px), 100%); margin-inline:auto; }
+  .selfPlayLayout .selfPlayBoard .board{ width:100%; border-radius:var(--r-xs); }
+}
+/* Narrow sideways phones also carry the bottom bar. */
+@media (orientation:landscape) and (max-height:500px) and (max-width:700px) and (pointer:coarse){
+  .root .layout{ --sideBoard:min(calc(100dvh - var(--headerH, 57px) - 96px), 55vw); }
 }
 
 /* ---- Blind Chess (voice mode) ---- */
