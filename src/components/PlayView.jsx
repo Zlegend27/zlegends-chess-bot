@@ -12,6 +12,7 @@ import ConfirmModal from "../components/ConfirmModal";
 import AccountAvatar from "../components/AccountAvatar";
 import GamePanel from "../components/GamePanel";
 import BotBubble from "../components/BotBubble";
+import TakenPieces from "./TakenPieces";
 import MoodImg from "./MoodImg";
 import { gradeInk } from "../utils/grades";
 import GradeMark from "./GradeMark";
@@ -87,7 +88,7 @@ function RankClock({ startRef, running }) {
   return <span className="rankClock">{Math.floor(s / 60)}:{String(s % 60).padStart(2, "0")}</span>;
 }
 
-export default function PlayView({ missMode = false, missesLeft = 0, practiceMisses, canExplain = false, whyText = null, showWhy, rushLog = [], rushLoading = false, practiceMore = null, dailyStreak, rankMode, rank, rankDone, rankLoading, rankStartRef, startRankPuzzle, showRankSolution, mateFxProps, rechecking, betterMoveLine, rankTestNote, Tray, activeOpening, activePuzzle, analysisBusy, analysisContent, analysisLabel, analysisMove, analyzing, arrowLine, bestArrow, boardColorId, boardRef, boardVars, botColor, botLine, sfxOn, botMood, botTaken, colorPick, curMoveIdx, difficultyIdx, difficultyRef, displayName, playerName, dragCellSize, dragFrom, dragPos, eng, evalLabel, evalPawns, exitMissedAttempt, exitPractice, exitPuzzle, exitReplay, exitRush, endRush, formatClock, gameStyle, gradeDetail, gradeProgress, grading, hideEvalBar, hideRushSummary, hinting, inChk, liveOpening, missedAttempt, mode, moveGrades, moveList, nameDraft, nameEditOpen, newGame, newGameConfirm, onCopyPgn, onDifficultyChange, onHint, openLeaderboard, openReviewPage, pairs, pastedGame, pauseSpectate, pgnToast, pieceImgSrc, pieceSetId, playMove, playerAdvantageCp, playerColor, playerShare, practice, practiceMove, practiceNext, practiceReveal, promo, puzzleBand, puzzleFeedback, puzzleMove, puzzleSolved, solutionShown, unrated, quizDoneToast, quizMove, quizOpening, rankBotAssessedElo, rankBotGames, playerRating, replayFull, replayIndex, replayPlaying, replayStep, result, resumeSpectate, reviewSpectateGame, spectateFromFen, spectateFen, reviewIndex, reviewInfo, reviewMissedPuzzle, reviewing, rows, rushDuration, rushMilestone, rushMissedSolved = [], playAgain, rushMistakes, rushMode, rushResult, rushSolved, rushSummaryOpen, rushTimeLeft, saveDisplayName, setColorPick, setNameDraft, setNameEditOpen, setNewGameConfirm, setPlayerColor, setPromo, setReplayIndex, setReviewIndex, setRushSummaryOpen, setShareLinkFallback, setShareToast, setSiteView, shareLinkFallback, shareToast, spectateBlackIdx, spectateMode, spectateOpeningId, spectatePaused, spectateWhiteIdx, startPuzzle, startQuiz, startSpectate, status, stopSpectate, sweetheart, thinking, toggleAnalyze, toggleReplayPlay, uiT, undo, youDiff, youTaken, onQuit, profile, accountAvatar, signedIn, onSignIn }) {
+export default function PlayView({ missMode = false, missesLeft = 0, practiceMisses, canExplain = false, whyText = null, showWhy, rushLog = [], rushLoading = false, practiceMore = null, dailyStreak, rankMode, rank, rankDone, rankLoading, rankStartRef, startRankPuzzle, showRankSolution, mateFxProps, rechecking, betterMoveLine, rankTestNote, activeOpening, activePuzzle, analysisBusy, analysisContent, analysisLabel, analysisMove, analyzing, arrowLine, bestArrow, boardColorId, boardRef, boardVars, botColor, botLine, sfxOn, botMood, botTaken, colorPick, curMoveIdx, difficultyIdx, difficultyRef, displayName, playerName, dragCellSize, dragFrom, dragPos, eng, evalLabel, evalPawns, exitMissedAttempt, exitPractice, exitPuzzle, exitReplay, exitRush, endRush, formatClock, gameStyle, gradeDetail, gradeProgress, grading, hideEvalBar, hideRushSummary, hinting, inChk, liveOpening, missedAttempt, mode, moveGrades, moveList, nameDraft, nameEditOpen, newGame, newGameConfirm, onCopyPgn, onDifficultyChange, onHint, openLeaderboard, openReviewPage, pairs, pastedGame, pauseSpectate, pgnToast, pieceImgSrc, pieceSetId, playMove, playerAdvantageCp, playerColor, playerShare, practice, practiceMove, practiceNext, practiceReveal, promo, puzzleBand, puzzleFeedback, puzzleMove, puzzleSolved, solutionShown, unrated, quizDoneToast, quizMove, quizOpening, rankBotAssessedElo, rankBotGames, playerRating, replayFull, replayIndex, replayPlaying, replayStep, result, resumeSpectate, reviewSpectateGame, spectateFromFen, spectateFen, reviewIndex, reviewInfo, reviewMissedPuzzle, reviewing, rows, rushDuration, rushMilestone, rushMissedSolved = [], playAgain, rushMistakes, rushMode, rushResult, rushSolved, rushSummaryOpen, rushTimeLeft, saveDisplayName, setColorPick, setNameDraft, setNameEditOpen, setNewGameConfirm, setPlayerColor, setPromo, setReplayIndex, setReviewIndex, setRushSummaryOpen, setShareLinkFallback, setShareToast, setSiteView, shareLinkFallback, shareToast, spectateBlackIdx, spectateMode, spectateOpeningId, spectatePaused, spectateWhiteIdx, startPuzzle, startQuiz, startSpectate, status, stopSpectate, sweetheart, thinking, toggleAnalyze, toggleReplayPlay, uiT, undo, youDiff, youTaken, onQuit, profile, accountAvatar, signedIn, onSignIn }) {
   /* No zoom on the game screen at all (useNoZoom): pinching beside the
      board used to zoom the page mid-game and push the board off screen. */
   useNoZoom();
@@ -188,10 +189,7 @@ export default function PlayView({ missMode = false, missesLeft = 0, practiceMis
                   <span className="cardName bot">{pastedGame && reviewInfo ? (botColor === 1 ? reviewInfo.white : reviewInfo.black) : spectateMode ? DIFFICULTIES[botColor === 1 ? spectateWhiteIdx : spectateBlackIdx].label : "Zlegend2700"}</span>
                   {!pastedGame && <span className="cardLevel">{spectateMode ? (botColor === 1 ? "White" : "Black") : difficultyRef.current.label}</span>}
                 </div>
-                <div className="cardTaken">
-                  <Tray pieces={botTaken} colorClass={playerColor === 1 ? "wpc" : "bpc"} />
-                  {youDiff < 0 && <span className="lead">+{-youDiff}</span>}
-                </div>
+                <TakenPieces pieces={botTaken} white={playerColor === 1} lead={-youDiff} src={pieceImgSrc} />
                 {!pastedGame && (
                   <div className="cardTalk">
                     {spokenLine
@@ -342,10 +340,7 @@ export default function PlayView({ missMode = false, missesLeft = 0, practiceMis
               )}
               </div>
               {/* A puzzle's prompt is in the top bar (puzzlePrompt). */}
-              <div className="cardTaken">
-                <Tray pieces={youTaken} colorClass={playerColor === 1 ? "bpc" : "wpc"} />
-                {youDiff > 0 && <span className="lead">+{youDiff}</span>}
-              </div>
+              <TakenPieces pieces={youTaken} white={playerColor !== 1} lead={youDiff} src={pieceImgSrc} />
             </div>
           </div>}
 

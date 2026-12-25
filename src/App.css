@@ -810,6 +810,10 @@ select:hover{ border-color:var(--cyan); }
 }
 /* The narrowest phones: the words need the room more than the picture. */
 @media (max-width:345px){
+  .rushHud{ padding-inline:8px; }
+  .rushHud .rushClock{ min-width:52px; padding:8px 6px; font-size:18px; }
+  .rushHud .hudPrompt{ font-size:11px; max-width:26%; padding-left:0; }
+  .puzzleHud .avatarBox{ display:none; }
   .botCard:not(.quiet) .avatarBox, .botCard:not(.quiet) .avatarBox.reactionBox{ width:var(--face); }
 }
 /* Edge to edge only on a phone held upright: held sideways, a full-width
@@ -998,7 +1002,7 @@ html.noZoom, html.noZoom body, html.noZoom .tactica{ touch-action:pan-x pan-y; }
 .pvpPlayer{ width:0; min-width:100%; display:flex; align-items:center; gap:10px; padding:6px 10px;
   background:#1D1038CC; border:1px solid #8B2FC966; border-radius:var(--r-md); }
 .pvpPlayer.toMove{ border-color:var(--cyan); box-shadow:0 0 12px #3EE7F533; }
-.pvpName{ flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-weight:700; color:var(--white); }
+.cardTop > .pvpName{ flex:0 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-weight:700; color:var(--white); }
 .pvpClock{ font-family:var(--font-mono); font-size:18px; font-variant-numeric:tabular-nums; color:var(--white);
   background:#150C24; border-radius:var(--r-xs); padding:2px 8px; }
 .pvpClock.low{ color:#F05348; }
