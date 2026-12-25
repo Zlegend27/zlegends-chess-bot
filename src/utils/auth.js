@@ -1,4 +1,5 @@
 import { getSupabase } from "./supabase";
+import { fetchInTime } from "./fetchInTime";
 import { storedSession } from "./restApi";
 import { loadSetting, saveSetting } from "./storage";
 import { beginHandoff, isIosHomeScreenApp, watchHandoff } from "./authHandoff";
@@ -49,7 +50,7 @@ let methods = null;
 export function signInMethods() {
   const url = import.meta.env.VITE_SUPABASE_URL, key = import.meta.env.VITE_SUPABASE_ANON_KEY;
   if (!url || !key) return Promise.resolve({});
-  methods ??= fetch(`${url.replace(/\/$/, "")}/auth/v1/settings`, { headers: { apikey: key } })
+  methods ??= fetchInTime(`${url.replace(/\/$/, "")}/auth/v1/settings`, { headers: { apikey: key } })
     .then((r) => r.json())
     .then((j) => {
       const m = { google: !!j.external?.google, discord: !!j.external?.discord, email: !!j.external?.email };

@@ -19,13 +19,15 @@ export function track(promise) {
   promise.catch(() => {}).finally(() => inflight.delete(promise));
   return promise;
 }
-/** Resolves once nothing is loading (or after `ms`, whichever is first). */
+/** Resolves once nothing is loading (or after `ms`, whichever is first):
+ *  whether everything made it. */
 export async function artSettled(ms = 6000) {
   const end = performance.now() + ms;
   while (inflight.size && performance.now() < end) {
     await Promise.race([Promise.allSettled([...inflight]), new Promise((r) => setTimeout(r, Math.max(0, end - performance.now())))]);
     await new Promise((r) => setTimeout(r, 0));
   }
+  return !inflight.size;
 }
 const textures = new Map();
 
@@ -67,29 +69,37 @@ export function dress(material, world, prefix, { repeat = 1, maps = ["diff", "no
 }
 
 const skies = new Map();
+/** Starts downloading a world's sky, once. */
+export function fetchSky(world) {
+  const url = `/tactica/env/${world}/sky.hdr`;
+  if (!skies.has(url)) skies.set(url, new HDRLoader().loadAsync(url).catch(() => null));
+  return skies.get(url);
+}
 /** A world's sky: used for the scene's reflections and light, and, with
  *  `background`, shown behind everything. `intensity` dims the shown sky. */
 export function sky(ts, world, { background = false, intensity = 1, blur = 0 } = {}) {
-  const url = `/tactica/env/${world}/sky.hdr`;
-  if (!skies.has(url)) skies.set(url, new HDRLoader().loadAsync(url).catch(() => null));
-  return track(skies.get(url).then((hdr) => {
+  return track(fetchSky(world).then((hdr) => {
     if (!hdr || !ts.renderer) return;
     hdr.mapping = THREE.EquirectangularReflectionMapping;
-    const pmrem = new THREE.PMREMGenerator(ts.renderer);
-    ts.scene.environment = pmrem.fromEquirectangular(hdr).texture;
-    pmrem.dispose();
+    /* Its reflections, worked out once for each renderer. */
+    const { skies: ready } = ts.kit;
+    if (!ready.has(world)) {
+      const pmrem = new THREE.PMREMGenerator(ts.renderer);
+      ready.set(world, pmrem.fromEquirectangular(hdr).texture);
+      pmrem.dispose();
+    }
+    ts.scene.environment = ready.get(world);
     if (background) {
       ts.scene.background = hdr;
-      ts.scene.backgroundIntensity = ts.scene.userData.skyIntensity ?? intensity;
+      ts.scene.backgroundIntensity = intensity;
       ts.scene.backgroundBlurriness = blur;
     }
     ts.wake?.();
   }));
 }
 
-/** A model loader that also reads meshopt-compressed models (the demon,
- *  polar bear and dragon were packed with gltfpack -cc -noq -kn -km -ke:
- *  smaller files, the same names, materials and raw vertex data). */
+/** A model loader that also reads meshopt-compressed models (the bosses, the
+ *  characters and the ground of each world are packed that way). */
 export const glbLoader = () => new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
 const gltfLoader = glbLoader();
 const models = new Map();
@@ -144,7 +154,7 @@ const tinted = new Map();
  *  its longest side is `size`, at `at`, turned by `rot`. `tint` multiplies
  *  its colours (snow on rocks, soot in the volcano). Returns the holder at
  *  once, so it can be moved before the model arrives. */
-export function prop(ts, parent, id, { size = 1, at = [0, 0, 0], rot = [0, 0, 0], tint = null, sink = 0, upright = false, flip = false, part = null, env = null } = {}) {
+export function prop(ts, parent, id, { size = 1, at = [0, 0, 0], rot = [0, 0, 0], tint = null, sink = 0, upright = false, flip = false, part = null, env = null, casts = true } = {}) {
   const holder = new THREE.Group();
   holder.position.set(...at);
   holder.rotation.set(...rot);
@@ -154,6 +164,9 @@ export function prop(ts, parent, id, { size = 1, at = [0, 0, 0], rot = [0, 0, 0]
     const copy = tpl.clone(true);
     /* `part`: some files hold several variants in one spot (four bottles,
        four tins); keep only the one named. */
+    /* `casts`: scenery whose shadow lands on nothing that shows one (only the
+       board and the characters do) needn't be drawn into the shadows. */
+    if (!casts) copy.traverse((o) => { o.castShadow = false; });
     if (part) copy.traverse((o) => { if (o.isMesh && !o.name.startsWith(part)) o.visible = false; });
     const s = tpl.userData.size, long = Math.max(s.x, s.y, s.z);
     copy.scale.setScalar(size / long);
@@ -187,11 +200,3 @@ export function prop(ts, parent, id, { size = 1, at = [0, 0, 0], rot = [0, 0, 0]
   return holder;
 }
 
-/** Changes a world's mood: sets the flat colour while the sky is still
- *  loading (or missing), or dims/brightens the photographed sky once it is
- *  there. The sky remembers the brightness if it arrives later. */
-export function skyMood(scene, color, intensity) {
-  scene.userData.skyIntensity = intensity;
-  if (scene.background?.isColor) scene.background.set(color);
-  else if (scene.background) scene.backgroundIntensity = intensity;
-}

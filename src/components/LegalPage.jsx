@@ -28,16 +28,16 @@ function Privacy({ T }) {
         <ul className="m-0 pl-5">
           <li>games against the bots, finished or left partway (the moves and the result)</li>
           <li>moves played against Rank Bot, to tune its play, and the level it measured, with the name you type</li>
-          <li>Puzzle Rush, Puzzle Rush Tactica and Rogue Chess Run scores, with the name you type, which are shown on the leaderboards</li>
+          <li>Puzzle Rush, Puzzle Rush Tactica and Chess Run scores, with the name you type, which are shown on the leaderboards</li>
           <li>in No-Look Chess, the text of spoken moves it couldn&apos;t understand, to improve it</li>
         </ul>
       </Section>
       <Section title="If you make an account" T={T}>
         <p className="m-0">You can log in with Google, Discord or an email code. We then keep your email address, the name and profile picture that Google or Discord share, the name and look you choose on your profile, your games, scores and ratings, and your Blind Chess Trainer and Chess Tactica progress. Anything you did on this browser before logging in is moved onto your account.</p>
-        <p className="m-0">Your account also keeps the reviews you save in Game Review (the game, its players&apos; names and every move&apos;s grade; the newest 300). Reviews of games from your own Chess.com account save by themselves. You can remove any of them on your profile.</p>
+        <p className="m-0">Your account also keeps the reviews you save in Game Review (the game, its players&apos; names and every move&apos;s grade; the newest 300). Reviews of games you play here and of games from your own Chess.com account save by themselves. You can remove any of them under Saved games in Game Review.</p>
       </Section>
       <Section title="If you say which Chess.com player you are" T={T}>
-        <p className="m-0">Pressing &quot;That&apos;s me&quot; in Game Review keeps that username and the link to its public picture in your browser and, once you log in, on your account. Only you see them. If you prove the account is yours, our database reads its public Chess.com profile once to find the code we gave you; after that, other players can see that picture if you use it. Remove takes all of it away again.</p>
+        <p className="m-0">Connecting a Chess.com username keeps that username and the link to its public picture in your browser and, once you log in, on your account. Only you see them. If you prove the account is yours, our database reads its public Chess.com profile once to find the code we gave you; after that, other players can see that picture if you use it. Disconnect takes all of it away again.</p>
       </Section>
       <Section title="Playing other people" T={T}>
         <p className="m-0">In the 1v1 lobbies, other players see the name you picked (or &quot;Anonymous&quot;), your look, your rating, and the game you&apos;re waiting for or playing. Your moves are sent to your opponent as you play, and the game is saved to your history. If you block or report a player, we keep which account it was and the reason you picked.</p>

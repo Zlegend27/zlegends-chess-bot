@@ -24,7 +24,11 @@ import tailwindcss from '@tailwindcss/vite';
 export default defineConfig({
   /* The build's date and time, sent with crash reports and events so a
      problem can be tied to the version that had it. */
-  define: { __APP_VERSION__: JSON.stringify(new Date().toISOString().slice(0, 16)) },
+  define: {
+    __APP_VERSION__: JSON.stringify(new Date().toISOString().slice(0, 16)),
+    /* A Vercel test link, not the live site (see tactica/practiceRoom.js). */
+    __TEST_LINK__: JSON.stringify(process.env.VERCEL_ENV === "preview"),
+  },
   build: {
     /* dist/.vite/manifest.json: which files each page's code is in, so
        scripts/prerender.mjs can have every page start downloading its own
@@ -62,14 +66,17 @@ export default defineConfig({
         // site, and a second or two later the new service worker reloaded
         // the page to the new one: every visit after a deploy loaded twice.
         navigateFallback: null,
-        globIgnores: ['**/TacticaPage-*', '**/Film3D-*.js', '**/anime-*.js', '**/{icyLake,volcano,demonRealm,landform}-*.js', '**/three-*.js', '**/engineWorker-*.js', '**/maiaWorker-*.js', '**/ecoOpenings-*.js', '**/puzzles-*.js', 'sweetheart-*.png'],
+        // Keeps the saved pages in step with the version (public/sw-pages.js).
+        importScripts: ['sw-pages.js'],
+        globIgnores: ['**/TacticaPage-*', '**/anime-*.js', '**/{icyLake,volcano,demonRealm,landform}-*.js', '**/three-*.js', '**/engineWorker-*.js', '**/maiaWorker-*.js', '**/ecoOpenings-*.js', '**/puzzles-*.js', 'sweetheart-*.png'],
         // Stockfish's ~7MB wasm/js never changes without a version bump in
         // the file name here, so cache it long-term instead of re-fetching
         // every time a below-2000 difficulty tier is picked.
         runtimeCaching: [
           {
             /* Pages: the newest from the server; the saved copy only when
-               the server can't be reached within 3 seconds (offline). */
+               the server can't be reached within 3 seconds (offline, or a
+               very slow connection). */
             urlPattern: ({ request }) => request.mode === 'navigate',
             handler: 'NetworkFirst',
             options: {
@@ -103,7 +110,7 @@ export default defineConfig({
                with the server one by one on every visit before a scene
                shows. Shown from the cache, refreshed behind, so a changed
                file appears on the visit after. */
-            urlPattern: ({ url, sameOrigin }) => sameOrigin && /^\/tactica\/(env|models|music|sfx)\//.test(url.pathname),
+            urlPattern: ({ url, sameOrigin }) => sameOrigin && /^\/tactica\/(env|models|worlds|bosses|portraits|music|sfx|pieces\.glb)/.test(url.pathname),
             handler: 'StaleWhileRevalidate',
             options: {
               cacheName: 'tactica-art',

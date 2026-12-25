@@ -151,6 +151,7 @@ export default function BlitzMode({ sweetheart, best, onBest, displayName, onExi
     const scene = new TacticaScene(canvasRef.current, {
       onLost,
       flipped: false,
+      turns: false,
       colors: {
         light: SET_BOARD.light, dark: SET_BOARD.dark, background: "#0E0620",
         highlight: "#3EE7F5", target: "#F5D93E", attack: "#F05348", select: "#3EE7F5",
@@ -210,6 +211,7 @@ export default function BlitzMode({ sweetheart, best, onBest, displayName, onExi
     tickRef.current = null;
     endedRef.current = false;
     setNewBest(false);
+    setPromoting(null);
     setTimeLeft(BLITZ_SECONDS * 1000);
     setPhase("playing");
     loadNext(0);
@@ -378,8 +380,8 @@ export default function BlitzMode({ sweetheart, best, onBest, displayName, onExi
   const low = timeLeft < 30000;
   const toMove = side === 1 ? "White" : "Black";
   return (
-    <div className="relative mx-auto w-full max-w-[480px] overflow-hidden" style={{ height: "calc(100dvh - var(--headerH))" }}>
-      <canvas key={"canvas" + epoch} ref={canvasRef} className="absolute inset-0 block size-full touch-none" />
+    <div className="tc-stage relative mx-auto w-full max-w-[480px] overflow-hidden" style={{ height: "calc(100dvh - var(--headerH))" }}>
+      <div key={"canvas" + epoch} ref={canvasRef} className="absolute inset-0 block size-full touch-none" />
       {promoting != null && phase === "playing" && (
         <PromotionPicker onPick={(piece) => play(promoting, piece)} onCancel={() => setPromoting(null)} />
       )}
@@ -404,7 +406,7 @@ export default function BlitzMode({ sweetheart, best, onBest, displayName, onExi
       )}
 
       {phase === "playing" && (
-        <div className="absolute inset-x-0 bottom-0 flex items-center justify-between gap-2 bg-gradient-to-t from-black/75 to-transparent px-4 pt-10 pb-[calc(0.9rem+env(safe-area-inset-bottom))]">
+        <div className="tc-hud-bottom absolute inset-x-0 bottom-0 flex items-center justify-between gap-2 bg-gradient-to-t from-black/75 to-transparent px-4 pt-10 pb-[calc(0.9rem+env(safe-area-inset-bottom))]">
           <CogButton onClick={() => setSettingsOpen(true)} />
           <span className="flex-1 text-sm text-[var(--tc-cream-dim)]">{selected == null ? "Tap a piece, then a glowing square" : "Tap a glowing square to play it"}</span>
           <button type="button" className="tc-link" onClick={() => { gameIdRef.current++; busyRef.current = false; holdRef.current = null; pendingRef.current = null; setPhase("done"); }}>End run</button>
@@ -423,7 +425,7 @@ export default function BlitzMode({ sweetheart, best, onBest, displayName, onExi
             </>
           ) : (
             <>
-              <h2 className="tc-title m-0 text-[28px]">{newBest ? "New best!" : "Time!"}</h2>
+              <h2 className="tc-title m-0 text-[28px]">{newBest ? "New best!" : timeLeft > 0 ? "Run over" : "Time!"}</h2>
               <p className="tc-title m-0 text-6xl">{score}</p>
               <p className="m-0 text-base text-[var(--tc-cream-dim)]">solved · best combo {bestCombo} · your best {Math.max(best || 0, score)}</p>
             </>

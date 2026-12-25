@@ -147,6 +147,8 @@ export default function BotMode({ pieceImgSrc, sweetheart, onExit, self = false 
   const myTurn = stage === "playing" && eng.getSide() === mover && !thinking;
   const friends = stage === "playing" ? friendlySquares(eng, mover) : [];
   const selected = friends[Math.min(selectedIdx, friends.length - 1)];
+  const selectedRef = useRef(null);
+  selectedRef.current = selected;
   const legal = myTurn ? eng.legalMoves() : [];
   const movesFrom = legal.filter((m) => sqOf(mFrom(m)) === selected);
   const targets = [...new Set(movesFrom.map((m) => sqOf(mTo(m))))];
@@ -188,6 +190,7 @@ export default function BotMode({ pieceImgSrc, sweetheart, onExit, self = false 
       },
       onTap: (sq) => tapRef.current(sq),
       onDoubleTap: (sq) => doubleTapRef.current(sq),
+      onPinch: (way, nearest) => pinchRef.current(way, nearest),
       onSwipe: (dir) => cycleRef.current(dir),
       onDragStart: (sq) => dragStartRef.current(sq),
       onDrop: (sq) => dropRef.current(sq),
@@ -248,7 +251,7 @@ export default function BotMode({ pieceImgSrc, sweetheart, onExit, self = false 
     eng.make(move);
     scene?.syncPieces(piecesNow());
     /* Check: the king's moment of fear, before anyone moves on. */
-    if (eng.inCheckNow() && !gameResult(eng)) await scene?.kingScare(kingSquare(eng), to);
+    if (eng.inCheckNow() && !gameResult(eng)) await scene?.kingScare(kingSquare(eng), to, { quick: captured != null });
     return san;
   };
 
@@ -280,9 +283,16 @@ export default function BotMode({ pieceImgSrc, sweetheart, onExit, self = false 
     if (!move) { setThinking(false); return; }
     busyRef.current = true;
     setBusy(true);
+    /* The character you were on stays the one you're on (they are counted
+       across the board, so losing another one moved the view to a stranger).
+       If it was the one taken, the whole board is shown. */
+    const mine = selectedRef.current;
     try {
       const san = await animate(move, true);
       if (game !== gameIdRef.current) return;
+      const still = friendlySquares(eng, eng.getSide()).indexOf(mine);
+      setSelectedIdx(Math.max(0, still));
+      if (still < 0) setView("board");
       const next = [...list, san];
       setMoveList(next);
       if (!checkOver()) remember(next);
@@ -520,7 +530,19 @@ export default function BotMode({ pieceImgSrc, sweetheart, onExit, self = false 
     if (sq != null && targets.includes(sq) && !busyRef.current) { play(sq); return true; }
     return false;
   };
-  const toggleView = () => { if (!busy) setView((v) => (v === "board" ? "close" : "board")); };
+  /* A pinch (or the mouse wheel): out to the whole board, in to the character
+     nearest the fingers. During a move it waits for the move, like the map. */
+  const pinchRef = useRef(null);
+  pinchRef.current = (way, nearest) => {
+    if (stage !== "playing") return;
+    if (way === "out") { if (view !== "board") { setChosen(null); setView("board"); } return; }
+    const idx = view === "board" ? friends.indexOf(nearest(friends)) : -1;
+    if (idx < 0) return;
+    setChosen(null);
+    setSelectedIdx(idx);
+    setView("close");
+  };
+  const toggleView = () => { setView((v) => (v === "board" ? "close" : "board")); };
   const squareName = (sq) => `${"abcdefgh"[sq % 8]}${((sq / 8) | 0) + 1}`;
   const pieceName = (sq) => ["", "Pawn", "Knight", "Bishop", "Rook", "Queen", "King"][Math.abs(eng.pieceAt(sq))] + ` on ${squareName(sq)}`;
   const isAttack = chosen != null && captures.includes(chosen);
@@ -534,8 +556,8 @@ export default function BotMode({ pieceImgSrc, sweetheart, onExit, self = false 
   if (import.meta.env.DEV) window.__bot = { eng, stage, moveList, busy, thinking, view, selected, targets, side, mover, tap: (sq) => tapRef.current(sq), cycle: (d) => cycleRef.current(d), takeBack, start, startSelf, resign };
 
   return (
-    <div className="relative mx-auto w-full max-w-[480px] overflow-hidden" style={{ height: "calc(100dvh - var(--headerH))" }}>
-      <canvas key={"canvas" + epoch} ref={canvasRef} className="absolute inset-0 block size-full touch-none" />
+    <div className="tc-stage relative mx-auto w-full max-w-[480px] overflow-hidden" style={{ height: "calc(100dvh - var(--headerH))" }}>
+      <div key={"canvas" + epoch} ref={canvasRef} className="absolute inset-0 block size-full touch-none" />
       <LearnHints close={stage === "playing" && view === "close" && !busy && !thinking} />
 
       {stage === "playing" && (
@@ -613,7 +635,7 @@ export default function BotMode({ pieceImgSrc, sweetheart, onExit, self = false 
             </>
           )}
 
-          <div className="absolute inset-x-0 bottom-0 flex items-center justify-between gap-2 bg-gradient-to-t from-black/80 to-transparent px-3 pt-10 pb-[calc(0.9rem+env(safe-area-inset-bottom))]">
+          <div className="tc-hud-bottom absolute inset-x-0 bottom-0 flex items-center justify-between gap-2 bg-gradient-to-t from-black/80 to-transparent px-3 pt-10 pb-[calc(0.9rem+env(safe-area-inset-bottom))]">
             <button type="button" className="tc-round tc-cycle" onClick={() => cycle(-1)} disabled={busy} aria-label="Previous character">‹</button>
             <div className="flex min-w-0 flex-1 flex-col items-center gap-0.5 text-center">
               <span className="tc-display truncate text-[15px]">{selected != null && view === "close" ? pieceName(selected) : self ? `${mover === 1 ? "White" : "Black"}'s characters` : `You play ${side === 1 ? "White" : "Black"}`}</span>
@@ -662,7 +684,7 @@ export default function BotMode({ pieceImgSrc, sweetheart, onExit, self = false 
       )}
 
       {stage === "over" && result && (
-        <div className="absolute inset-x-0 bottom-0 flex flex-col items-center gap-3 bg-gradient-to-t from-black/90 via-black/70 to-transparent px-5 pt-20 pb-[calc(1.25rem+env(safe-area-inset-bottom))] text-center">
+        <div className="tc-hud-bottom absolute inset-x-0 bottom-0 flex flex-col items-center gap-3 bg-gradient-to-t from-black/90 via-black/70 to-transparent px-5 pt-20 pb-[calc(1.25rem+env(safe-area-inset-bottom))] text-center">
           <h2 className="tc-title m-0 text-[28px]">
             {self ? (result.winner ? `${result.winner === 1 ? "White" : "Black"} wins` : "Draw")
               : result.resigned ? "You resigned" : result.winner === side ? "You win!" : result.winner ? `${bot.label} wins` : "Draw"}

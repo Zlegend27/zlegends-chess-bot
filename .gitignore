@@ -28,3 +28,6 @@ branding/
 
 # Rendered videos and stills (scripts/guide-intro/render.mjs).
 media/
+
+# Python's cache, left behind by the Blender scripts.
+__pycache__/

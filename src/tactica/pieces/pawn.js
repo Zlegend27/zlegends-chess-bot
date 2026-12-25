@@ -103,6 +103,39 @@ export const REST = {
 /* Segments round the turned bodies: plenty for a phone screen, even close
    up (96 was twice the triangles of the whole scenery, per piece). */
 export const LATHE = 56;
+/* A smoothed outline has over a hundred points, most of them on nearly
+   straight stretches where they change nothing. The ones that move it by
+   less than this (board units) are dropped: with the finer knight head and
+   king pearls that took a third to a half off every character, and each is
+   drawn twice when the shadows are redrawn. */
+const PROFILE_SLACK = 0.0014;
+/** Which points of an outline to keep (Ramer-Douglas-Peucker). */
+export function keepPoints(pts, slack = PROFILE_SLACK) {
+  const keep = new Set([0, pts.length - 1]);
+  const split = (a, b) => {
+    const [ax, ay] = pts[a], dx = pts[b][0] - ax, dy = pts[b][1] - ay, len = Math.hypot(dx, dy) || 1;
+    let worst = slack, at = -1;
+    for (let i = a + 1; i < b; i++) {
+      const d = Math.abs((pts[i][0] - ax) * dy - (pts[i][1] - ay) * dx) / len;
+      if (d > worst) { worst = d; at = i; }
+    }
+    if (at < 0) return;
+    keep.add(at);
+    split(a, at);
+    split(at, b);
+  };
+  split(0, pts.length - 1);
+  return [...keep].sort((a, b) => a - b);
+}
+/** The turned wooden shape of an outline ([radius, height] points). */
+export function turnedGeometry(outline) {
+  const all = chaikin(outline, 2), kept = keepPoints(all);
+  const geo = new THREE.LatheGeometry(kept.map((i) => new THREE.Vector2(Math.max(all[i][0], 0), all[i][1])), LATHE);
+  /* The wood grain stays where it was with every point there. */
+  const uv = geo.attributes.uv;
+  for (let i = 0; i < uv.count; i++) uv.setY(i, kept[i % kept.length] / (all.length - 1));
+  return geo;
+}
 export const shadowed = (m) => { m.castShadow = true; m.receiveShadow = true; return m; };
 
 /* The eyeball's painting: iris, pupil and glint drawn onto the white, so an
@@ -372,8 +405,7 @@ export function buildPawn(colour = "white") {
   body.name = "body";
   pawn.add(body);
 
-  const profile = chaikin(PAWN_PROFILE, 2).map(([r, y]) => new THREE.Vector2(Math.max(r, 0), y));
-  const turned = shadowed(new THREE.Mesh(new THREE.LatheGeometry(profile, LATHE), mats.wood));
+  const turned = shadowed(new THREE.Mesh(turnedGeometry(PAWN_PROFILE), mats.wood));
   turned.name = "turnedBody";
   body.add(turned);
   const felt = shadowed(new THREE.Mesh(new THREE.CylinderGeometry(0.475, 0.475, 0.03, 64), mats.felt));

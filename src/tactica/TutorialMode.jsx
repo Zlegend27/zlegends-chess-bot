@@ -26,9 +26,9 @@ const STEPS = [
   { id: "swipe", title: "Change character", text: TOUCH ? "Swipe left or right anywhere on the board to switch to another of your characters." : "Swipe left or right on the board, or use the ‹ › buttons, to switch to another of your characters." },
   { id: "drag", title: "Drag to move", text: "You can also drag a character straight onto a glowing square. It plays at once. Try it." },
   { id: "capture", title: "Attack", text: "A red square holds an enemy you can attack. Take one and watch your character's attack." },
-  { id: "turn", title: "Turn the view", text: TOUCH ? "Hold one finger down anywhere, then slide a second finger sideways to turn the view around your character." : "Drag sideways across the map in the top corner to turn the view around your character." },
-  { id: "map", title: "Back to the map", text: "Tap the map to see the whole board again. Tap a character to go back in close." },
-  { id: "done", title: "You're ready", text: "That's every control. Puzzles in Rogue Chess Run and Puzzle Rush Tactica are played exactly like this." },
+  { id: "turn", title: "Turn the view", text: TOUCH ? "Put two fingers on the board and slide them sideways to turn the view around your character." : "Drag the board with the right mouse button, or drag across the map in the corner, to turn the view around your character." },
+  { id: "map", title: "See the whole board", text: TOUCH ? "Pinch two fingers together to see the whole board. Spread them apart, or tap a character, to go back in close." : "Scroll out, or click the map, to see the whole board. Scroll in on a character, or click it, to go back in close." },
+  { id: "done", title: "You're ready", text: "That's every control. Puzzles in Chess Run and Puzzle Rush are played exactly like this." },
 ];
 
 const sqOf = (sq120) => M120TO64[sq120];
@@ -103,6 +103,7 @@ export default function TutorialMode({ pieceImgSrc, sweetheart, onExit }) {
       },
       onTap: (sq) => tapRef.current(sq),
       onDoubleTap: (sq) => doubleTapRef.current(sq),
+      onPinch: (way, nearest) => pinchRef.current(way, nearest),
       onSwipe: (dir) => swipeRef.current(dir),
       onDragStart: (sq) => dragStartRef.current(sq),
       onDrop: (sq) => dropRef.current(sq),
@@ -243,7 +244,19 @@ export default function TutorialMode({ pieceImgSrc, sweetheart, onExit }) {
     : !targets.length ? "This one can't move"
     : chosen != null ? (isAttack ? `Tap ${squareName(chosen)} again to strike` : `Tap ${squareName(chosen)} again to move`)
     : "Tap a glowing square, or drag there";
-  const toggleView = () => { if (!busy) setView((v) => (v === "board" ? "close" : "board")); };
+  /* A pinch (or the mouse wheel): out to the whole board, in to the character
+     nearest the fingers. During a move it waits for the move, like the map. */
+  const pinchRef = useRef(null);
+  pinchRef.current = (way, nearest) => {
+    if (current.id === "done" && !practising) return;
+    if (way === "out") { if (view !== "board") { setChosen(null); setView("board"); } return; }
+    const idx = view === "board" ? friends.indexOf(nearest(friends)) : -1;
+    if (idx < 0) return;
+    setChosen(null);
+    setSelectedIdx(idx);
+    setView("close");
+  };
+  const toggleView = () => { setView((v) => (v === "board" ? "close" : "board")); };
   /* Only a turn the player makes with the map counts for the step; the
      camera also turns itself. */
   const turnedRef = useRef(0);
@@ -256,16 +269,16 @@ export default function TutorialMode({ pieceImgSrc, sweetheart, onExit }) {
   const turnRef = useRef(null);
   turnRef.current = turned;
   const finished = current.id === "done" && !practising;
-  const highlightMap = (current.id === "turn" && !TOUCH) || current.id === "map";
+  const highlightMap = !TOUCH && (current.id === "turn" || current.id === "map");
 
   return (
-    <div className="relative mx-auto w-full max-w-[480px] overflow-hidden" style={{ height: "calc(100dvh - var(--headerH))" }}>
-      <canvas key={"canvas" + sceneKey} ref={canvasRef} className="absolute inset-0 block size-full touch-none" />
+    <div className="tc-stage relative mx-auto w-full max-w-[480px] overflow-hidden" style={{ height: "calc(100dvh - var(--headerH))" }}>
+      <div key={"canvas" + sceneKey} ref={canvasRef} className="absolute inset-0 block size-full touch-none" />
 
       <div className="pointer-events-none absolute inset-x-0 top-0 flex items-start justify-between gap-3 p-3">
         <MenuButton open={menuOpen} onClick={() => setMenuOpen((o) => !o)} />
         {current.id !== "done" && (
-          <div role="status" aria-live="polite" data-tactica-hud className="tc-panel pointer-events-auto m-0 max-w-[60%] px-3 py-2.5">
+          <div role="status" aria-live="polite" data-tactica-hud className="tc-panel pointer-events-auto m-0 max-w-[min(60%,420px)] px-3 py-2.5">
             <p className="tc-label m-0">Step {step + 1} of {STEPS.length - 1} · {current.title}</p>
             <p className="m-0 mt-1 text-[15px] leading-snug">{current.text}</p>
             {current.id === "capture" && enemiesLeft === 0 && (
@@ -303,7 +316,7 @@ export default function TutorialMode({ pieceImgSrc, sweetheart, onExit }) {
       )}
 
       {finished && (
-        <div className="absolute inset-x-0 bottom-0 flex flex-col items-center gap-3 bg-gradient-to-t from-black/90 via-black/70 to-transparent px-5 pt-20 pb-[calc(1.25rem+env(safe-area-inset-bottom))] text-center">
+        <div className="tc-hud-bottom absolute inset-x-0 bottom-0 flex flex-col items-center gap-3 bg-gradient-to-t from-black/90 via-black/70 to-transparent px-5 pt-20 pb-[calc(1.25rem+env(safe-area-inset-bottom))] text-center">
           <h2 className="tc-title m-0 text-[28px]">{current.title}</h2>
           <p className="m-0 max-w-[32ch] text-base text-[var(--tc-cream-dim)]">{current.text}</p>
           <BrassButton onClick={onExit}>Back to the menu</BrassButton>
@@ -312,7 +325,7 @@ export default function TutorialMode({ pieceImgSrc, sweetheart, onExit }) {
       )}
 
       {!finished && (
-        <div className="absolute inset-x-0 bottom-0 flex items-center justify-between gap-2 bg-gradient-to-t from-black/80 to-transparent px-3 pt-10 pb-[calc(0.9rem+env(safe-area-inset-bottom))]">
+        <div className="tc-hud-bottom absolute inset-x-0 bottom-0 flex items-center justify-between gap-2 bg-gradient-to-t from-black/80 to-transparent px-3 pt-10 pb-[calc(0.9rem+env(safe-area-inset-bottom))]">
           <button type="button" className="tc-round tc-cycle" onClick={() => cycleCharacter(-1)} disabled={busy} aria-label="Previous character">‹</button>
           <div className="flex min-w-0 flex-1 flex-col items-center gap-0.5 text-center">
             <span className="tc-display truncate text-[15px]">{selected != null && view === "close" ? pieceName(selected) : ""}</span>

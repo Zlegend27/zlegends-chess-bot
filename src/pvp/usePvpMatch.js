@@ -32,9 +32,13 @@ const TICK_MS = 200;
    the win, to allow for the delay in their moves reaching you. */
 const FLAG_GRACE_MS = 2000;
 const LEFT_CLAIM_MS = 60_000;
+/* After reconnecting, how long to hear what happened before claiming
+   anything against the other player. */
+const CATCH_UP_MS = 4000;
+const SEEN_EVERY_MS = 5000;
 
 /** Whether a result sent by the other player can be true (see the top). */
-export function believableResult(res, { moves, myColor, offer = null, myTimeLeft = null, awayMs = 0 }) {
+export function believableResult(res, { moves, myColor, offer = null, myTimeLeft = null, awayMs = 0, lostOnTime = false }) {
   if (!res || typeof res !== "object" || ![1, -1, 0, undefined, null].includes(res.winner)) return false;
   if (res.winner === myColor) return true;
   /* They claimed the win because I'd gone: true if this device really was
@@ -43,7 +47,7 @@ export function believableResult(res, { moves, myColor, offer = null, myTimeLeft
   if (res.reason === "Opponent left") return res.winner === -myColor && moves.length >= 2 && awayMs >= LEFT_CLAIM_MS - 5000;
   if (res.reason === "Aborted") return !res.winner && moves.length < 2;
   if (res.reason === "Agreement") return !res.winner && offer === "sent";
-  if (res.reason === "Timeout") return res.winner === -myColor && myTimeLeft != null && myTimeLeft <= 1500;
+  if (res.reason === "Timeout") return res.winner === -myColor && (lostOnTime || (myTimeLeft != null && myTimeLeft <= 1500));
   const probe = createEngine();
   replayIntoEngine(probe, moves);
   const real = gameResult(probe);
@@ -54,6 +58,19 @@ export function believableResult(res, { moves, myColor, offer = null, myTimeLeft
  *  on the way (my connection dropped as I played it). */
 export const missedMyMove = (mine, theirs, myColor) => Array.isArray(theirs) && theirs.length === mine.length - 1
   && theirs.every((m, i) => m === mine[i]) && (theirs.length % 2 === 0 ? 1 : -1) === myColor;
+
+/** Whether my clock really ran out on the other board while I was offline:
+ *  I played a move as my connection dropped, so they never saw it and my
+ *  clock kept running there. `lastMove` is { turnFrom, at, left }: when that
+ *  turn began, when I moved, and my clock before it. `drops` are the times
+ *  this device was offline, [{ from, to }]. A player who stayed online can't
+ *  be told this. (A phone can take a while to notice a dead connection.) */
+const NOTICE_MS = 60_000;
+export function flaggedWhileOffline(lastMove, drops) {
+  if (!lastMove || lastMove.left == null) return false;
+  const ranOutAt = lastMove.turnFrom + lastMove.left;
+  return drops.some((d) => d.from <= lastMove.at + NOTICE_MS && d.to >= lastMove.at && d.to >= ranOutAt - 1500);
+}
 
 export const resultFor = (winner, reason) => ({ text: winner === 1 ? "1–0" : winner === -1 ? "0–1" : "½–½", reason, winner });
 
@@ -102,11 +119,32 @@ export function usePvpMatch({ supabase, me, match, signedIn, storeKey = "pvpMatc
     const onVis = () => {
       const a = awayRef.current;
       if (document.hidden) a.since = Date.now();
-      else if (a.since != null) { a.longest = Math.max(a.longest, Date.now() - a.since); a.since = null; }
+      else if (a.since != null) { a.longest = Math.max(a.longest, Date.now() - a.since); a.back = { since: a.since, at: Date.now() }; a.since = null; }
     };
     document.addEventListener("visibilitychange", onVis);
     return () => document.removeEventListener("visibilitychange", onVis);
   }, []);
+  /* My own connection: since when it's been up or down, and every time it
+     was down. A page that was closed counts as down since it was last seen. */
+  const [online, setOnline] = useState(null); // null until the first connection
+  const lineRef = useRef({ upAt: null, downSince: resume?.seenAt ?? null, drops: resume?.drops ?? [] });
+  const lastMoveRef = useRef(resume?.lastMove ?? null);
+  const lineDown = useCallback(() => {
+    const line = lineRef.current, away = awayRef.current;
+    line.upAt = null;
+    /* A phone only learns that its connection died once it's awake again:
+       it has been down since the app left the screen. */
+    if (line.downSince == null) line.downSince = away.since ?? (away.back && Date.now() - away.back.at < 10_000 ? away.back.since : Date.now());
+    setOnline((was) => (was == null ? null : false));
+  }, []);
+  const lineUp = useCallback(() => {
+    const line = lineRef.current;
+    if (line.downSince != null) line.drops = [...line.drops, { from: line.downSince, to: Date.now() }].slice(-20);
+    line.downSince = null;
+    line.upAt = Date.now();
+    setOnline(true);
+  }, []);
+  const dropsNow = () => { const { drops, downSince } = lineRef.current; return downSince == null ? drops : [...drops, { from: downSince, to: Date.now() }]; };
   /* Only the sender's own clock is taken from their message, and it can't
      gain more than the increment per move of theirs; mine is kept from this
      device (a tampered message could set my clock to zero). */
@@ -123,7 +161,16 @@ export function usePvpMatch({ supabase, me, match, signedIn, storeKey = "pvpMatc
   }, []);
 
   /* Keep the game on this device, so a refresh can rejoin it. */
-  useEffect(() => { saveSetting(storeKey, { id: match.id, moves, clocks, result, turnStart, ratingChange }); }, [storeKey, match.id, moves, clocks, result, turnStart, ratingChange]);
+  useEffect(() => {
+    const save = () => saveSetting(storeKey, {
+      id: match.id, moves, clocks, result, turnStart, ratingChange,
+      seenAt: lineRef.current.downSince ?? Date.now(), drops: lineRef.current.drops, lastMove: lastMoveRef.current,
+    });
+    save();
+    if (result) return undefined;
+    const t = setInterval(save, SEEN_EVERY_MS);
+    return () => clearInterval(t);
+  }, [storeKey, match.id, moves, clocks, result, turnStart, ratingChange]);
 
   const finish = useCallback((res, { announce = true } = {}) => {
     if (live.current.result) return;
@@ -178,7 +225,8 @@ export function usePvpMatch({ supabase, me, match, signedIn, storeKey = "pvpMatc
     const table = openChannel(supabase, `match-${match.id}`, { broadcast: { self: false }, presence: { key: me.id } }, {
       signedIn,
       onStatus: (status, channel) => {
-        if (status !== "SUBSCRIBED") return;
+        if (status !== "SUBSCRIBED") { lineDown(); return; }
+        lineUp();
         channel.track({ id: me.id });
         send("sync-request");
       },
@@ -231,8 +279,18 @@ export function usePvpMatch({ supabase, me, match, signedIn, storeKey = "pvpMatc
       });
       },
     });
-    return () => { table.close(); channelRef.current = null; };
-  }, [supabase, match.id, me.id, opponent.id, apply, adopt, finish, send, signedIn, myColor, theirClocks]);
+    /* The browser says at once when the network goes; the connection itself
+       can take longer to notice, or survive a short gap. */
+    const back = () => { if (channelRef.current?.state === "joined") { lineUp(); send("sync-request"); } };
+    window.addEventListener("offline", lineDown);
+    window.addEventListener("online", back);
+    return () => {
+      window.removeEventListener("offline", lineDown);
+      window.removeEventListener("online", back);
+      table.close();
+      channelRef.current = null;
+    };
+  }, [supabase, match.id, me.id, opponent.id, apply, adopt, finish, send, signedIn, myColor, theirClocks, lineDown, lineUp]);
 
   /* The clocks run from the first move, like any chess clock: White's
      starts once both players are at the board (so nobody loses time waiting
@@ -255,11 +313,13 @@ export function usePvpMatch({ supabase, me, match, signedIn, storeKey = "pvpMatc
     const base = clocks[keyOf(color)];
     return color === sideToMove && !result && turnStart != null ? base - (now - turnStart) : base;
   };
+  const caughtUp = () => lineRef.current.upAt != null && Date.now() - lineRef.current.upAt >= CATCH_UP_MS;
   useEffect(() => {
     if (result || tc.baseMs == null) return;
     const left = timeLeft(sideToMove);
     if (sideToMove === myColor && left <= 0) finish(resultFor(-myColor, "Timeout"));
-    else if (sideToMove !== myColor && left <= -flagGraceMs) finish(resultFor(myColor, "Timeout"));
+    /* Not while I'm the one who's offline: they may have moved, or won. */
+    else if (sideToMove !== myColor && left <= -flagGraceMs && caughtUp()) finish(resultFor(myColor, "Timeout"));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [now]);
 
@@ -281,7 +341,8 @@ export function usePvpMatch({ supabase, me, match, signedIn, storeKey = "pvpMatc
   offerRef.current = drawOffer;
   const believableRef = useRef(null);
   believableRef.current = (res, list = live.current.moves) =>
-    believableResult(res, { moves: list, myColor, offer: offerRef.current, myTimeLeft: timeLeft(myColor), awayMs: awayRef.current.longest });
+    believableResult(res, { moves: list, myColor, offer: offerRef.current, myTimeLeft: timeLeft(myColor), lostOnTime: sideToMove !== myColor && flaggedWhileOffline(lastMoveRef.current, dropsNow()),
+      awayMs: Math.max(awayRef.current.longest, ...dropsNow().map((d) => d.to - d.from)) });
 
   /** Plays my move (in SAN) and sends it. False if it isn't legal now. */
   const submit = (san) => {
@@ -290,7 +351,9 @@ export function usePvpMatch({ supabase, me, match, signedIn, storeKey = "pvpMatc
     const k = keyOf(myColor);
     const spent = turnStart != null ? Date.now() - turnStart : 0;
     const newClocks = tc.baseMs == null ? clocks : { ...clocks, [k]: clocks[k] - spent + tc.incMs };
+    const played = { turnFrom: turnStart ?? Date.now(), at: Date.now(), left: tc.baseMs == null ? null : clocks[k] };
     if (!apply(san, newClocks, true)) return false;
+    lastMoveRef.current = played;
     send("move", { ply, san, clocks: newClocks });
     /* Playing a move answers their draw offer: no. They were left waiting. */
     if (drawOffer === "received") send("draw-decline");
@@ -299,13 +362,15 @@ export function usePvpMatch({ supabase, me, match, signedIn, storeKey = "pvpMatc
   };
 
   const canAbort = moves.length < 2;
-  const oppGoneLong = !oppOnline && !!oppGoneSince && now - oppGoneSince > LEFT_CLAIM_MS;
+  const oppGoneLong = online !== false && !oppOnline && !!oppGoneSince && now - oppGoneSince > LEFT_CLAIM_MS;
 
   let status;
   if (result) {
     const won = result.winner === myColor, lost = result.winner === -myColor;
     const verdict = result.reason === "Aborted" ? "Game aborted." : won ? "You win!" : lost ? `${opponent.name} wins.` : "Draw.";
     status = `${verdict} ${result.reason === "Aborted" ? "" : `(${result.reason.toLowerCase()})`}`.trim();
+  } else if (online === false) {
+    status = "Your connection dropped. Reconnecting…";
   } else if (!oppOnline) {
     status = !oppGoneLong ? `Waiting for ${opponent.name} to connect…`
       : moves.length >= 2 ? `${opponent.name} has been gone a while. You can claim the win.`

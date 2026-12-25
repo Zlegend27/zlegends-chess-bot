@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import Modal from "./Modal";
-import { nameIsClean } from "../utils/cleanName";
+import { BAD_NAME, nameIsClean } from "../utils/cleanName";
 
 /* Asked once after logging in, for an account that has never picked a name.
    Other players only ever see a picked name: without one they see
@@ -15,7 +15,7 @@ export default function PickNameSheet({ open, onSave, onSkip }) {
   const save = (e) => {
     e.preventDefault();
     if (!name) return;
-    if (!nameIsClean(name)) { setError("Other players can't be shown that name. Try another."); return; }
+    if (!nameIsClean(name)) { setError(BAD_NAME); return; }
     onSave(name);
   };
 

@@ -14,8 +14,10 @@ import {
   newGameState, nextPace, noteTurn, optionsFor, phaseFor, rankOptions, soundOptions, steerValue, stepFor,
   targetFor, thinkTimeFor,
 } from "../utils/rankBotShadow";
-import { isMaiaReady, maiaChances, warmMaia } from "./maiaEngine";
+import { isMaiaReady, maiaChances, restMaia, warmMaia } from "./maiaEngine";
 import { stockfishAnalyze } from "./stockfishEngine";
+
+export { restMaia, warmMaia };
 
 /* Saved with every move, so results can be compared across rule changes.
    Raise it when the rules change. */

@@ -13,7 +13,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { savedLiveMatch } from "./savedMatch";
 import { getSupabase } from "../utils/supabase";
 import { loadSetting, saveSetting } from "../utils/storage";
-import { playersFrom, tablesFrom, holdsSeat, matchAt, tableOfSeat, inviteTableId, newInviteCode, isInviteTable, isSeekTable, seekTableId, openSeeks, matchingSeek, olderTwin, presenceSeat, seatToSave, restoredSeat } from "../utils/lobby";
+import { playersFrom, tablesFrom, holdsSeat, matchAt, tableOfSeat, inviteTableId, newInviteCode, isInviteTable, isSeekTable, turnedDown, seekTableId, openSeeks, matchingSeek, olderTwin, presenceSeat, seatToSave, restoredSeat } from "../utils/lobby";
 import { DEFAULT_AVATAR } from "../utils/avatar";
 import { cleanName } from "../utils/cleanName";
 import { openChannel } from "./channel";
@@ -42,8 +42,9 @@ export function useLobbyMe({ session, profile, displayName, avatar }) {
 
 /** `room`: the Realtime channel; `matchPrefix` keeps match ids (and so
  *  their channels) apart between rooms; the keys keep each room's saved
- *  clock choice and active match apart on this device. */
-export function useLobby({ me, rating = null, room = "lobby-v1", activeKey = "pvpActive", tcKey = "pvpTc", matchPrefix = "", gameKey = "pvpMatch" }) {
+ *  clock choice and active match apart on this device. `client` stands in
+ *  for Supabase (Tactica's practice room on a test link). */
+export function useLobby({ me, rating = null, room = "lobby-v1", activeKey = "pvpActive", tcKey = "pvpTc", matchPrefix = "", gameKey = "pvpMatch", client = null }) {
   const [supabase, setSupabase] = useState(null);
   const [connected, setConnected] = useState(false);
   /* The room can't be reached (offline, or the server refused): said on
@@ -72,12 +73,17 @@ export function useLobby({ me, rating = null, room = "lobby-v1", activeKey = "pv
   /* Players I've blocked on this device: I never get matched with them. */
   const [blocked, setBlocked] = useState(() => loadSetting("pvpBlocked", []));
   const block = (id) => setBlocked((list) => { const next = [...new Set([...list, id])].slice(-200); saveSetting("pvpBlocked", next); return next; });
+  /* Players whose game turned out not to be open to me, for this visit:
+     Play and the list pass over them. */
+  const [unavailable, setUnavailable] = useState([]);
+  /* A match both of us are known to be in (a saved one, or a rematch). */
+  const startedRef = useRef(match?.id ?? null);
   const joinedAt = useRef(Date.now());
   const channelRef = useRef(null);
 
   useEffect(() => { saveSetting(tcKey, tcId); }, [tcKey, tcId]);
   useEffect(() => { saveSetting(activeKey, match); }, [activeKey, match]);
-  useEffect(() => { getSupabase().then(setSupabase); }, []);
+  useEffect(() => { if (client) setSupabase(client); else getSupabase().then(setSupabase); }, [client]);
 
   /* Join the room. */
   useEffect(() => {
@@ -128,14 +134,14 @@ export function useLobby({ me, rating = null, room = "lobby-v1", activeKey = "pv
   const mePresent = players.find((p) => p.id === me?.id);
 
   /* Seeks: everyone else waiting for a game, and whether I am. */
-  const seeks = useMemo(() => openSeeks(players, me?.id, blocked), [players, me, blocked]);
+  const seeks = useMemo(() => openSeeks(players, me?.id, [...blocked, ...unavailable]), [players, me, blocked, unavailable]);
   const searching = !!seat && !match && isSeekTable(seat.table) && seat.side === 0;
   /* Pressed Play at the same moment as someone with the same settings:
      the later of the two joins the earlier (olderTwin), so they play. */
   useEffect(() => {
     if (!searching || !mePresent?.seat) return;
     const twin = olderTwin(seeks, { tc: tcId, ranked, at: seat.at, meId: me.id });
-    if (twin) setSeat({ table: twin.table, side: 1, at: Date.now() });
+    if (twin) setSeat({ table: twin.table, side: 1, at: Date.now(), viaPlay: true });
   }, [searching, seeks, tcId, ranked, seat, me, mePresent]);
 
   /* Lost a seat to someone who got there first; or a table filled: start. */
@@ -150,6 +156,9 @@ export function useLobby({ me, rating = null, room = "lobby-v1", activeKey = "pv
     if (!found) return;
     const other = found.white.id === me.id ? found.black : found.white;
     if (blocked.includes(other.id)) {
+      /* I was waiting for anyone: keep waiting, in the same place in line,
+         at a new table they aren't at. */
+      if (isSeekTable(seat.table) && seat.side === 0) { setSeat({ table: seekTableId(), side: 0, at: seat.at }); return; }
       setSeat(null);
       setNote("That seat was taken by someone you've blocked, so you stood up.");
       return;
@@ -157,10 +166,24 @@ export function useLobby({ me, rating = null, room = "lobby-v1", activeKey = "pv
     setMatch({ ...found, seat });
   }, [tables, players, seat, match, mePresent, matchPrefix, blocked, me]);
 
+  /* The other player turned the game down (they've blocked me, though it
+     doesn't say so): back to the lobby, still looking if I'd pressed Play. */
+  useEffect(() => {
+    if (!match || !me || startedRef.current === match.id) return;
+    const other = match.white.id === me.id ? match.black : match.white;
+    if (players.find((p) => p.id === other.id)?.playing === match.id) { startedRef.current = match.id; return; }
+    if (!turnedDown(match, me.id, players)) return;
+    setUnavailable((list) => [...list, other.id]);
+    setMatch(null);
+    if (match.seat?.viaPlay) { setSeat({ table: seekTableId(), side: 0, at: Date.now() }); return; }
+    setSeat(null);
+    setNote("That game isn't available.");
+  }, [match, me, players]);
+
   return {
     supabase, connected, stuck, retry, players, tables, seat, tcId, setTcId, ranked, setRanked, blocked, block, match, note,
     /** Both players asked for another game: on to it, same seats. */
-    rematch: (next) => setMatch((m) => ({ ...next, seat: m?.seat ?? seat })),
+    rematch: (next) => { startedRef.current = next.id; setMatch((m) => ({ ...next, seat: m?.seat ?? seat })); },
     /** Players in the room who are neither seated nor playing. */
     standing: players.filter((p) => !p.seat && !p.playing),
     sit: (table, side) => { setNote(null); setSeat({ table, side, at: Date.now() }); },
@@ -178,7 +201,7 @@ export function useLobby({ me, rating = null, room = "lobby-v1", activeKey = "pv
     seek: () => {
       setNote(null);
       const m = matchingSeek(seeks, tcId, ranked);
-      setSeat(m ? { table: m.table, side: 1, at: Date.now() } : { table: seekTableId(), side: 0, at: Date.now() });
+      setSeat(m ? { table: m.table, side: 1, at: Date.now(), viaPlay: true } : { table: seekTableId(), side: 0, at: Date.now() });
     },
     /** Play someone who's waiting, on their clock and game type. */
     accept: (s) => { setNote(null); setSeat({ table: s.table, side: 1, at: Date.now() }); },

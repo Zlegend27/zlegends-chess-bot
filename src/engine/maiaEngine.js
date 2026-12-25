@@ -48,6 +48,12 @@ export function warmMaia() {
   loading ??= ask({ load: true }).then(() => { ready = true; }, () => { loading = null; });
 }
 
+/** Frees the model's memory (well over 100 MB), unless it's mid-read.
+ *  warmMaia loads it again, from the device. */
+export function restMaia() {
+  if (worker && !waiting.size) restart("Maia is resting");
+}
+
 export const isMaiaReady = () => ready;
 
 /** How likely a player of `selfElo` is to play each of `ucis` here, as

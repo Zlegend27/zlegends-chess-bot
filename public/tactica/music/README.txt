@@ -9,7 +9,7 @@ FLOOR_MUSIC in src/tactica/worlds.js.
 Menu and Tutorial
   menu.mp3           "Woodland Fantasy", Matthew Pablo, CC BY 3.0
 
-Rogue Chess Run (calm = floors 1-5 of a world, intense = after the omen)
+Chess Run (calm = floors 1-5 of a world, intense = after the omen)
   bin.mp3            "Wasteland Overdrive" (no choir, looped), Matthew Pablo, CC BY 3.0
   bin-intense.mp3    "Wasteland Overdrive" (looped), Matthew Pablo, CC BY 3.0
   boss-bin.mp3       the pizza monster: "Dark Descent (Extended Cut)", Matthew Pablo, CC BY 3.0
@@ -33,5 +33,5 @@ Puzzle Rush Tactica (a different one each rush, in turn)
   rush-3.mp3         "Taking Poison", Trevor Lentz, CC BY-SA 3.0
   rush-4.mp3         "Unfriendly Fire (Orchestral)", Trevor Lentz, CC BY-SA 3.0
 
-Not used yet: opening.mp3 (the opening film uses music made in code).
+The opening film has its own music and sounds: see ../film/README.txt.
 Regular Chess (bots, 1v1, Play with yourself) has no music on purpose.

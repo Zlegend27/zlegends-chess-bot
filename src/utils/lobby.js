@@ -107,6 +107,15 @@ export function holdsSeat(me, tables, players = []) {
   return tableOfSeat(me.seat, tables, players)?.seats[me.seat.side]?.id === me.id;
 }
 
+/** Whether the other player turned this new match down: they're in the lobby,
+ *  but neither playing it nor at its table any more. That's what someone who
+ *  has blocked me does (their browser never starts the game). */
+export function turnedDown(match, meId, players) {
+  const other = match.white.id === meId ? match.black.id : match.white.id;
+  const p = players.find((x) => x.id === other);
+  return !!p && !!match.seat && p.playing !== match.id && p.seat?.table !== match.seat.table;
+}
+
 /** A tiny stable hash, so both players flip the same coin. */
 function hash(text) {
   let h = 2166136261;

@@ -103,9 +103,9 @@ export const SEO_PAGES = [
   {
     path: "/leaderboard",
     title: "Puzzle Rush leaderboards",
-    description: "The best Puzzle Rush, Puzzle Rush Tactica and Rogue Chess Run scores on Zlegend2700.",
+    description: "The best Puzzle Rush, Puzzle Rush Tactica and Chess Run scores on Zlegend2700.",
     heading: "Leaderboards",
-    intro: ["The top scores in Puzzle Rush, and in Chess Tactica's Puzzle Rush Tactica and Rogue Chess Run."],
+    intro: ["The top scores in Puzzle Rush, and in Chess Tactica's Puzzle Rush Tactica and Chess Run."],
     links: ["/rush", "/puzzles"],
   },
   {

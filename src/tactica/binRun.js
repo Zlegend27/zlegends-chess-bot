@@ -1,4 +1,4 @@
-/* The Rogue Chess Run's rules, kept apart from the 3D so they can be tested.
+/* The Chess Run's rules, kept apart from the 3D so they can be tested.
    A run is forty floors across four worlds (worlds.js); each floor is a
    battle of a few puzzle phases, all played as the same colour. A world's
    first and sixth floors are story floors: the world opens, then steps up.
@@ -65,12 +65,17 @@ export function playerMoves(puzzle) {
   return Math.ceil(puzzle.moves.length / 2);
 }
 
+/* A run's first floors give more time, while the controls are still new. */
+const GENTLE_SECONDS = { 1: 30, 2: 10, 3: 10 };
+
 /** The phase timer in seconds: the floor's world sets the base and what
  *  each extra move adds (30 and 10 in the first two worlds, 25 and 8 after),
- *  adjusted by the active reward or challenge. */
+ *  with more on a run's first three floors, adjusted by the active reward or
+ *  challenge. */
 export function timerSeconds(puzzle, effect, floor = 1) {
   const world = worldOf(floor);
   let s = world.baseSeconds + world.secondsPerMove * (playerMoves(puzzle) - 1);
+  s += GENTLE_SECONDS[floor] ?? 0;
   if (effect?.id === "time") s += 10;
   if (effect?.id === "fuse") s -= 10;
   return Math.max(10, s);
@@ -93,7 +98,8 @@ export function ratingFor(floor, phase, effect) {
    puzzles first. */
 export const SEEN_MEMORY = 400;
 
-export const rushDamage = (effect) => (effect?.id === "heavy" ? HEAVY_RUSH_DAMAGE : RUSH_DAMAGE);
+/** What an enemy rush costs. Floor 1 forgives half of it. */
+export const rushDamage = (effect, floor = 2) => (effect?.id === "heavy" ? HEAVY_RUSH_DAMAGE : floor === 1 ? RUSH_DAMAGE / 2 : RUSH_DAMAGE);
 
 /* A puzzle from the big pool is light until it's chosen (puzzlePool.js): it
    carries its side and length itself. A full one has a position and moves. */
@@ -153,27 +159,38 @@ export function effectFloors(floor) {
 
 /** Two rewards and two challenges to choose from. In hard mode there are
  *  no rewards: one of the challenges has to be taken. */
-export function offer(random = Math.random, hard = false) {
+export function offer(random = Math.random, hard = false, resting = false) {
   const pick = (list) => [...list].sort(() => random() - 0.5).slice(0, 2);
-  return { rewards: hard ? [] : pick(REWARDS), challenges: pick(CHALLENGES) };
+  const rewards = resting ? REWARDS.filter((r) => !PROTECTION.includes(r.id)) : REWARDS;
+  return { rewards: hard ? [] : pick(rewards), challenges: pick(CHALLENGES) };
 }
 
 /** How much harder every puzzle is in hard mode, in rating points. */
 export const HARD_MODE_RATING = 200;
 
+/* Heal and Shield keep you alive, so only one of them can be had at a time:
+   after taking either, neither is offered again for the floors an effect
+   lasts, even once the heal is taken or the shield is used up. The other
+   picks carry on. */
+export const PROTECTION = ["heal", "shield"];
+
 /** Applies the player's pick. A reward has a 1 in 20 chance of being cursed:
  *  it melts away and a random challenge (not chosen, so no double score)
  *  takes its place. Returns { effect, cursed, heal }. */
-export function choose(option, kind, floor, random = Math.random) {
+export function choose(option, kind, floor, random = Math.random, hard = false) {
   const floors = effectFloors(floor);
   if (kind === "reward" && random() < CURSE_CHANCE) {
     const challenge = CHALLENGES[Math.floor(random() * CHALLENGES.length)];
     return { effect: { ...challenge, kind: "challenge", chosen: false, floorsLeft: floors }, cursed: true, lost: option, heal: 0 };
   }
   return {
-    effect: { ...option, kind, chosen: kind === "challenge", floorsLeft: floors, shieldUsed: false },
+    /* A heal is over as soon as it's taken, so the next pick isn't blocked.
+       In hard mode a challenge is forced, so it scores no double. */
+    effect: option.id === "heal" ? null : { ...option, kind, chosen: kind === "challenge" && !hard, floorsLeft: floors },
     cursed: false,
     heal: option.id === "heal" ? 25 : 0,
+    /* No Heal or Shield is offered until this floor has been cleared. */
+    restUntil: PROTECTION.includes(option.id) ? floor + floors : 0,
   };
 }
 

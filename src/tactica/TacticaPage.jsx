@@ -1,5 +1,7 @@
 import { Component, useEffect, useRef, useState } from "react";
 import { savedLiveMatch } from "../pvp/savedMatch";
+import { pendingInvite } from "../utils/invite";
+import { restoredSeat } from "../utils/lobby";
 import { useNoZoom } from "../hooks/useNoZoom";
 import { backLayer } from "./ui";
 import { loadSetting, saveSetting } from "../utils/storage";
@@ -13,11 +15,10 @@ import BotMode from "./BotMode";
 import VersusMode from "./VersusMode";
 import MemoryMode from "./MemoryMode";
 import TacticaLoading, { useVeil } from "./TacticaLoading";
-import { lazy, Suspense } from "react";
-/* The opening: a 3D anime film (film3d/Film3D.jsx), loaded when needed. */
-const Film3D = lazy(() => import("./film3d/Film3D"));
+import OpeningFilm from "./opening/OpeningFilm";
 import { loadStory, saveStory, afterOpening } from "./story";
 import { unlock, play, setFlies } from "./sound";
+import { dropRenderer } from "./stageRenderer";
 import "./tactica.css";
 
 /* Chess Tactica: a menu over the bin, and the modes it opens. Everything
@@ -31,8 +32,8 @@ import "./tactica.css";
    from, instead of stopping at Tactica's own menu.
 
    The opening plays the first time Tactica's menu would be shown, and leads
-   into the Tutorial. After that it never plays by itself: picking Tutorial
-   plays it again. It can always be skipped, a first visit too (players
+   into the Tutorial. After that it never plays by itself: Settings has a
+   button to watch it again, which comes back to the menu. It can always be skipped, a first visit too (players
    arriving from a link want to play). It is never put in front of a run. */
 /* If the 3D can't start (the phone ran out of graphics memory, or too many
    tabs hold 3D views), Tactica says so in its own words with a way out,
@@ -64,19 +65,26 @@ export default function TacticaPage(props) {
 }
 
 function TacticaPageInner({ pieceImgSrc, sweetheart, player, start = null, onExit, onLeaderboard = null, onRegisterBack = null }) {
-  /* A 1v1 game still on (a refresh mid-game) goes straight back to it. */
-  const [screen, setScreen] = useState(() => (savedLiveMatch("tacticaPvpActive", "tacticaPvpMatch") ? "versus" : start ?? (loadStory().seen ? "menu" : "opening")));
-  /* Whether the opening on screen is a rewatch (where Skip leads). */
-  const [rewatch] = useState(() => loadStory().seen);
+  /* A 1v1 game still on (a refresh mid-game) goes straight back to it, and
+     so does a friend's invite, or one of mine still open. */
+  const [screen, setScreen] = useState(() => (savedLiveMatch("tacticaPvpActive", "tacticaPvpMatch") || pendingInvite("tactica") || restoredSeat(loadSetting("tacticaPvpActiveSeat", null)) ? "versus" : start ?? (loadStory().seen ? "menu" : "opening")));
+  /* Whether the opening on screen is the first visit's own (it leads into
+     the Tutorial), or one asked for from the menu (it leads back there). */
+  const firstVisit = useRef(screen === "opening");
   /* Every change of mode goes through the loading screen (TacticaLoading). */
   const veil = useVeil();
   const goTo = (next) => veil.go(() => setScreen(next), next === "opening");
   /* First load: the screen is already up; it comes down with the first picture. */
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => { veil.arm(screen === "opening"); }, []);
-  /* Skipped on a first visit: straight to the menu (Tutorial is there, and
-     plays the opening again). Watched, or skipped on a rewatch: the Tutorial. */
-  const openingDone = (answer) => { saveStory(afterOpening(loadStory(), answer)); goTo(answer === null && !rewatch ? "menu" : "tutorial"); };
+  /* Skipped on a first visit: straight to the menu (Tutorial is there).
+     Watched on a first visit: the Tutorial. */
+  const openingDone = (answer) => {
+    saveStory(afterOpening(loadStory(), answer));
+    const next = firstVisit.current && answer !== null ? "tutorial" : "menu";
+    firstVisit.current = false;
+    goTo(next);
+  };
   const [blitzBest, setBlitzBest] = useState(() => loadSetting("tacticaBlitzBest", 0));
   const toMenu = () => goTo("menu");
   const leave = (mode) => (start === mode ? onExit : toMenu);
@@ -94,7 +102,8 @@ function TacticaPageInner({ pieceImgSrc, sweetheart, player, start = null, onExi
   useEffect(() => { if (screen !== "menu") track("tactica_mode", { mode: screen }); }, [screen]);
   useEffect(() => {
     setFlies(true);
-    return () => setFlies(false);
+    /* The screen on show hands its 3D view back just after this. */
+    return () => { setFlies(false); setTimeout(dropRenderer, 0); };
   }, []);
 
   /* Every touch unlocks sound; buttons make their own sound as they sink. */
@@ -102,8 +111,8 @@ function TacticaPageInner({ pieceImgSrc, sweetheart, player, start = null, onExi
     unlock();
     const button = e.target.closest?.("button");
     if (!button || button.disabled) return;
-    if (button.classList.contains("tc-brass")) play("brass", { volume: 0.7 });
-    else if (button.classList.contains("tc-plank") || button.classList.contains("tc-round")) play("plank", { volume: 0.35 });
+    if (button.matches(".tc-brass, .tc-run")) play("brass", { volume: 0.7 });
+    else if (button.matches(".tc-plank, .tc-round, .tc-tile, .tc-dock button")) play("plank", { volume: 0.35 });
     else if (button.classList.contains("tc-frame")) play("tap", { volume: 0.4 });
   };
 
@@ -134,7 +143,7 @@ function TacticaPageInner({ pieceImgSrc, sweetheart, player, start = null, onExi
   }, []);
 
   let page;
-  if (screen === "opening") page = <Suspense fallback={null}><Film3D skippable onDone={openingDone} /></Suspense>;
+  if (screen === "opening") page = <OpeningFilm skippable onDone={openingDone} />;
   else if (screen === "tutorial") page = <TutorialMode pieceImgSrc={pieceImgSrc} sweetheart={sweetheart} onExit={toMenu} />;
   else if (screen === "run") page = <RunMode creator={player?.session?.user?.app_metadata?.role === "creator"} pieceImgSrc={pieceImgSrc} sweetheart={sweetheart} best={runBest} onBest={recordRunBest} displayName={player?.displayName} onLeaderboard={onLeaderboard ? () => onLeaderboard("run") : null} onExit={toMenu} />;
   else if (screen === "memories") page = <MemoryMode onExit={toMenu} />;
@@ -142,7 +151,7 @@ function TacticaPageInner({ pieceImgSrc, sweetheart, player, start = null, onExi
   else if (screen === "self") page = <BotMode key="self" self pieceImgSrc={pieceImgSrc} sweetheart={sweetheart} onExit={leave("self")} />;
   else if (screen === "versus") page = <VersusMode {...player} pieceImgSrc={pieceImgSrc} sweetheart={sweetheart} onExit={toMenu} />;
   else if (screen === "blitz") page = <BlitzMode sweetheart={sweetheart} best={blitzBest} displayName={player?.displayName} onBest={recordBest} onExit={leave("blitz")} exitLabel={start === "blitz" ? "Back to Puzzles" : undefined} />;
-  else page = <MenuScreen onPick={(id) => goTo(id === "tutorial" ? "opening" : id)} onOpening={() => goTo("opening")} onExit={onExit} blitzBest={blitzBest} sweetheart={sweetheart} />;
+  else page = <MenuScreen onPick={goTo} onOpening={() => { firstVisit.current = false; goTo("opening"); }} onExit={onExit} blitzBest={blitzBest} sweetheart={sweetheart} />;
   /* The loading screen covers each mode while its 3D world builds (the
      opening film is drawn flat, so it needs none). */
   return (

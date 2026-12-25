@@ -31,8 +31,11 @@ function fingerprint(text) {
 export function reviewRow({ moves, grades, detail, meta, pgn }) {
   const acc = gameAccuracies(detail.plyScores);
   const mine = meta.side === 1 ? acc?.white : acc?.black;
+  /* A game played here is opened from the board it ended on and from Game
+     History, which clock it a moment apart, so its time is left out. */
+  const when = meta.site === "zlegend" ? "" : meta.playedAt ?? "";
   return {
-    game_key: fingerprint(`${meta.side}|${meta.playedAt ?? ""}|${meta.opponent}|${moves.join(" ")}`),
+    game_key: fingerprint(`${meta.side}|${when}|${meta.opponent}|${moves.join(" ")}`),
     site: meta.site, side: meta.side,
     opponent: (meta.opponent || "Opponent").slice(0, 80),
     outcome: ["win", "loss", "draw"].includes(meta.outcome) ? meta.outcome : null,
@@ -91,9 +94,9 @@ export async function fetchSavedReviews() {
   try {
     const supabase = await getSupabase();
     const { data, error } = (await supabase?.from("saved_reviews").select(LIST).order("created_at", { ascending: false }).limit(300)) ?? { error: true };
-    return error ? { error: "Couldn't load your saved reviews." } : { reviews: data };
+    return error ? { error: "Couldn't load your saved games." } : { reviews: data };
   } catch {
-    return { error: "Couldn't load your saved reviews." };
+    return { error: "Couldn't load your saved games." };
   }
 }
 

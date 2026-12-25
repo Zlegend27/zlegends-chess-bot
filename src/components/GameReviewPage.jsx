@@ -8,6 +8,7 @@ import { loadSetting, saveSetting } from "../utils/storage";
 import { parsePgnHeaders } from "../utils/pgn";
 import { SITES, cleanUsername, parseGameLink, fetchChessComGames, fetchLichessGames, fetchLichessGame, findChessComGame, fetchAccountStats, fetchSpeedGames, fetchChessComPlayer } from "../utils/gameImport";
 import AccountAvatar from "./AccountAvatar";
+import SavedGames from "./SavedGames";
 import { isNotMe, isSameName, rememberNotMe, safePicture } from "../utils/chesscomLink";
 import { GameRow } from "./GameHistoryPage";
 
@@ -23,7 +24,11 @@ const TABS = [
   { id: "chesscom", label: "Chess.com" },
   { id: "lichess", label: "Lichess" },
   { id: "zlegend", label: "Zlegend2700" },
-  { id: "paste", label: "Paste" },
+];
+/* Less used, so they're buttons at the end of the card instead of tabs. */
+const EXTRAS = [
+  { id: "saved", label: "Saved games" },
+  { id: "paste", label: "Paste a game" },
 ];
 const FETCH = { chesscom: fetchChessComGames, lichess: fetchLichessGames };
 
@@ -225,10 +230,12 @@ function StatsCard({ account, games, rating, site, name, T }) {
  *  the loader's result, so a problem can be shown here where the player is
  *  looking. On success App.jsx moves to the board. A Chess.com player found
  *  by name shows with their picture and is asked "Is this you?" once;
- *  `link` is the answer so far and `onLink` saves it. */
-export default function GameReviewPage({ onBack, sweetheart, onReview, onImport, onOpenSaved, onHistory, hasLiveGame, rating, link, onLink }) {
+ *  `link` is the answer so far and `onLink` saves it. Saved games lists the
+ *  reviewed games kept on the account, from all of those (`onOpenKept`). */
+export default function GameReviewPage({ onBack, sweetheart, onReview, onImport, onOpenSaved, onHistory, hasLiveGame, rating, link, onLink, userId, onOpenKept, onSignIn }) {
   const T = getUiTheme(sweetheart);
-  const [tab, setTab] = useState(() => { const t = loadSetting("reviewSource", "chesscom"); return TABS.some((x) => x.id === t) ? t : "chesscom"; });
+  const [tab, setTab] = useState(() => { const t = loadSetting("reviewSource", "chesscom"); return [...TABS, ...EXTRAS].some((x) => x.id === t) ? t : "chesscom"; });
+  const cardRef = useRef(null);
   const [names, setNames] = useState(() => ({ chesscom: loadSetting("reviewUser_chesscom", ""), lichess: loadSetting("reviewUser_lichess", "") }));
   /* Per site, once found: { name, games (all fetched so far), shown (how many
      are on screen), more (what to ask the site for next, if anything) }. */
@@ -373,7 +380,7 @@ export default function GameReviewPage({ onBack, sweetheart, onReview, onImport,
       <PageGuide page="review" className="mb-3" />
       <h1 className="sr-only">Game Review</h1>
 
-      <div className={`flex flex-col gap-3 ${card}`}>
+      <div ref={cardRef} className={`flex scroll-mt-20 flex-col gap-3 ${card}`}>
         <div className="flex gap-1.5" role="tablist" aria-label="Where the game is from">
           {TABS.map((t) => (
             <button
@@ -382,7 +389,7 @@ export default function GameReviewPage({ onBack, sweetheart, onReview, onImport,
               role="tab"
               aria-selected={t.id === tab}
               onClick={() => setTab(t.id)}
-              className={`inline-flex min-h-11 flex-1 items-center justify-center rounded-lg border-0 px-1 py-1.5 text-[11px] font-bold transition-colors min-[360px]:px-2 min-[360px]:text-xs focus-visible:outline-none focus-visible:ring-2 ${T.ring} ${
+              className={`inline-flex min-h-11 flex-1 items-center justify-center rounded-lg border-0 px-2 py-1.5 text-xs font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 ${T.ring} ${
                 t.id === tab
                   ? (sweetheart ? "bg-sh-lteal/15 text-sh-lteal" : "bg-cyan/12 text-cyan")
                   : `bg-transparent ${T.dimText} ${T.hoverInk}`
@@ -403,6 +410,7 @@ export default function GameReviewPage({ onBack, sweetheart, onReview, onImport,
                     <div className="min-w-0">
                       <h2 className={"m-0 truncate text-lg font-bold " + T.ink}>{face.username}</h2>
                       {speeds.length > 0 && <div className={"text-[13px] " + T.dimText}>{speeds.map((r) => `${r.rating} ${r.label}`).join(" · ")}</div>}
+                      {isSameName(link?.username, face.username) && <div role="status" className={"text-[13px] font-bold " + T.interactiveText}>✓ Connected</div>}
                     </div>
                   </div>
                 ) : <h2 className={"m-0 text-base font-bold " + T.ink}>{list.name}&apos;s games</h2>}
@@ -416,7 +424,7 @@ export default function GameReviewPage({ onBack, sweetheart, onReview, onImport,
               <div className="flex flex-col gap-2" role="group" aria-labelledby="isThisYou">
                 <h3 id="isThisYou" className={"m-0 text-[15px] font-bold " + T.ink}>Is this you?</h3>
                 <div className="flex gap-2">
-                  <button type="button" className="btn gold" style={{ flex: 1 }} onClick={() => onLink(face)}>That&apos;s me</button>
+                  <button type="button" className="btn gold" style={{ flex: 1 }} onClick={() => onLink(face)}>Yes, connect</button>
                   <button type="button" className="btn ghost" style={{ flex: 1 }} onClick={() => { rememberNotMe(face.username); setNotMe(true); }}>Just looking</button>
                 </div>
               </div>
@@ -443,7 +451,7 @@ export default function GameReviewPage({ onBack, sweetheart, onReview, onImport,
             {list && (
               <div>
                 {list.games.length === 0
-                  ? <p className={"m-0 text-sm leading-relaxed " + T.dimText}>No finished games found for {list.name}. A game shows up here once it&apos;s over; check the spelling, or paste the game under Paste.</p>
+                  ? <p className={"m-0 text-sm leading-relaxed " + T.dimText}>No finished games found for {list.name}. A game shows up here once it&apos;s over; check the spelling, or use Paste a game below.</p>
                   : list.games.slice(0, list.shown).map((g) => <ImportedRow key={g.id} game={g} onOpen={open} />)}
                 {(list.shown < list.games.length || list.more) && (
                   <button type="button" className="btn ghost" style={{ width: "100%", marginTop: 10 }} disabled={loading === site} onClick={() => showOlder(site)}>
@@ -452,6 +460,11 @@ export default function GameReviewPage({ onBack, sweetheart, onReview, onImport,
                 )}
               </div>
             )}
+          </>
+        ) : tab === "saved" ? (
+          <>
+            <h2 className={"m-0 text-base font-bold " + T.ink}>Saved games</h2>
+            <SavedGames userId={userId} onOpen={onOpenKept} onSignIn={onSignIn} T={T} />
           </>
         ) : tab === "zlegend" ? (
           <>
@@ -530,9 +543,22 @@ export default function GameReviewPage({ onBack, sweetheart, onReview, onImport,
             <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" className="ml-auto transition-transform group-open:rotate-180"><path d="M7.41 8.59 12 13.17l4.59-4.58L18 10l-6 6-6-6z" /></svg>
           </summary>
           <p className={"m-0 mt-1 text-sm leading-relaxed " + T.mutedLabel}>
-            Type a Chess.com or Lichess username and their latest finished games show up. Tap one and every move gets graded: your accuracy, your best moves and your mistakes, then practice the ones you missed. No password or account needed. Log in to keep your reviews on your profile. A game from anywhere else can come in as a PGN or a link, under Paste.
+            Type a Chess.com or Lichess username and their latest finished games show up. Tap one and every move gets graded: your accuracy, your best moves and your mistakes, then practice the ones you missed. No password or account needed. Log in to keep your reviews on your profile. A game from anywhere else can come in as a PGN or a link, with Paste a game.
           </p>
         </details>
+
+        <div className="flex gap-2">
+          {EXTRAS.map((x) => (
+            <button
+              key={x.id} type="button" aria-pressed={tab === x.id} className="btn ghost"
+              style={{ flex: 1, ...(tab === x.id && { borderColor: "currentColor" }) }}
+              /* It opens at the top of the card, which can be far above. */
+              onClick={() => { setTab(x.id); cardRef.current?.scrollIntoView({ block: "start" }); }}
+            >
+              {x.label}
+            </button>
+          ))}
+        </div>
       </div>
 
       {/* Chess.com asks everyone who uses its public data to say this. */}

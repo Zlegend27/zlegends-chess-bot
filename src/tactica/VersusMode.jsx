@@ -1,8 +1,8 @@
-import { useEffect, useRef, useState } from "react";
-import { createEngine, mFrom, mPromo, mTo, M120TO64, EMPTY } from "../engine/chessEngine";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { createEngine, mFlags, mFrom, mPromo, mTo, M120TO64, EMPTY } from "../engine/chessEngine";
 import { replayIntoEngine } from "../utils/share";
 import { moveBySan } from "../utils/chessMoves";
-import { TIME_CONTROLS, timeControl, clockText } from "../utils/lobby";
+import { clockText, UNRATED_ELO } from "../utils/lobby";
 import PlayerSprite from "../components/PlayerSprite";
 import { useLobby, useLobbyMe } from "../pvp/useLobby";
 import { usePvpMatch } from "../pvp/usePvpMatch";
@@ -14,16 +14,22 @@ import { play as playSound, sting } from "./sound";
 import { applyStory } from "./bonds";
 import { friendlySquares } from "./BotMode";
 import GameReview from "./GameReview";
+import DuelLobby from "./DuelLobby";
+import Faceoff from "./Faceoff";
+import { cburnettPieceSvgUrl } from "../utils/cburnettPieceSvg";
+import "./duel.css";
 
+/* global __TEST_LINK__ */
 /* 1v1 in the bin: a game against another person on the 3D board.
 
-   Tactica has its own lobby room, so Tactica players only meet each other.
+   Tactica has its own lobby room (DuelLobby.jsx), so Tactica players only
+   meet each other. Faceoff.jsx announces each game.
    The game itself (moves over Realtime, clocks, draws, results, rejoining
    after a refresh) is the same as the site's 1v1 (usePvpMatch). The board
    on screen plays every move out as the usual attack scenes, yours and
    theirs, one after another, so it can lag the game a moment while a
-   scene finishes; you can move again once it has caught up. A table is
-   casual or ranked (whoever opens it chooses); a pawn reaching the last
+   scene finishes; you can move again once it has caught up. A game is
+   casual or ranked (whoever asks for it chooses); a pawn reaching the last
    rank asks which piece it becomes. Your clock starts only once their
    move has played out on your board. */
 const KNIGHT = 2, QUEEN = 5;
@@ -36,138 +42,118 @@ const kingSquare = (e) => { const k = 6 * e.getSide(); for (let sq = 0; sq < 64;
 const FLAG_GRACE_MS = 10_000;
 const LOBBY = { room: "tactica-lobby-v1", activeKey: "tacticaPvpActive", tcKey: "tacticaPvpTc", matchPrefix: "tc-", gameKey: "tacticaPvpMatch" };
 
-export default function VersusMode({ session, profile, displayName, avatar, onSignIn, rating = null, onRated, sweetheart, pieceImgSrc, onExit }) {
-  const { me, signedIn } = useLobbyMe({ session, profile, displayName, avatar });
-  const lobby = useLobby({ me, rating, ...LOBBY });
+/* On a test link, or in local development without a log-in, the room is a
+   made-up one, so the 1v1 can be tried alone. Fixed to false on the live
+   site, where the room's code isn't even included. */
+const practiceRoomOn = import.meta.env.DEV || (typeof __TEST_LINK__ === "boolean" && __TEST_LINK__);
 
-  if (!me) {
-    return (
-      <Screen>
-        <h2 className="tc-title m-0 text-center text-[28px]">1v1</h2>
-        <p className="m-0 text-center text-base text-[var(--tc-cream-dim)]">Play a real person in the bin. Log in to join; your name and look come from your profile.</p>
-        <BrassButton className="self-center" onClick={onSignIn}>Log in</BrassButton>
-        <button type="button" className="tc-link self-center" onClick={onExit}>Back to the menu</button>
-      </Screen>
-    );
-  }
-  if (lobby.match && lobby.supabase) {
-    return (
-      <VersusGame
-        key={lobby.match.id}
-        supabase={lobby.supabase} me={me} match={lobby.match} signedIn={signedIn}
-        sweetheart={sweetheart} pieceImgSrc={pieceImgSrc} onLeave={lobby.leaveMatch}
-        onRated={onRated} onRematch={lobby.rematch} onBlock={lobby.block}
-      />
-    );
-  }
-  return <Lobby me={me} lobby={lobby} onExit={onExit} />;
+export default function VersusMode(props) {
+  const practising = practiceRoomOn && !props.session?.user?.id;
+  const [practice, setPractice] = useState(null);
+  useEffect(() => {
+    if (practiceRoomOn && practising) import("./practiceRoom").then((m) => setPractice({ me: m.PRACTICE_ME, client: m.practiceRoom() }));
+  }, [practising]);
+  if (practising && !practice) return null;
+  return <Versus {...props} practice={practising ? practice : null} />;
 }
 
-function Screen({ children }) {
+function Versus({ session, profile, displayName, avatar, onSignIn, rating = null, onRated, sweetheart, pieceImgSrc, onExit, practice }) {
+  const account = useLobbyMe({ session, profile, displayName, avatar });
+  const me = practice?.me ?? account.me;
+  const elo = practice ? 1000 : rating;
+  const lobby = useLobby({ me, rating: elo, client: practice?.client ?? null, ...LOBBY });
+  const { match } = lobby;
+  /* The game on screen. A new one (or a rematch) is announced first, and the
+     board is built behind the announcement; one picked up after a refresh
+     goes straight to the board. */
+  const [playing, setPlaying] = useState(match);
+  const [intro, setIntro] = useState(null);
+  useEffect(() => {
+    if (!match) { setPlaying(null); setIntro(null); }
+    else if (match.id !== playing?.id) setIntro(match);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [match]);
+  if (practice && match) practice.client.match = match;
+
   return (
-    <div className="relative mx-auto w-full max-w-[480px] overflow-hidden bg-[#060507]" style={{ height: "calc(100dvh - var(--headerH))" }}>
-      <div className="tc-scrim absolute inset-0 flex flex-col justify-center gap-4 overflow-y-auto p-5">{children}</div>
+    <div className="tc-duel-root">
+      {match && playing && lobby.supabase ? (
+        <VersusGame
+          key={playing.id}
+          supabase={lobby.supabase} me={me} match={playing} signedIn={account.signedIn}
+          sweetheart={sweetheart} pieceImgSrc={pieceImgSrc} onLeave={lobby.leaveMatch}
+          onRated={practice ? undefined : onRated} onRematch={lobby.rematch} onBlock={lobby.block}
+        />
+      ) : (
+        <DuelLobby me={me} elo={elo} lobby={lobby} found={match} sweetheart={sweetheart} onSignIn={onSignIn} onExit={onExit} />
+      )}
+      {intro && <Faceoff key={`faceoff-${intro.id}`} match={intro} meId={me.id} onCovered={() => setPlaying(intro)} onDone={() => setIntro(null)} />}
     </div>
   );
 }
 
-/* ---------------- The lobby ---------------- */
+/* ---------------- The game ---------------- */
 
-function Lobby({ me, lobby, onExit }) {
-  const { connected, players, tables, seat, tcId, setTcId, ranked, setRanked, note, standing, sit, standUp } = lobby;
-  const mySeatTable = seat ? tables[seat.table] : null;
+const WORTH = [0, 1, 3, 3, 5, 9, 0];
+/** What each side has taken (piece types, biggest first) and how far White is
+ *  ahead in pawns' worth, after `moves`. */
+function takenIn(moves) {
+  const eng = createEngine(), taken = { 1: [], [-1]: [] };
+  for (const san of moves) {
+    const m = moveBySan(eng, san);
+    if (m === undefined) break;
+    const what = mFlags(m) & 1 ? 1 : Math.abs(eng.pieceAt(sqOf(mTo(m))));
+    if (what) taken[eng.getSide()].push(what);
+    eng.make(m);
+  }
+  let lead = 0;
+  for (let sq = 0; sq < 64; sq++) { const p = eng.pieceAt(sq); lead += Math.sign(p) * WORTH[Math.abs(p)]; }
+  for (const side of [1, -1]) taken[side].sort((a, b) => b - a);
+  return { taken, lead };
+}
 
-  const seatView = (table, side) => {
-    const p = table.seats[side];
-    const mine = p?.id === me.id;
-    if (!p) {
-      return (
-        <button type="button" className="tc-plank tc-small tc-center flex-1" disabled={!connected || !!seat} onClick={() => sit(table.id, side)}>
-          {table.seats[1 - side] ? "Join" : "Sit"}
-        </button>
-      );
-    }
-    return (
-      <div className="flex min-w-0 flex-1 items-center gap-2">
-        <PlayerSprite avatar={p.avatar} discordUrl={p.discordUrl} size={40} />
-        <span className="flex min-w-0 flex-col">
-          <span className={"truncate text-sm font-bold " + (mine ? "text-[var(--tc-gold-hi)]" : "text-[var(--tc-cream)]")}>{mine ? "You" : p.name}</span>
-          <span className="text-[11px] text-[var(--tc-cream-dim)]">{p.elo != null ? `${p.elo} Elo` : "Unrated"}</span>
-        </span>
-      </div>
-    );
-  };
-
+/** One player: who they are, what they've taken, and their clock. Lit while
+ *  it's their move. */
+function Duelist({ player, name, color, turn, taken, lead, time, place }) {
+  const low = time != null && time < 20_000;
   return (
-    <Screen>
-      <div className="flex items-end justify-between gap-3">
-        <h2 className="tc-title m-0 text-[28px]">1v1</h2>
-        <span className="tc-label flex items-center gap-1.5 pb-1" role="status">
-          <i className="block size-2 rounded-full" style={{ background: connected ? "#8fd18a" : "var(--tc-cream-dim)" }} aria-hidden="true" />
-          {connected ? `${players.length} in the bin` : "Connecting…"}
+    <div className="tc-duelist" data-side={color === 1 ? "white" : "black"} data-place={place} data-turn={turn || undefined}>
+      <span className="tc-duelist-face"><PlayerSprite avatar={player.avatar} discordUrl={player.discordUrl} size={36} /></span>
+      <span className="tc-duelist-who">
+        <span className="tc-duelist-name"><b>{name}</b>{player.elo ?? UNRATED_ELO}</span>
+        <span className="tc-duelist-taken">
+          {taken.map((type, i) => <img key={i} src={cburnettPieceSvgUrl(type, color === -1)} alt="" data-new={i > 0 && taken[i - 1] !== type ? "" : undefined} />)}
+          {lead > 0 && <i>+{lead}</i>}
         </span>
-      </div>
-
-      <fieldset className="m-0 flex flex-col gap-2 border-0 p-0">
-        <legend className="tc-label mb-2">Your table</legend>
-        <div className="grid grid-cols-4 gap-2">
-          {TIME_CONTROLS.map((t) => (
-            <button key={t.id} type="button" aria-pressed={tcId === t.id} disabled={!!seat} className="tc-plank tc-small tc-center" style={{ padding: "8px 4px", fontSize: 12 }} onClick={() => setTcId(t.id)}>{t.label.replace(" min", "m").replace("No clock", "None")}</button>
-          ))}
-        </div>
-        <div className="grid grid-cols-2 gap-2">
-          <button type="button" aria-pressed={!ranked} disabled={!!seat} className="tc-plank tc-small tc-center" onClick={() => setRanked(false)}>Casual</button>
-          <button type="button" aria-pressed={ranked} disabled={!!seat} className="tc-plank tc-small tc-center" onClick={() => setRanked(true)}>Ranked</button>
-        </div>
-        <p className="m-0 text-xs text-[var(--tc-cream-dim)]">{ranked ? "Ranked: win or lose, your rating moves." : "Casual: just for fun, no rating change."}</p>
-      </fieldset>
-
-      <div className="flex flex-col gap-2">
-        <span className="tc-label">Tables</span>
-        {tables.map((table) => {
-          const busy = table.seats.some((p) => p?.playing);
-          const taken = table.seats.filter(Boolean).length;
-          const mineHere = table.seats.some((p) => p?.id === me.id);
-          return (
-            <div key={table.id} className="tc-panel flex flex-col gap-2 p-2.5" style={mineHere ? { boxShadow: "inset 0 0 0 2px var(--tc-brass)" } : undefined}>
-              <div className="tc-label flex items-baseline justify-between gap-2">
-                <span>Table {table.id + 1}{taken > 0 && ` · ${timeControl(table.tc).label} · ${table.ranked ? "Ranked" : "Casual"}`}</span>
-                <span style={{ color: busy ? "var(--tc-gold-hi)" : undefined }}>{busy ? "Playing" : taken === 1 ? "Waiting" : "Open"}</span>
-              </div>
-              <div className="flex items-center gap-2">
-                {seatView(table, 0)}
-                <span className="tc-label" aria-hidden="true">vs</span>
-                {seatView(table, 1)}
-              </div>
-              {mineHere && !busy && <button type="button" className="tc-link self-start" style={{ fontSize: 12, padding: 2 }} onClick={standUp}>Leave the table</button>}
-            </div>
-          );
-        })}
-      </div>
-
-      {mySeatTable && !mySeatTable.full && <p className="m-0 text-center text-sm text-[var(--tc-cream)]" role="status">You&apos;re seated. The game starts as soon as someone joins you.</p>}
-      {note && <p className="m-0 text-center text-sm text-[var(--tc-gold-hi)]" role="status">{note}</p>}
-
-      {standing.length > 0 && (
-        <div className="flex flex-col gap-2">
-          <span className="tc-label">Looking around</span>
-          <div className="flex flex-wrap gap-3">
-            {standing.map((p) => (
-              <div key={p.id} className="flex w-14 flex-col items-center gap-1">
-                <PlayerSprite avatar={p.avatar} discordUrl={p.discordUrl} size={36} />
-                <span className="max-w-full truncate text-[11px] text-[var(--tc-cream-dim)]">{p.id === me.id ? "You" : p.name}</span>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
-
-      <button type="button" className="tc-link self-center" onClick={onExit}>Back to the menu</button>
-    </Screen>
+      </span>
+      {time != null && <span className="tc-duelist-clock" data-low={low || undefined}>{clockText(time)}</span>}
+    </div>
   );
 }
 
-/* ---------------- The game ---------------- */
+const DockIcon = ({ d }) => <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path d={d} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></svg>;
+
+/** The rating running from what it was to what it is. */
+function RatingRoll({ from, change }) {
+  const [now, setNow] = useState(from);
+  useEffect(() => {
+    if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) { setNow(from + change); return undefined; }
+    const start = performance.now() + 500;
+    let raf = 0;
+    const step = (t) => {
+      const k = Math.min(1, Math.max(0, (t - start) / 900));
+      setNow(Math.round(from + change * (1 - (1 - k) ** 3)));
+      if (k < 1) raf = requestAnimationFrame(step);
+    };
+    raf = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(raf);
+  }, [from, change]);
+  return (
+    <p className="tc-verdict-rating" aria-label={`Rating ${from + change}, ${change >= 0 ? "up" : "down"} ${Math.abs(change)}`}>
+      <b>{now}</b><span data-down={change < 0 || undefined}>{change >= 0 ? "+" : "−"}{Math.abs(change)}</span>
+    </p>
+  );
+}
 
 function VersusGame({ supabase, me, match, signedIn, sweetheart, pieceImgSrc, onLeave, onRated, onRematch, onBlock }) {
   const game = usePvpMatch({ supabase, me, match, signedIn, storeKey: "tacticaPvpMatch", label: "Tactica 1v1", clockFromShown: true, flagGraceMs: FLAG_GRACE_MS, onRated, onRematch });
@@ -182,6 +168,7 @@ function VersusGame({ supabase, me, match, signedIn, sweetheart, pieceImgSrc, on
     setFlag("done");
   };
   const { moves, result, myColor, opponent, timeLeft, sideToMove, drawOffer, oppGoneLong, canAbort } = game;
+  const self = myColor === 1 ? match.white : match.black;
 
   const canvasRef = useRef(null);
   const sceneRef = useRef(null);
@@ -240,6 +227,7 @@ function VersusGame({ supabase, me, match, signedIn, sweetheart, pieceImgSrc, on
       },
       onTap: (sq) => tapRef.current(sq),
       onDoubleTap: (sq) => doubleTapRef.current(sq),
+      onPinch: (way, nearest) => pinchRef.current(way, nearest),
       onSwipe: (dir) => cycleRef.current(dir),
       onDragStart: (sq) => dragStartRef.current(sq),
       onDrop: (sq) => dropRef.current(sq),
@@ -280,6 +268,10 @@ function VersusGame({ supabase, me, match, signedIn, sweetheart, pieceImgSrc, on
     const theirs = Math.sign(shown.pieceAt(sqOf(mFrom(move)))) !== myColor;
     animatingRef.current = true;
     sceneRef.current?.setMarks({});
+    /* The character you were on, or the one you move: the view stays with it
+       (they are counted across the board, so losing another one moved it to
+       a stranger). If it is taken, the whole board is shown. */
+    const mine = theirs ? selected : sqOf(mTo(move));
     (async () => {
       const from = sqOf(mFrom(move)), to = sqOf(mTo(move));
       const captured = shown.pieceAt(to) !== EMPTY ? to : null;
@@ -297,11 +289,12 @@ function VersusGame({ supabase, me, match, signedIn, sweetheart, pieceImgSrc, on
         playSound("metal", { volume: 0.7, delay: 0.1 });
         /* The checked king's moment of fear (the board is still catching up). */
         animatingRef.current = true;
-        try { await sceneRef.current?.kingScare(kingSquare(shown), to); } finally { animatingRef.current = false; }
+        try { await sceneRef.current?.kingScare(kingSquare(shown), to, { quick: captured != null }); } finally { animatingRef.current = false; }
         if (!aliveRef.current) return;
       }
-      const stillHere = friendlySquares(shown, myColor).indexOf(to);
-      if (!theirs) setSelectedIdx((i) => (stillHere >= 0 ? stillHere : Math.min(i, friendlySquares(shown, myColor).length - 1)));
+      const still = friendlySquares(shown, myColor).indexOf(mine);
+      setSelectedIdx(Math.max(0, still));
+      if (still < 0) setView("board");
       setShownPly((n) => n + 1);
     })();
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -319,19 +312,36 @@ function VersusGame({ supabase, me, match, signedIn, sweetheart, pieceImgSrc, on
     sceneRef.current?.setPieces(piecesNow());
     sceneRef.current?.showBoard();
   };
+  /* After a checkmate the beaten king falls first, then the verdict. */
+  const [verdict, setVerdict] = useState(false);
   const overSound = useRef(false);
   useEffect(() => {
-    if (!over || overSound.current) return;
+    if (!over) { setVerdict(false); return; }
+    if (overSound.current) { setVerdict(true); return; }
     overSound.current = true;
-    sceneRef.current?.setMarks({});
-    if (result.reason !== "Aborted") sting(result.winner === myColor ? "win" : result.winner ? "lose" : "draw");
+    const scene = sceneRef.current;
+    scene?.setMarks({});
+    (async () => {
+      if (result.reason === "Checkmate") await scene?.topple(kingSquare(shown));
+      if (!aliveRef.current) return;
+      setVerdict(true);
+      sceneRef.current?.showBoard();
+      if (result.reason !== "Aborted") sting(result.winner === myColor ? "win" : result.winner ? "lose" : "draw");
+      if (result.winner === myColor) sceneRef.current?.celebrate(friendlySquares(shown, myColor));
+    })();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [over, result, myColor]);
+  /* The last ten seconds of my clock tick. */
+  const mineLeft = !result && sideToMove === myColor ? timeLeft(myColor) : null;
+  const lastSeconds = mineLeft != null && mineLeft > 0 && mineLeft <= 10_000 ? Math.ceil(mineLeft / 1000) : null;
+  useEffect(() => { if (lastSeconds != null) playSound("tick", { volume: 0.7 }); }, [lastSeconds]);
 
   /* ---- Camera and highlights ---- */
   useEffect(() => {
     const scene = sceneRef.current;
     if (!scene || dragging || busy) return;
-    if (view === "board" || over) scene.showBoard();
+    if (over) return; // the ending moves the camera itself
+    if (view === "board") scene.showBoard();
     else scene.showReach(selected, targets);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [view, selected, shownPly, busy, dragging, over]);
@@ -400,70 +410,70 @@ function VersusGame({ supabase, me, match, signedIn, sweetheart, pieceImgSrc, on
     if (sq != null && targets.includes(sq)) { play(sq); return true; }
     return false;
   };
-  const toggleView = () => { if (!busy) setView((v) => (v === "board" ? "close" : "board")); };
+  /* A pinch (or the mouse wheel): out to the whole board, in to the character
+     nearest the fingers. During a move it waits for the move, like the map. */
+  const pinchRef = useRef(null);
+  pinchRef.current = (way, nearest) => {
+    if (over) return;
+    if (way === "out") { if (view !== "board") { setChosen(null); setView("board"); } return; }
+    const idx = view === "board" ? friends.indexOf(nearest(friends)) : -1;
+    if (idx < 0) return;
+    setChosen(null);
+    setSelectedIdx(idx);
+    setView("close");
+  };
+  const toggleView = () => { setView((v) => (v === "board" ? "close" : "board")); };
 
   const squareName = (sq) => `${"abcdefgh"[sq % 8]}${((sq / 8) | 0) + 1}`;
   const pieceName = (sq) => ["", "Pawn", "Knight", "Bishop", "Rook", "Queen", "King"][Math.abs(shown.pieceAt(sq))] + ` on ${squareName(sq)}`;
   const isAttack = chosen != null && captures.includes(chosen);
   const inCheck = caughtUp && !result && shown.inCheckNow();
   const shownMoves = moves.slice(0, shownPly);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const { taken, lead } = useMemo(() => takenIn(shownMoves), [moves, shownPly]);
   const lastMove = shownMoves.length ? `${Math.ceil(shownMoves.length / 2)}${shownMoves.length % 2 ? "." : "…"} ${shownMoves[shownMoves.length - 1]}` : null;
-  const hint = busy ? "…"
+  const hint = busy ? ""
     : !myTurn ? game.status
-    : view === "board" ? "Your move. Tap a character to take a closer look"
+    : inCheck ? "Check! Save your king"
+    : view === "board" ? "Your move"
     : !targets.length ? "This one can't move"
     : chosen != null ? (isAttack ? `Tap ${squareName(chosen)} again to strike` : `Tap ${squareName(chosen)} again to move`)
-    : "Tap a glowing square, or drag there";
+    : pieceName(selected);
   const won = result?.winner === myColor, lost = result && result.winner === -myColor;
 
-  const clock = (color) => {
-    const left = timeLeft(color);
-    if (left == null) return null;
-    const running = color === sideToMove && !result;
-    return (
-      <span className={"tc-display text-[15px] " + (left < 20_000 ? "text-[var(--tc-gold-hi)]" : running ? "text-[var(--tc-cream)]" : "text-[var(--tc-cream-dim)]")} style={{ fontFamily: "var(--font-mono)" }}>
-        {clockText(left)}
-      </span>
-    );
-  };
-
+  const wide = window.innerWidth >= 700 && window.innerHeight > 520;
   const leave = () => { game.forget(); onLeave(); };
 
   return (
-    <div className="relative mx-auto w-full max-w-[480px] overflow-hidden" style={{ height: "calc(100dvh - var(--headerH))" }}>
-      <canvas key={"canvas" + epoch} ref={canvasRef} className="absolute inset-0 block size-full touch-none" />
+    <div className="tc-duel" data-over={over || undefined}>
+      <div key={"canvas" + epoch} ref={canvasRef} className="absolute inset-0 block size-full touch-none" />
       <LearnHints close={!over && myTurn && view === "close"} />
 
-      {!reviewing && <div className="pointer-events-none absolute inset-x-0 top-0 flex items-start justify-between gap-3 bg-gradient-to-b from-black/80 to-transparent p-3 pb-10">
-        <div className="flex min-w-0 items-center gap-2.5">
+      {!reviewing && !over && (
+        <div className="tc-duel-top">
           <MenuButton open={menuOpen} onClick={() => setMenuOpen((o) => !o)} />
-          <PlayerSprite avatar={opponent.avatar} discordUrl={opponent.discordUrl} size={34} />
-          <div className="min-w-0">
-            <div className="tc-label truncate">vs {opponent.name}{match.ranked ? " · Ranked" : ""}</div>
-            <div className="flex items-baseline gap-2">
-              <span className="tc-display text-[15px]" aria-live="polite">{inCheck ? "Check!" : sideToMove === myColor ? "Your move" : "Their move"}</span>
-              {clock(-myColor)}
-            </div>
-            {lastMove && <div className="text-sm text-[var(--tc-cream-dim)]" style={{ fontFamily: "var(--font-mono)" }}>{lastMove}</div>}
+          <Duelist player={opponent} name={opponent.name} color={-myColor} place="far" turn={!result && sideToMove !== myColor} taken={taken[-myColor]} lead={-myColor * lead} time={timeLeft(-myColor)} />
+          <div className="tc-duel-map">
+            <MapButton
+              fen={shown.fen()}
+              pieceImgSrc={pieceImgSrc}
+              size={wide ? 132 : 92}
+              flipped={myColor === -1}
+              view={view}
+              selected={selected}
+              viewSource={viewSource}
+              onToggle={toggleView}
+              onSpin={(a) => sceneRef.current?.spinBy(a)}
+            />
+            {lastMove && <span>{lastMove}</span>}
           </div>
         </div>
-        <MapButton
-          fen={shown.fen()}
-          pieceImgSrc={pieceImgSrc}
-          size={88}
-          flipped={myColor === -1}
-          view={view}
-          selected={selected}
-          viewSource={viewSource}
-          onToggle={toggleView}
-          onSpin={(a) => sceneRef.current?.spinBy(a)}
-        />
-      </div>}
+      )}
 
       {menuOpen && (
         <>
           <button type="button" aria-label="Close the menu" className="absolute inset-0 cursor-default border-0 bg-transparent" onClick={() => setMenuOpen(false)} />
-          <div className="tc-panel absolute top-16 left-3 flex w-56 flex-col gap-3 p-3">
+          <div className="tc-panel tc-duel-menu">
             {menuSettings ? <InGameSettings compact onBack={() => setMenuSettings(false)} /> : <>
             <button type="button" className="tc-plank tc-center tc-small" onClick={() => setMenuOpen(false)}>Resume</button>
                 <SettingsPlank onClick={() => setMenuSettings(true)} />
@@ -480,7 +490,7 @@ function VersusGame({ supabase, me, match, signedIn, sweetheart, pieceImgSrc, on
 
       {/* Their draw offer, or a chance to claim the win if they left. */}
       {!result && (drawOffer === "received" || oppGoneLong) && (
-        <div className="tc-panel absolute inset-x-3 top-28 flex flex-col gap-2.5 p-3 text-center">
+        <div className="tc-panel tc-duel-offer">
           <p className="m-0 text-base text-[var(--tc-cream)]" role="status">{game.status}</p>
           {drawOffer === "received" ? (
             <div className="flex gap-2.5">
@@ -501,16 +511,13 @@ function VersusGame({ supabase, me, match, signedIn, sweetheart, pieceImgSrc, on
       )}
 
       {!over && (
-        <div className="absolute inset-x-0 bottom-0 flex items-center justify-between gap-2 bg-gradient-to-t from-black/80 to-transparent px-3 pt-10 pb-[calc(0.9rem+env(safe-area-inset-bottom))]">
-          <button type="button" className="tc-round tc-cycle" onClick={() => cycle(-1)} disabled={busy} aria-label="Previous character">‹</button>
-          <div className="flex min-w-0 flex-1 flex-col items-center gap-0.5 text-center">
-            <span className="flex items-baseline gap-2">
-              <span className="tc-display truncate text-[15px]">{selected != null && view === "close" && myTurn ? pieceName(selected) : `You play ${myColor === 1 ? "White" : "Black"}`}</span>
-              {clock(myColor)}
-            </span>
-            <span className={"truncate text-sm " + (isAttack ? "font-bold text-[var(--tc-gold-hi)]" : "text-[var(--tc-cream-dim)]")} aria-live="polite">{hint}</span>
+        <div className="tc-duel-bottom">
+          <div className="tc-duel-hint">
+            <button type="button" className="tc-round tc-cycle" onClick={() => cycle(-1)} disabled={busy} aria-label="Previous character">‹</button>
+            <span data-strike={isAttack || inCheck || undefined} aria-live="polite">{hint}</span>
+            <button type="button" className="tc-round tc-cycle" onClick={() => cycle(1)} disabled={busy} aria-label="Next character">›</button>
           </div>
-          <button type="button" className="tc-round tc-cycle" onClick={() => cycle(1)} disabled={busy} aria-label="Next character">›</button>
+          <Duelist player={self} name="You" color={myColor} place="near" turn={!result && sideToMove === myColor} taken={taken[myColor]} lead={myColor * lead} time={timeLeft(myColor)} />
         </div>
       )}
 
@@ -518,35 +525,16 @@ function VersusGame({ supabase, me, match, signedIn, sweetheart, pieceImgSrc, on
         <GameReview sceneRef={sceneRef} moves={moves} ending={`${result.reason}. ${result.text}`} onDone={endReview} onQuit={leave} quitLabel="Back to the lobby" />
       )}
 
-      {over && !reviewing && (
-        <div className="absolute inset-x-0 bottom-0 flex flex-col items-center gap-3 bg-gradient-to-t from-black/90 via-black/70 to-transparent px-5 pt-20 pb-[calc(1.25rem+env(safe-area-inset-bottom))] text-center">
-          <h2 className="tc-title m-0 text-[28px]">
-            {result.reason === "Aborted" ? "Game aborted" : won ? "You win!" : lost ? `${opponent.name} wins` : "Draw"}
-          </h2>
+      {over && verdict && !reviewing && (
+        <div className="tc-verdict" data-result={won ? "won" : lost ? "lost" : "even"}>
+          <h2>{result.reason === "Aborted" ? "Aborted" : won ? "Victory" : lost ? "Defeat" : "Draw"}</h2>
           {result.reason !== "Aborted" && (
-            <p className="m-0 text-base text-[var(--tc-cream-dim)]">
-              {result.text} · {result.reason} · {Math.ceil(moves.length / 2)} moves
-              {game.ratingChange != null && <b className="text-[var(--tc-gold-hi)]"> · Rating {game.ratingChange >= 0 ? "+" : ""}{game.ratingChange}</b>}
+            <p className="tc-verdict-how">
+              {won ? `You beat ${opponent.name}` : lost ? `${opponent.name} won` : `You and ${opponent.name}`} · {result.reason} · {Math.ceil(moves.length / 2)} moves
             </p>
           )}
-          {game.rematch === "received" && <p className="m-0 text-sm text-[var(--tc-gold-hi)]" role="status">{opponent.name} wants a rematch.</p>}
-          {result.reason !== "Aborted" && moves.length > 0 && (
-            <button type="button" className="tc-plank tc-center tc-small" style={{ width: 200 }} onClick={() => { setMenuOpen(false); setReviewing(true); }}>Analyze the game</button>
-          )}
-          {result.reason !== "Aborted" ? (
-            <BrassButton onClick={game.offerRematch} disabled={game.rematch === "sent"}>
-              {game.rematch === "sent" ? "Waiting for them…" : game.rematch === "received" ? "Accept rematch" : "Rematch"}
-            </BrassButton>
-          ) : (
-            <BrassButton onClick={leave}>Back to the lobby</BrassButton>
-          )}
-          <div className="flex gap-4">
-            {result.reason !== "Aborted" && <button type="button" className="tc-link" onClick={leave}>Back to the lobby</button>}
-            {flag === "done"
-              ? <span className="p-1.5 text-sm text-[var(--tc-cream-dim)]" role="status">Blocked</span>
-              : <button type="button" className="tc-link" aria-expanded={flag === "open"} onClick={() => setFlag(flag === "open" ? "closed" : "open")}>Block or report</button>}
-          </div>
-          {flag === "open" && (
+          {game.ratingChange != null && <RatingRoll from={self.elo ?? UNRATED_ELO} change={game.ratingChange} />}
+          {flag === "open" ? (
             <div className="tc-panel flex w-full flex-col gap-2 p-3" role="group" aria-label={`Block or report ${opponent.name}`}>
               <p className="m-0 text-sm text-[var(--tc-cream-dim)]">You won&apos;t be matched with {opponent.name} again.</p>
               <div className="grid grid-cols-2 gap-2">
@@ -555,8 +543,23 @@ function VersusGame({ supabase, me, match, signedIn, sweetheart, pieceImgSrc, on
                 <button type="button" className="tc-plank tc-small tc-center" onClick={() => blockThem("name")}>Offensive name</button>
                 <button type="button" className="tc-plank tc-small tc-center" onClick={() => blockThem("stalling")}>Stalling or leaving</button>
               </div>
+              <button type="button" className="tc-link self-center" onClick={() => setFlag("closed")}>Cancel</button>
             </div>
+          ) : result.reason === "Aborted" ? (
+            <BrassButton className="tc-duel-play" onClick={leave}>New opponent</BrassButton>
+          ) : (
+            <>
+              {game.rematch === "received" && <p className="tc-verdict-how" role="status">{opponent.name} wants a rematch</p>}
+              <BrassButton className="tc-duel-play" onClick={game.offerRematch} disabled={game.rematch === "sent" || flag === "done"}>
+                {game.rematch === "sent" ? "Waiting for them…" : game.rematch === "received" ? "Accept rematch" : "Rematch"}
+              </BrassButton>
+            </>
           )}
+          <div className="tc-dock">
+            {result.reason !== "Aborted" && <button type="button" onClick={leave}><DockIcon d="M4 12h15M13 6l6 6-6 6" />New opponent</button>}
+            {result.reason !== "Aborted" && moves.length > 0 && <button type="button" onClick={() => { setMenuOpen(false); setReviewing(true); }}><DockIcon d="M10.5 17a6.5 6.5 0 1 0 0-13 6.5 6.5 0 0 0 0 13zM15.5 15.5L20 20" />Review</button>}
+            <button type="button" disabled={flag === "done"} aria-expanded={flag === "open"} onClick={() => setFlag(flag === "open" ? "closed" : "open")}><DockIcon d="M6 21V4M6 5h11l-2.5 4L17 13H6" />{flag === "done" ? "Blocked" : "Report"}</button>
+          </div>
         </div>
       )}
     </div>

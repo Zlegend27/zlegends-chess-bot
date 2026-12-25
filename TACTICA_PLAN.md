@@ -1,7 +1,70 @@
 # Chess Tactica: from "AI-built" to a game people love
 
-Written 2026-11-29. Status: **not started.** Phases go in order; nothing in
+Written 2026-11-29. Status: **Phases 1 and 2 built 2026-12-24, on the test link;
+Phases 3 to 6 not started.** Phases go in order; nothing in
 Phase 3+ starts before Phases 0-2 are done.
+
+## Where the December 2026 upgrade stands
+
+All of it is on the branch `claude/project-thread-rw82u9`, not live. The owner
+puts the whole Tactica update live once, when all of it is finished.
+
+**Done:** faster captures, checks and threats; characters, the four worlds and
+the four bosses remade in Blender; the guided start, one-tap moves with undo,
+streaks, and why a move was wrong (Phases 1 and 2).
+
+**Front screen (branch `claude/project-thread-dwq8oj`):** the six characters
+lined up in the world the run has reached (`src/tactica/menuStage.js`), in place
+of the pawn swinging at the queen.
+
+**Not done:** the abilities in Phase 3 (the owner picks them); weapons and hit
+effects; none of the speed
+numbers come from a real iPhone.
+
+**How the art is made** (each script says how to run it; Blender 5.2.6):
+
+| What | Script | What the game loads |
+| --- | --- | --- |
+| Characters | `scripts/tactica-pieces.py` | `public/tactica/pieces.glb` |
+| Worlds | `scripts/tactica-worlds.py` | `public/tactica/worlds/` |
+| Bosses | `scripts/tactica-bosses/build.py` | `public/tactica/bosses/` |
+| Opening film | `scripts/tactica-film/` | `public/tactica/film/` |
+| Character portraits (menu, Bonds) | `scripts/tactica-portraits.mjs` | `public/tactica/portraits/` |
+| Chess Run button | `scripts/tactica-run-art.py` | `public/tactica/portraits/run.webp` |
+
+Change a shape in its script, not in the game's code. Two more scripts keep new
+art light: `scripts/lighten-models.mjs` (scenery models) and
+`scripts/shrink-skies.py` (the sky photos that light each world). Run them on
+anything new.
+
+**Rules the owner has set:** rich wood with team-colour rings (blue White, red
+Black), no capes; the selected piece and where it can go are always easy to
+pick out; how to play is written for beginners, with no notation; no AI music.
+
+**Rules for phones:** no glass or see-through (transmission) materials; never
+cover the whole canvas with a page element; build a world's shaders behind a
+cover, and never throw materials away mid-game; FXAA, not multisampling, on
+phones. A mid-game board with 22 characters now takes 110 to 160 draws and
+300,000 to 425,000 triangles, depending on the world (it was 315 to 460, and
+590,000 to 890,000); keep new work near that.
+
+**How it stays fast:** each character is one shape with one material
+(`pieces/onePiece.js`), so a character costs one draw plus its shadow, and a
+lighter shape is used far away and for shadows. Glow, colour and tone are one
+full-screen step, not four (`finish.js`). Scenery made of many small things is
+drawn in one go (`sets/billboards.js`). Scenery in the demon's realm casts no
+shadow. The first world's pictures are sent for while the code is still
+arriving (`headStart.js`). When changing a character's lighter shape, compare it
+close up with the full one: too light and the rook's battlements look dented.
+One renderer serves every screen in turn (`stageRenderer.js`): a new one builds
+every shader again, which was nearly all of the wait between the menu and a
+game. The menu gets the rest ready while it is up (`scene.js` `open`), so
+nothing is drawn, or the loading screen lifted, before its shaders exist.
+
+**The view:** a quick pinch (or the mouse wheel) goes in to a character or out
+to the whole board; two fingers that stay down (or the right mouse button)
+turn it (`fingers.js`). A turn lasts from character to character until the
+player goes back out to the whole board.
 
 ## Why
 

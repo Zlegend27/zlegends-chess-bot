@@ -11,6 +11,7 @@
 
    If the files can't be fetched (offline, or not deployed), callers fall
    back to the small set bundled with the site. */
+import { fetchInTime } from "../utils/fetchInTime.js";
 import { createEngine } from "../engine/chessEngine.js";
 
 const WIDTH = 300, LOWEST = 400, HIGHEST = 2500;
@@ -60,10 +61,24 @@ export function expandPuzzle(row) {
   }
 }
 
+/** Up to `count` of the light rows that make a good show: one move that
+ *  takes a piece and is checkmate. A run opens on one of these, so its first
+ *  capture ends a battle. In a random order; stops looking once it has
+ *  enough. */
+export function showyRows(rows, count = 12, random = Math.random) {
+  const order = rows.filter((r) => r.plies === 1).map((r) => [random(), r]).sort((a, b) => a[0] - b[0]);
+  const out = [];
+  for (const [, row] of order) {
+    if (out.length >= count) break;
+    if (/x.*#$/.test(expandPuzzle(row)?.moves[0] ?? "")) out.push(row);
+  }
+  return out;
+}
+
 const files = new Map(); // bucket -> Promise of light rows ([] if it couldn't be fetched)
 function loadBucket(bucket) {
   if (!files.has(bucket)) {
-    files.set(bucket, fetch(`/tactica-puzzles/${bucket}.json`)
+    files.set(bucket, fetchInTime(`/tactica-puzzles/${bucket}.json`)
       .then((res) => (res.ok ? res.json() : Promise.reject(new Error(String(res.status)))))
       .then((rows) => rows.map(lightRow))
       .catch(() => { files.delete(bucket); return []; }));

@@ -2,7 +2,7 @@ import { expect, test } from "vitest";
 import { cleanName, nameIsClean } from "./cleanName";
 
 test("ordinary names pass", () => {
-  for (const name of ["Zlegend", "Magnus", "Knight Rider", "Bishop 42", "Cassandra", "Sharpshooter"]) {
+  for (const name of ["Zlegend", "Magnus", "Knight Rider", "Bishop 42", "Cassandra", "Sharpshooter", "Cook", "Cooke", "Niger"]) {
     expect(nameIsClean(name)).toBe(true);
   }
 });

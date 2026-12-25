@@ -16,11 +16,11 @@ const getRankAccent = (sweetheart) => ({
 const BOARDS = [
   { id: "rush", label: "Puzzle Rush" },
   { id: "tactica", label: "Puzzle Rush Tactica" },
-  { id: "run", label: "Rogue Chess Run" },
+  { id: "run", label: "Chess Run" },
 ];
 
 /** The leaderboards (Puzzle Rush, Puzzle Rush Tactica, which is always
- *  three minutes, and Rogue Chess Run; named as the game names them), as its own page rather than a modal -- every
+ *  three minutes, and Chess Run; named as the game names them), as its own page rather than a modal -- every
  *  "View Leaderboard" trigger in the app should navigate here (see
  *  App.jsx's openLeaderboard) instead of opening an overlay, so this is
  *  the one place that pattern lives. Self-contained: owns its own

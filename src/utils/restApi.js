@@ -4,6 +4,8 @@
    straight to the REST API. The anon key can already read these tables, and
    a signed-in player's token is sent when there is one, so the results are
    the same either way. */
+import { fetchInTime } from "./fetchInTime";
+
 /* Not named URL: that would hide the browser's own URL, which storageKey
    needs (it did once, and every refresh looked signed out). */
 const BASE = import.meta.env.VITE_SUPABASE_URL?.replace(/\/$/, "");
@@ -38,7 +40,7 @@ export function storedUserId() {
 export async function restRpc(name, args) {
   const session = storedSession();
   const fresh = session && session.expires_at * 1000 > Date.now();
-  const res = await fetch(`${BASE}/rest/v1/rpc/${name}`, {
+  const res = await fetchInTime(`${BASE}/rest/v1/rpc/${name}`, {
     method: "POST",
     headers: { apikey: KEY, Authorization: `Bearer ${fresh ? session.access_token : KEY}`, "Content-Type": "application/json" },
     body: JSON.stringify(args),
@@ -69,7 +71,7 @@ export async function restGet(table, params) {
   const session = storedSession();
   const fresh = session && session.expires_at * 1000 > Date.now();
   const bearer = fresh ? session.access_token : KEY;
-  const res = await fetch(`${BASE}/rest/v1/${table}?${params}`, {
+  const res = await fetchInTime(`${BASE}/rest/v1/${table}?${params}`, {
     headers: { apikey: KEY, Authorization: `Bearer ${bearer}` },
   });
   if (!res.ok) throw new Error(`${table} read failed (${res.status})`);

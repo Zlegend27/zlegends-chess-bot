@@ -4,7 +4,7 @@ import { createEngine, mFrom, mPromo, mTo, M120TO64, EMPTY } from "../engine/che
 import { judgePuzzleMove } from "../utils/puzzleSession";
 import { loadSetting } from "../utils/storage";
 import { TacticaScene, SET_BOARD } from "./scene";
-import { BrassButton, useLostRebuild, CogButton, SettingsOverlay } from "./ui";
+import { BrassButton, useLostRebuild, useBackLayer, CogButton, SettingsOverlay, PromotionPicker } from "./ui";
 import { play as playSound, setScore } from "./sound";
 import { track } from "../utils/track";
 import { WORLDS } from "./worlds";
@@ -38,6 +38,8 @@ export default function MemoryMode({ start = null, onExit }) {
   const [selected, setSelected] = useState(null);
   const [misses, setMisses] = useState(0);
   const [note, setNote] = useState(null);
+  /* The square a pawn is promoting on, while the player picks the piece. */
+  const [promoting, setPromoting] = useState(null);
   const [, setTick] = useState(0);
 
   const legal = stage === "playing" && !busyRef.current ? eng.legalMoves() : [];
@@ -110,6 +112,7 @@ export default function MemoryMode({ start = null, onExit }) {
     setSelected(null);
     setMisses(0);
     setNote(null);
+    setPromoting(null);
     setStage("playing");
     const scene = sceneRef.current;
     scene?.setFlipped(m.fen.split(" ")[1] === "b");
@@ -145,9 +148,14 @@ export default function MemoryMode({ start = null, onExit }) {
     return true;
   };
 
-  const play = async (target) => {
+  const play = async (target, piece = null) => {
     if (busyRef.current || stage !== "playing") return;
-    const move = movesFrom.find((m) => sqOf(mTo(m)) === target && (!mPromo(m) || mPromo(m) === QUEEN));
+    const found = movesFrom.filter((m) => sqOf(mTo(m)) === target);
+    /* Several moves to one square is a promotion: ask which piece (the
+       Saavedra memory is won only by making a rook). */
+    if (found.length > 1 && piece == null) { setPromoting(target); return; }
+    setPromoting(null);
+    const move = found.find((m) => !mPromo(m) || mPromo(m) === (piece ?? QUEEN));
     if (!move) return;
     const verdict = judgePuzzleMove(eng, memory, played, move);
     setSelected(null);
@@ -211,13 +219,21 @@ export default function MemoryMode({ start = null, onExit }) {
     return false;
   };
 
+  const toList = () => { runRef.current++; busyRef.current = false; setPromoting(null); setSelected(null); setStage("list"); sceneRef.current?.setPieces([]); };
+  /* Back (the phone's, or Escape) from a memory goes to the list of them,
+     not out to Tactica's menu. */
+  useBackLayer(stage !== "list", toList);
+
   const yourMoves = memory ? Math.ceil(memory.moves.length / 2) : 0;
   const doneMoves = Math.ceil(played.length / 2);
   return (
-    <div className="relative mx-auto w-full max-w-[480px] overflow-hidden" style={{ height: "calc(100dvh - var(--headerH))" }}>
-      <canvas key={"canvas" + epoch} ref={canvasRef} className="absolute inset-0 block size-full touch-none" />
+    <div className="tc-stage relative mx-auto w-full max-w-[480px] overflow-hidden" style={{ height: "calc(100dvh - var(--headerH))" }}>
+      <div key={"canvas" + epoch} ref={canvasRef} className="absolute inset-0 block size-full touch-none" />
 
       {settingsOpen && <SettingsOverlay onClose={() => setSettingsOpen(false)} />}
+      {promoting != null && stage === "playing" && (
+        <PromotionPicker onPick={(piece) => play(promoting, piece)} onCancel={() => setPromoting(null)} />
+      )}
       {stage === "playing" && memory && (
         <>
           <div className="pointer-events-none absolute inset-x-0 top-0 flex flex-col items-center gap-0.5 bg-gradient-to-b from-black/80 to-transparent p-3 pb-10 text-center">
@@ -226,10 +242,10 @@ export default function MemoryMode({ start = null, onExit }) {
             <div className="text-sm text-[var(--tc-cream-dim)]">Move {Math.min(doneMoves + 1, yourMoves)} of {yourMoves}</div>
           </div>
           {note && <p role="status" className="tc-note pointer-events-none absolute top-28 left-1/2 m-0 -translate-x-1/2 rounded-lg px-4 py-1.5 text-center text-sm">{note}</p>}
-          <div className="absolute inset-x-0 bottom-0 flex items-center justify-between gap-2 bg-gradient-to-t from-black/80 to-transparent px-4 pt-10 pb-[calc(0.9rem+env(safe-area-inset-bottom))]">
+          <div className="tc-hud-bottom absolute inset-x-0 bottom-0 flex items-center justify-between gap-2 bg-gradient-to-t from-black/80 to-transparent px-4 pt-10 pb-[calc(0.9rem+env(safe-area-inset-bottom))]">
             <CogButton onClick={() => setSettingsOpen(true)} />
             <span className="flex-1 text-sm text-[var(--tc-cream-dim)]">{hintSq != null ? "The glowing piece moves next" : selected == null ? memory.play : "Tap a glowing square to play it"}</span>
-            <button type="button" className="tc-link" onClick={() => { runRef.current++; busyRef.current = false; setStage("list"); sceneRef.current?.setPieces([]); }}>Leave</button>
+            <button type="button" className="tc-link" onClick={toList}>Leave</button>
           </div>
         </>
       )}
@@ -270,7 +286,7 @@ export default function MemoryMode({ start = null, onExit }) {
           <p className="m-0 max-w-[32ch] text-base text-[var(--tc-cream-dim)]">{memory.who}</p>
           <p className="m-0 text-sm text-[var(--tc-cream-dim)]">{memory.play} Nothing can be lost here.</p>
           <BrassButton onClick={() => begin(memory)}>Remember it</BrassButton>
-          <button type="button" className="tc-link" onClick={() => setStage("list")}>All memories</button>
+          <button type="button" className="tc-link" onClick={toList}>All memories</button>
         </div>
       )}
 
@@ -281,7 +297,7 @@ export default function MemoryMode({ start = null, onExit }) {
           <p className="m-0 max-w-[34ch] text-base text-[var(--tc-cream-dim)]">{memory.lesson}</p>
           <BrassButton onClick={() => begin(memory)}>Play it again</BrassButton>
           <div className="flex gap-4">
-            <button type="button" className="tc-link" onClick={() => { setStage("list"); sceneRef.current?.setPieces([]); }}>All memories</button>
+            <button type="button" className="tc-link" onClick={toList}>All memories</button>
             <button type="button" className="tc-link" onClick={onExit}>Back to the menu</button>
           </div>
         </div>
