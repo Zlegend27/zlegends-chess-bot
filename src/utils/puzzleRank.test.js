@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { START, applyResult, freshState, kFactor, loadState, pickNext, scoreFor, targetSeconds } from "./puzzleRank";
+import { START, aimFor, applyResult, freshState, kFactor, loadState, pickNext, targetSeconds, weakThemes } from "./puzzleRank";
 
 const puzzle = (rating, moves = 1, id = "p" + rating) => ({ id, rating, moves: Array.from({ length: moves * 2 - 1 }, () => "e4") });
 
@@ -14,11 +14,32 @@ describe("puzzleRank", () => {
     expect(targetSeconds(puzzle(600, 2))).toBeLessThan(targetSeconds(puzzle(2000, 2)));
   });
 
-  it("scores fast solves fully, slow solves less, misses zero", () => {
-    expect(scoreFor(true, 5, 20)).toBe(1);
-    expect(scoreFor(true, 40, 20)).toBeCloseTo(0.7);
-    expect(scoreFor(true, 600, 20)).toBe(0.4);
-    expect(scoreFor(false, 1, 20)).toBe(0);
+  it("doesn't rate you on time: a slow solve wins as much as a quick one", () => {
+    const s = freshState();
+    const quick = applyResult(s, puzzle(500), true, 3), slow = applyResult(s, puzzle(500), true, 600);
+    expect(slow.delta).toBe(quick.delta);
+    expect([quick.fast, slow.fast]).toEqual([true, false]);
+    expect(applyResult(s, puzzle(500), false, 3).fast).toBe(false);
+  });
+
+  it("gets harder with every solve in a row, and eases after a miss", () => {
+    let s = { ...freshState(), rating: 1000, played: 30 };
+    const aims = [];
+    for (let i = 0; i < 6; i++) { aims.push(aimFor(s)); s = applyResult(s, puzzle(1000, 1, "s" + i), true, 5).state; }
+    expect(aims[0]).toBeLessThan(1000);
+    for (let i = 1; i < aims.length; i++) expect(aims[i]).toBeGreaterThan(aims[i - 1]);
+    const top = aimFor(s);
+    expect(aimFor(applyResult(s, puzzle(1100), false, 5).state)).toBeLessThan(top);
+    expect(aimFor({ ...s, streak: 500 }) - s.rating).toBeLessThanOrEqual(200);
+  });
+
+  it("remembers which themes get missed", () => {
+    let s = freshState();
+    const themed = (code, i) => ({ ...puzzle(500, 1, code + i), themes: code });
+    for (let i = 0; i < 4; i++) s = applyResult(s, themed("f", i), i === 0, 5).state;
+    for (let i = 0; i < 4; i++) s = applyResult(s, themed("g", i), true, 5).state;
+    s = applyResult(s, themed("h", 0), false, 5).state;
+    expect(weakThemes(s)).toEqual([{ code: "f", solved: 1, tried: 4 }]);
   });
 
   it("moves a lot while provisional and settles later", () => {
@@ -37,9 +58,9 @@ describe("puzzleRank", () => {
     expect(miss.state.streak).toBe(0);
   });
 
-  it("can cost points for a very slow solve of a much easier puzzle", () => {
-    const s = { ...freshState(), rating: 1500, played: 40 };
-    expect(applyResult(s, puzzle(900), true, 500).delta).toBeLessThan(0);
+  it("always wins something for a solve, even a very easy one", () => {
+    const s = { ...freshState(), rating: 2500, played: 40 };
+    expect(applyResult(s, puzzle(600), true, 500).delta).toBe(1);
   });
 
   it("never drops below the floor", () => {
@@ -54,7 +75,7 @@ describe("puzzleRank", () => {
   });
 
   it("picks unseen puzzles near the rating", () => {
-    const pool = [puzzle(480, 1, "a"), puzzle(520, 1, "b"), puzzle(1500, 1, "c")];
+    const pool = [puzzle(380, 1, "a"), puzzle(400, 1, "b"), puzzle(1500, 1, "c")];
     const s = { ...freshState(), seen: ["a"] };
     expect(pickNext(pool, s, () => 0.45).id).toBe("b");
     expect(pickNext([], s)).toBeNull();
@@ -63,6 +84,7 @@ describe("puzzleRank", () => {
   it("repairs a broken saved state", () => {
     expect(loadState({ rating: "x" }).rating).toBe(START);
     expect(loadState(null).history).toEqual([]);
+    expect(loadState({ rating: 700, themes: null }).themes).toEqual({});
   });
 });
 

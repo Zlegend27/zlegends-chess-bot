@@ -10,7 +10,7 @@ import EvalGraph from "./EvalGraph";
 import BoltIcon from "./BoltIcon";
 import SaveReview from "./SaveReview";
 
-export default function AnalysisPanel({ hideLine = false, siteAccuracy, activePuzzle, missedAttempt, puzzleSolved, puzzleFeedback, eng, rushMode, rushResult, toggleAnalyze, analyzing, analysisBusy, pz, rushBandIdx, quizOpening, moveList, quizFeedback, activeOpening, replayIndex, grading, gradeProgress, reviewing, moveGrades, mode, pastedGame, playerColor, gradeDetail, reviewIndex, setReviewIndex, practiceQueue, practice, startPractice, info, evalLabel, sweetheart, uiT, playerAdvantageCp, onShareReview, saving, me, onOpenProfile }) {
+export default function AnalysisPanel({ hideLine = false, siteAccuracy, activePuzzle, missedAttempt, puzzleSolved, puzzleFeedback, eng, rushMode, rushResult, toggleAnalyze, analyzing, analysisBusy,  quizOpening, moveList, quizFeedback, activeOpening, replayIndex, grading, gradeProgress, reviewing, moveGrades, mode, pastedGame, playerColor, gradeDetail, reviewIndex, setReviewIndex, practiceQueue, practice, startPractice, info, evalLabel, sweetheart, uiT, playerAdvantageCp, onShareReview, saving, me, onOpenProfile }) {
   /* The tab itself is already named (Rush/Puzzle/Quiz/Opening/Analysis via
      analysisLabel), so no state repeats a heading inside its own content
      anymore -- each shows one small context chip where it earns its place,
@@ -94,7 +94,7 @@ export default function AnalysisPanel({ hideLine = false, siteAccuracy, activePu
       </div>
     ) : rushMode ? (
       <div className="flex flex-col gap-2.5">
-        {analysisChip(<><BoltIcon size={11} />{pz.RATING_BANDS[rushBandIdx]?.label || ""}</>, "gold")}
+        {analysisChip(<><BoltIcon size={11} />{`Rated ${activePuzzle.rating}`}</>, "gold")}
         {analysisHint(puzzleFeedback || `Find the best move for ${eng.getSide() === 1 ? "White" : "Black"}.`)}
       </div>
     ) : (
