@@ -1,12 +1,12 @@
 /* Zlegend2700, who watches over Puzzle Rush. Sculpted in Blender from his own
    drawings (scripts/tactica-bosses/zlegend.py). He floats past the far edge of
-   the board on a tall screen and beside it on a wide one, ray guns up, cape
-   open, looking at whoever is playing.
+   the board on a tall screen and beside it on a wide one, his one ray gun drawn,
+   the other fist on his hip, cape open, looking at whoever is playing.
 
    He never touches the pieces. He only reacts:
-     react("solved")   he takes the hit: guns down, teeth gritted
+     react("solved")   he takes the hit: gun down, teeth gritted
      react("combo")    a harder one
-     react("wrong")    he laughs, and both ray guns flash
+     react("wrong")    he laughs, and his ray gun flashes
      react("beaten")   a new best: knocked back, and he stays sour
      react("won")      time's up without one: he laughs it off
      react("start")    back to normal */
@@ -15,17 +15,19 @@ import { bossRig, bossFace, Spring, Spring3 } from "./bossRig.js";
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 /* Where he floats (his feet), how big, and how far he leans back to meet the
-   camera, which looks down from high above. */
-const TALL = { pos: V(0, -5.4, -8.8), scale: 0.84, turn: 0, back: -0.5 };
-const WIDE = { pos: V(-10.5, -8.7, -3.4), scale: 0.76, turn: 0.42, back: -0.66 };
-/* How his guns and hands stood in the sculpt (zlegend.py: mz, gx, W). */
-const GUN = V(0.015, 0.866, -0.5), LENS = V(0.62, 0.38, 0.69);
-const ARMS = [["L", 1], ["R", -1]];
-/* Hands and gun barrels, on his left; the other side mirrors. */
+   camera, which looks down from high above. `reach` and `tip` move his gun
+   hand and its aim, to keep the barrel clear of the rock beside him. */
+const TALL = { pos: V(0, -5.4, -8.8), scale: 0.84, turn: 0, back: -0.5, reach: V(0, 0, 0), tip: V(0, 0, 0) };
+const WIDE = { pos: V(-10.5, -8.7, -3.4), scale: 0.76, turn: 0.42, back: -0.66, reach: V(-0.7, 0.9, 0.8), tip: V(0, 0.05, 0.3) };
+/* How the gun stood in the sculpt: its barrel, its side and its muzzle
+   (build.py prints them: zlegend.py's mz, gx). */
+const BARREL = V(0.614, 0.578, -0.538), SIDE = V(0.783, -0.532, 0.322), MUZZLE = V(4.815, 8.669, -0.49);
+const SIDES = [["L", 1], ["R", -1]];
+/* The gun hand (his left), where the barrel points, and the empty hand. */
 const POSES = {
-  up: { hand: V(3.0, 6.75, 0.55), aim: V(0.12, 1, 0.12) },
-  down: { hand: V(3.15, 4.35, 0.95), aim: V(0.55, -0.75, 0.45) },
-  laugh: { hand: V(2.75, 7.5, 0.35), aim: V(0.42, 1, 0) },
+  up: { gun: V(2.75, 5.45, 1.5), aim: V(0.85, 0.12, 0.5), free: V(-1.12, 4.0, 0.6) },
+  down: { gun: V(2.75, 4.5, 1.2), aim: V(0.6, -0.55, 0.55), free: V(-2.7, 4.3, 0.7) },
+  laugh: { gun: V(2.85, 6.1, 1.3), aim: V(0.85, 0.3, 0.45), free: V(-1.12, 4.0, 0.6) },
 };
 
 function glowTexture() {
@@ -45,16 +47,13 @@ export function buildZlegend(ts) {
   ts.addSeeThrough?.(root);
 
   const dot = glowTexture();
-  const flashes = ARMS.map(() => {
-    const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: dot, color: "#7cfff1", transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending }));
-    root.add(s);
-    return s;
-  });
+  const flash = new THREE.Sprite(new THREE.SpriteMaterial({ map: dot, color: "#7cfff1", transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending }));
+  root.add(flash);
 
   const lean = new Spring(0, 1.5, 0.5), nod = new Spring(0, 2.2, 0.5), drop = new Spring(0, 1.6, 0.55), gust = new Spring(0, 1.1, 0.45), sway = new Spring3(V(0, 0, 0), 1.5, 0.35);
-  const arms = ARMS.map(([side, x]) => ({ side, x, at: new Spring3(POSES.up.hand.clone().setX(POSES.up.hand.x * x), 2.1, 0.55), aim: new Spring3(POSES.up.aim.clone().setX(POSES.up.aim.x * x), 2.4, 0.5) }));
+  const gun = new Spring3(POSES.up.gun, 2.1, 0.55), barrel = new Spring3(POSES.up.aim, 2.4, 0.5), free = new Spring3(POSES.up.free, 1.9, 0.6);
   let t = 0, mood = "up", until = 0, rest = "up", sour = false, fire = 0, shots = 0, placed = null;
-  const v = V(0, 0, 0), w = V(0, 0, 0), pole = V(0, 0, 0), aim = V(0, 0, 0), lens = V(0, 0, 0), gun0 = V(0, 0, 0), lens0 = V(0, 0, 0), eye = V(0, 0, 0);
+  const v = V(0, 0, 0), pole = V(0, 0, 0), aim = V(0, 0, 0), side = V(0, 0, 0), eye = V(0, 0, 0);
 
   const go = (name, seconds) => { mood = name; until = t + seconds; };
 
@@ -88,7 +87,7 @@ export function buildZlegend(ts) {
       rig.turn("hips", 0.02 + lean.x * 0.6, slow * 0.05, slow * 0.02);
       rig.turn("spine", lean.x * 0.7 + bob * 0.012, -slow * 0.03, -slow * 0.02);
       rig.turn("chest", lean.x * 0.7 - bob * 0.02 - ha * 0.05, slow * 0.04, 0);
-      for (const [s, x] of ARMS) {
+      for (const [s, x] of SIDES) {
         /* Nothing under his feet: the legs trail, one a little after the other. */
         const k = Math.sin(t * 0.9 - 0.8 - (x > 0 ? 0 : 0.7));
         rig.turn("thigh" + s, 0.05 + k * 0.05 - lean.x * 0.5, 0, x * -0.03);
@@ -120,28 +119,28 @@ export function buildZlegend(ts) {
 
       root.updateWorldMatrix(true, false);
       const pose = POSES[mood], q = root.quaternion;
-      for (const [i, a] of arms.entries()) {
-        a.at.goal.copy(pose.hand); a.at.goal.x *= a.x;
-        a.at.goal.y += Math.sin(t * 0.9 - 0.5 - i * 0.6) * 0.12 + ha * 0.18 + lean.x;
-        a.aim.goal.copy(pose.aim); a.aim.goal.x = (a.aim.goal.x + Math.sin(t * 0.8 + i * 2) * 0.05) * a.x;
-        a.at.step(dt); a.aim.step(dt);
-        pole.set(a.x * 0.55, -1, -0.25).applyQuaternion(q);
-        rig.arm(["upper" + a.side, "fore" + a.side, "hand" + a.side], root.localToWorld(v.copy(a.at.x)), pole);
-        aim.copy(a.aim.x).normalize().applyQuaternion(q);
-        lens.set(a.x * 0.7, 0.1, 0.9).applyQuaternion(q);
-        rig.lay("hand" + a.side, gun0.copy(GUN).setX(GUN.x * a.x), lens0.copy(LENS).setX(LENS.x * a.x), aim, lens);
-        /* The muzzle's flash. */
-        const f = flashes[i];
-        f.material.opacity = Math.max(0, f.material.opacity - dt * 3.2);
-        f.visible = f.material.opacity > 0.01;
-        if (f.visible) { rig.point("hand" + a.side, w.set(a.x * 3.25, 9.0, -0.55), v); f.position.copy(root.worldToLocal(v)); f.scale.setScalar(1.2 + (1 - f.material.opacity) * 2.6); }
-      }
+      gun.goal.copy(pose.gun).add(at.reach); gun.goal.y += Math.sin(t * 0.9 - 0.5) * 0.10 + ha * 0.18 + lean.x;
+      barrel.goal.copy(pose.aim).add(at.tip); barrel.goal.y += Math.sin(t * 0.8) * 0.05;
+      free.goal.copy(pose.free);
+      for (const s of [gun, barrel, free]) s.step(dt);
+      pole.set(0.6, -1, -0.25).applyQuaternion(q);
+      rig.arm(["upperL", "foreL", "handL"], root.localToWorld(v.copy(gun.x)), pole);
+      /* Held upright, like a pistol: its side is square to the barrel and to up. */
+      aim.copy(barrel.x).normalize();
+      side.set(-aim.z, 0, aim.x).applyQuaternion(q);
+      rig.lay("handL", BARREL, SIDE, aim.applyQuaternion(q), side);
+      /* The empty hand, elbow out. */
+      pole.set(-1, -0.1, -0.35).applyQuaternion(q);
+      rig.arm(["upperR", "foreR", "handR"], root.localToWorld(v.copy(free.x)), pole);
       if (shots && (fire -= dt) < 0) {
-        const f = flashes[shots % 2], a = arms[shots % 2];
-        f.material.opacity = 1; f.visible = true;
-        a.at.v.y -= 7; a.aim.v.z -= 5;
-        shots--; fire = 0.2;
+        flash.material.opacity = 1;
+        gun.v.z -= 5; barrel.v.y += 6;
+        shots--; fire = 0.28;
       }
+      /* The muzzle's flash. */
+      flash.material.opacity = Math.max(0, flash.material.opacity - dt * 3.2);
+      flash.visible = flash.material.opacity > 0.01;
+      if (flash.visible) { rig.point("handL", MUZZLE, v); flash.position.copy(root.worldToLocal(v)); flash.scale.setScalar(1.2 + (1 - flash.material.opacity) * 2.6); }
     },
     dispose() { ts.removeSeeThrough?.(root); ts.scene.remove(root); },
   };
