@@ -17,7 +17,7 @@ const FILES = [
   "../supabase_setup.sql", "001_link_accounts.sql", "002_ios_sign_in_handoff.sql", "003_rank_bot_detail.sql",
   "004_delete_account.sql", "005_events.sql", "006_leaderboard_safety.sql", "007_private_data.sql", "008_lobby_access.sql",
   "009_tactica_leaderboard.sql", "010_run_leaderboard.sql", "012_abuse_limits.sql", "013_blind_training.sql",
-  "014_puzzle_rank.sql", "015_kinnda_play.sql", "016_profiles.sql", "017_wall_of_fame.sql",
+  "014_puzzle_rank.sql", "015_kinnda_play.sql", "016_profiles.sql", "017_wall_of_fame.sql", "018_chess_progress.sql",
 ];
 const ALICE = "11111111-1111-4111-8111-111111111111";
 const BOB = "22222222-2222-4222-8222-222222222222";
@@ -506,5 +506,45 @@ describe("the Wall of Fame", () => {
       expect(await rows("select * from rank_bot_wall")).toHaveLength(1);
       await expect(db.query("delete from rank_bot_wall")).rejects.toThrow();
     });
+  });
+});
+
+describe("Chess progress (018)", () => {
+  const save = (user, part, value) =>
+    db.query(`insert into chess_progress (user_id, ${part}) values ($1, $2) on conflict (user_id) do update set ${part} = excluded.${part} returning updated_at`, [user, JSON.stringify(value)]);
+
+  test("an account saves one part at a time, and only sees its own", async () => {
+    await as(ALICE, async () => {
+      await save(ALICE, "report", { v: 1 });
+      const [first] = await rows("select updated_at from chess_progress");
+      await save(ALICE, "misses", { list: [], solved: {} });
+      const [row] = await rows("select * from chess_progress");
+      expect(row).toMatchObject({ report: { v: 1 }, training: null, misses: { list: [], solved: {} } });
+      expect(+row.updated_at).toBeGreaterThan(+first.updated_at);
+    });
+    await as(BOB, async () => {
+      expect(await rows("select * from chess_progress")).toHaveLength(0);
+      expect((await db.query("update chess_progress set report = null")).affectedRows).toBe(0);
+      await expect(save(ALICE, "report", { v: 2 })).rejects.toThrow();
+      await expect(db.query("delete from chess_progress")).rejects.toThrow();
+    });
+    await as(null, async () => { await expect(rows("select * from chess_progress")).rejects.toThrow(); });
+  });
+
+  test("room for the biggest report, but not for anything", async () => {
+    /* Thirty 150-move games with twenty mistakes each. */
+    const slip = { i: 100, k: "walked", t: "f", loss: 20, end: false, low: false, best: "Nbxd7+", only: true };
+    const game = { id: "1".repeat(12), side: 1, plies: 300, outcome: "loss", how: "resignation", slips: Array(20).fill(slip), made: { end: 50, rest: 100 }, won: false, behind: false, moves: Array(300).fill("Nbxd7+").join(" "), opponent: "x".repeat(25), endedAt: 1766000000000, elo: 1200 };
+    await as(ALICE, async () => {
+      await save(ALICE, "report", { games: Array(30).fill(game) });
+      await expect(save(ALICE, "report", { x: "y".repeat(300000) })).rejects.toThrow();
+    });
+  });
+
+  test("goes when the account does", async () => {
+    const CARA = "33333333-3333-4333-8333-333333333333";
+    await db.query("insert into auth.users (id) values ($1)", [CARA]);
+    await as(CARA, async () => { await save(CARA, "report", {}); await db.query("select delete_my_account()"); });
+    expect(await rows("select * from chess_progress where user_id = $1", [CARA])).toHaveLength(0);
   });
 });
