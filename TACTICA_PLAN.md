@@ -17,15 +17,21 @@ streaks, and why a move was wrong (Phases 1 and 2).
 lined up in the world the run has reached (`src/tactica/menuStage.js`), in place
 of the pawn swinging at the queen.
 
-**Not done:** the abilities in Phase 3 (the owner picks them); weapons and hit
-effects; none of the speed
-numbers come from a real iPhone.
+**Weapons and hit effects (2026-12-25):** everything the characters hold is
+remodelled in Blender, with each side's trim and ring colours. Every capture
+now ends the same way, in chips of the victim's own wood, and all of it (light,
+dust, chips) is drawn by `pieces/hitFx.js` in two draws. The timing of captures
+did not change.
+
+**Not done:** the abilities in Phase 3 (the owner picks them); none of the
+speed numbers come from a real iPhone.
 
 **How the art is made** (each script says how to run it; Blender 5.2.6):
 
 | What | Script | What the game loads |
 | --- | --- | --- |
 | Characters | `scripts/tactica-pieces.py` | `public/tactica/pieces.glb` |
+| Weapons | `scripts/tactica-weapons.py` | `public/tactica/weapons.glb` |
 | Worlds | `scripts/tactica-worlds.py` | `public/tactica/worlds/` |
 | Bosses | `scripts/tactica-bosses/build.py` | `public/tactica/bosses/` |
 | Opening film | `scripts/tactica-film/` | `public/tactica/film/` |
@@ -60,6 +66,10 @@ One renderer serves every screen in turn (`stageRenderer.js`): a new one builds
 every shader again, which was nearly all of the wait between the menu and a
 game. The menu gets the rest ready while it is up (`scene.js` `open`), so
 nothing is drawn, or the loading screen lifted, before its shaders exist.
+
+Anything that flies or glows in a fight goes through `pieces/hitFx.js`, never a
+mesh of its own: its two meshes are always in the scene, so a capture builds no
+shapes and no shaders.
 
 **The view:** a quick pinch (or the mouse wheel) goes in to a character or out
 to the whole board; two fingers that stay down (or the right mouse button)

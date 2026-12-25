@@ -5,7 +5,7 @@
    in a puff of smoke, and she teleports onto its square.
    Same axes as the pawn: front +Z, up +Y. */
 import * as THREE from "three";
-import { WOOD, buildArm, holdAt, makeEye, makeMats, shadowed, turnedGeometry } from "./pawn.js";
+import { buildArm, holdAt, makeEye, makeMats, shadowed, turnedGeometry } from "./pawn.js";
 
 const BODY_PROFILE = [
   [0.0, 0.03], [0.47, 0.03], [0.5, 0.05], [0.505, 0.09], [0.49, 0.115],
@@ -38,9 +38,28 @@ function itemQuat(dir, edgeHint = new THREE.Vector3(1, 0, 0)) {
   return new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, y, z));
 }
 
+/* Her light, in her side's colour like the rings: the crystal, and the glow
+   her lightning and her sparkles share. */
+export const MAGIC = {
+  white: { orb: "#bfefff", glow: "#4fb4ff" },
+  black: { orb: "#ffc9c0", glow: "#ff4a4a" },
+};
+
+/* A ball of light, brightest in the middle and gone at its rim. */
+class HaloMaterial extends THREE.MeshBasicMaterial {
+  constructor(params) { super({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, ...params }); }
+  onBeforeCompile(shader) {
+    shader.vertexShader = shader.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vOut, vEye;")
+      .replace("#include <project_vertex>", "#include <project_vertex>\nvOut = normalMatrix * normal; vEye = -mvPosition.xyz;");
+    shader.fragmentShader = shader.fragmentShader.replace("#include <common>", "#include <common>\nvarying vec3 vOut, vEye;")
+      .replace("#include <opaque_fragment>", "diffuseColor.a *= pow(max(0.0, dot(normalize(vOut), normalize(vEye))), 3.0);\n#include <opaque_fragment>");
+  }
+  customProgramCacheKey() { return "tactica-halo"; }
+}
+
 /* Staff along its own +Y, held at the origin: dark wooden shaft, gold
    fittings and a ring cradling a glowing crystal orb at the top. */
-function buildStaff() {
+function buildStaff(colour) {
   const s = new THREE.Group();
   s.name = "staff";
   const wood = new THREE.MeshPhysicalMaterial({ color: "#3e2614", roughness: 0.45, clearcoat: 0.5 });
@@ -71,19 +90,14 @@ function buildStaff() {
   const tip = shadowed(new THREE.Mesh(new THREE.SphereGeometry(0.016, 12, 8), gold));
   tip.position.y = 0.8;
   s.add(tip);
-  const orb = new THREE.Mesh(
-    new THREE.SphereGeometry(0.055, 32, 20),
-    /* A glowing crystal: polished and lit from inside. (Not refracting glass:
-       that made every board with a queen draw the whole scene twice.) */
-    new THREE.MeshPhysicalMaterial({ color: "#bfefff", emissive: "#5fc8ff", emissiveIntensity: 0.75, roughness: 0.05, clearcoat: 1 }),
-  );
+  const light = MAGIC[colour], cut = new THREE.IcosahedronGeometry(0.058, 1);
+  /* A glowing cut crystal, lit from inside. (Not refracting glass: that made
+     every board with a queen draw the whole scene twice.) */
+  const orb = new THREE.Mesh(cut, new THREE.MeshPhysicalMaterial({ color: light.orb, emissive: light.glow, emissiveIntensity: 0.75, roughness: 0.05, clearcoat: 1, flatShading: true }));
   orb.name = "orb";
   orb.position.y = 0.72;
   s.add(orb);
-  const halo = new THREE.Mesh(
-    new THREE.SphereGeometry(0.11, 24, 16),
-    new THREE.MeshBasicMaterial({ color: "#7fd4ff", transparent: true, opacity: 0.12, depthWrite: false, blending: THREE.AdditiveBlending }),
-  );
+  const halo = new THREE.Mesh(new THREE.SphereGeometry(0.15, 24, 16), new HaloMaterial({ color: light.glow, opacity: 0.2 }));
   halo.name = "halo";
   halo.position.y = 0.72;
   s.add(halo);
@@ -141,7 +155,7 @@ export function buildQueen(colour = "white") {
   R.elbow.rotation.set(P.elbowR, 0, 0);
   L.elbow.rotation.set(P.elbowL, 0, 0);
   queen.updateMatrixWorld(true);
-  holdAt(queen, R.hand, buildStaff(), R.hand.getWorldPosition(new THREE.Vector3()), itemQuat(REST_STAFF));
+  holdAt(queen, R.hand, buildStaff(colour), R.hand.getWorldPosition(new THREE.Vector3()), itemQuat(REST_STAFF));
   return queen;
 }
 
@@ -158,7 +172,7 @@ const nTrack = (path, times, vals) => new THREE.NumberKeyframeTrack(path, times,
 const add = (a, b) => a.map((v, i) => v + b[i]);
 
 /* Key moments, in seconds. The lightning and puffs are effects that run
-   alongside the clip at these times (see makeZap and makePoof). */
+   alongside the clip at these times (see attacks.js). */
 export const SPELL = { raise: 0.5, point: 0.75, zapStart: 0.8, zapEnd: 1.35, enemyPoof: 1.35, vanish: 1.5, appear: 1.8, end: 2.5 };
 
 export function queenClips([dx, dz] = [-2.4, 2.4]) {
@@ -243,98 +257,3 @@ export function zappedClip() {
     vTrack("body", "scale", t, scl),
   ]);
 }
-
-/* ---------- Effects ---------- */
-
-/* Lightning from a moving start point (the orb) to a target point. Returns
-   update(t, from, to) and dispose(). The bolt is redrawn a few times a
-   second with fresh zigzags and a branch or two, so it crackles. */
-export function makeZap(scene) {
-  const group = new THREE.Group();
-  scene.add(group);
-  const core = new THREE.MeshBasicMaterial({ color: "#f2fbff", transparent: true, depthWrite: false });
-  const glow = new THREE.MeshBasicMaterial({ color: "#5fc8ff", transparent: true, opacity: 0.35, depthWrite: false, blending: THREE.AdditiveBlending });
-  /* A flickering glow where the bolt lands. (No real light: adding and
-     removing lights makes every material recompile, which stalls phones.) */
-  const spark = new THREE.Mesh(new THREE.SphereGeometry(0.14, 16, 10), new THREE.MeshBasicMaterial({ color: "#bfefff", transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending }));
-  group.add(spark);
-  let last = -1;
-  const jag = (a, b, depth, spread) => {
-    if (depth === 0) return [a, b];
-    const mid = a.clone().lerp(b, 0.5);
-    const len = a.distanceTo(b);
-    mid.add(new THREE.Vector3(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).multiplyScalar(len * spread));
-    return [...jag(a, mid, depth - 1, spread), ...jag(mid, b, depth - 1, spread).slice(1)];
-  };
-  const tube = (pts, r, mat) => {
-    const path = new THREE.CurvePath();
-    for (let i = 0; i < pts.length - 1; i++) path.add(new THREE.LineCurve3(pts[i], pts[i + 1]));
-    return new THREE.Mesh(new THREE.TubeGeometry(path, pts.length * 2, r, 5, false), mat);
-  };
-  const clear = () => {
-    for (const m of [...group.children]) if (m !== spark) { m.geometry.dispose(); group.remove(m); }
-  };
-  return {
-    update(time, from, to, strength = 1) {
-      spark.position.copy(to);
-      spark.material.opacity = strength > 0 ? strength * (0.45 + Math.random() * 0.4) : 0;
-      spark.scale.setScalar(0.7 + Math.random() * 0.6);
-      core.opacity = strength;
-      glow.opacity = 0.35 * strength;
-      if (strength <= 0) { clear(); return; }
-      if (Math.floor(time / 0.05) === last) return;
-      last = Math.floor(time / 0.05);
-      clear();
-      const main = jag(from, to, 4, 0.5);
-      group.add(tube(main, 0.011, core), tube(main, 0.04, glow));
-      for (let b = 0; b < 2; b++) {
-        const i = 3 + Math.floor(Math.random() * (main.length - 6));
-        const start = main[i];
-        const end = start.clone().add(new THREE.Vector3(Math.random() - 0.5, Math.random() - 0.7, Math.random() - 0.5).multiplyScalar(0.6));
-        const branch = jag(start, end, 3, 0.55);
-        group.add(tube(branch, 0.005, core), tube(branch, 0.018, glow));
-      }
-    },
-    dispose() { clear(); scene.remove(group); },
-  };
-}
-
-/* A puff at a point: smoke balls (or sparkles) bursting out and up while
-   they fade. Returns update(t) for t from 0 and dispose(). */
-export function makePoof(scene, at, { colour = "#d9d2c8", sparkle = false, count = 16, size = 0.16 } = {}) {
-  const group = new THREE.Group();
-  group.position.copy(at);
-  scene.add(group);
-  const geo = sparkle ? new THREE.OctahedronGeometry(1, 0) : new THREE.IcosahedronGeometry(1, 1);
-  const bits = [];
-  for (let i = 0; i < count; i++) {
-    const mat = sparkle
-      ? new THREE.MeshBasicMaterial({ color: colour, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })
-      : new THREE.MeshStandardMaterial({ color: colour, roughness: 1, transparent: true, depthWrite: false });
-    const m = new THREE.Mesh(geo, mat);
-    const a = (i / count) * Math.PI * 2 + Math.random() * 0.4;
-    const dir = new THREE.Vector3(Math.cos(a), 0.4 + Math.random() * 0.9, Math.sin(a)).normalize();
-    const s = size * (0.6 + Math.random() * 0.7);
-    m.position.set(0, 0.25 + Math.random() * 0.6, 0);
-    m.userData = { dir, speed: 0.7 + Math.random() * 0.8, s, y0: m.position.y, spin: Math.random() * 6 };
-    group.add(m);
-    bits.push(m);
-  }
-  return {
-    update(t) {
-      for (const m of bits) {
-        const { dir, speed, s, y0, spin } = m.userData;
-        const out = 1 - Math.exp(-t * 5);
-        m.position.set(dir.x * speed * out * 0.7, y0 + dir.y * speed * out * 0.7 + t * 0.2, dir.z * speed * out * 0.7);
-        const grow = sparkle ? s * Math.max(0, 1 - t * 1.6) : s * (0.5 + out);
-        m.scale.setScalar(Math.max(grow, 0.0001));
-        m.rotation.set(spin * t, spin * t * 0.7, 0);
-        m.material.opacity = Math.max(0, 1 - t / (sparkle ? 0.6 : 0.8));
-      }
-    },
-    dispose() { scene.remove(group); geo.dispose(); },
-  };
-}
-
-export const SPARKLE = { white: "#ffe6a8", black: "#d8c2ff" };
-export const finialWood = (colour) => FINIAL[colour] || WOOD[colour];

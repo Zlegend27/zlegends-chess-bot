@@ -11,8 +11,9 @@ import { takeRenderer, giveBack, leftovers, letGo } from "./stageRenderer.js";
 import { woodTexture, eyeMaterial, makeMats } from "./pieces/pawn.js";
 import { PieceMesh, pieceMaterial, canJoin, bakeFinish, addLighter } from "./pieces/onePiece.js";
 import { carve } from "./pieces/carved.js";
-import { KINDS, BUILD, clipsFor, reactionFor, attackEffects, PAWN_ATTACK_END } from "./pieces/attacks.js";
+import { KINDS, BUILD, clipsFor, reactionFor, attackEffects, swingOf, PAWN_ATTACK_END } from "./pieces/attacks.js";
 import { beatOf, speedAt } from "./pieces/timing.js";
+import { HitFx } from "./pieces/hitFx.js";
 import { play as playSound, ATTACK_CUES, buzz } from "./sound.js";
 import { artSettled } from "./sets/art.js";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
@@ -151,8 +152,6 @@ const templates = new Map();
 const SKIN_PIECES = true;
 /* Named meshes no code looks up, so free to merge. */
 const MERGEABLE_NAMES = new Set(["turnedBody"]);
-/* Attack effects a character always carries, unseen until it strikes. */
-const EFFECT_PARTS = new Set(["shockwave", "dust", "streakCore", "streakGlow"]);
 /** Frees what a removed character holds on the graphics card. Every
  *  character's skeleton keeps its bone positions in a small texture there,
  *  and removing the character from the scene doesn't free it: every new
@@ -378,6 +377,7 @@ export class TacticaScene {
     /* Camera shake strength (board units), set during an enemy rush. */
     this.shake = 0;
     this.camera = new THREE.PerspectiveCamera(45, 1, 0.1, 100);
+    this.hits = new HitFx(this.scene, this.camera);
     this.camPos = new THREE.Vector3(0, 11, 8);
     this.camLook = new THREE.Vector3(0, 0, 0.6);
     this.goalPos = this.camPos.clone();
@@ -578,9 +578,7 @@ export class TacticaScene {
       const idle = mixer.clipAction(idleFor(kind));
       idle.play();
       idle.time = Math.random() * idle.getClip().duration;
-      const effects = [];
-      model.traverse((o) => { if (EFFECT_PARTS.has(o.name)) effects.push(o); });
-      const entry = { group, holder, model, hit, kind, colour, mixer, idle, effects };
+      const entry = { group, holder, model, hit, kind, colour, mixer, idle };
       this.pieces.set(piece.sq, entry);
       this.decorate(entry);
       this.spiritLook(entry);
@@ -918,7 +916,7 @@ export class TacticaScene {
     /* The shadows once too: a shader that reads them can't be drawn with, so
        isn't finished, until there are some. */
     this.renderer.shadowMap.needsUpdate = true;
-    this.drawOnce(this.warmupGroup());
+    this.hits.warm(() => this.drawOnce(this.warmupGroup()));
     this.withCast(() => this.prewarmLive(true));
     this.wake();
   }
@@ -1801,8 +1799,6 @@ export class TacticaScene {
     });
   }
 
-  /** A burst of sparks where a piece is taken: thrown up and out, falling
-   *  back and fading in about two thirds of a second. */
   /** A floor won: each character on `squares` hops in turn and throws
    *  sparks, gold and cyan. */
   celebrate(squares) {
@@ -1816,46 +1812,9 @@ export class TacticaScene {
     }, i * 80));
   }
 
+  /** A burst of bright streaks thrown up from a square. */
   sparks(at, color = "#ffcf6a") {
-    if (!this.sparkMap) {
-      const c = document.createElement("canvas");
-      c.width = c.height = 32;
-      const g = c.getContext("2d"), grad = g.createRadialGradient(16, 16, 0, 16, 16, 16);
-      grad.addColorStop(0, "rgba(255,255,255,1)"); grad.addColorStop(0.4, "rgba(255,255,255,0.6)"); grad.addColorStop(1, "rgba(255,255,255,0)");
-      g.fillStyle = grad; g.fillRect(0, 0, 32, 32);
-      this.sparkMap = new THREE.CanvasTexture(c);
-    }
-    const N = 26, pos = new Float32Array(N * 3), vel = [];
-    for (let i = 0; i < N; i++) {
-      const a = Math.random() * Math.PI * 2, out = 1.2 + Math.random() * 2.2;
-      vel.push([Math.cos(a) * out, 1.5 + Math.random() * 2.5, Math.sin(a) * out]);
-      pos[i * 3] = at.x; pos[i * 3 + 1] = at.y + 0.5; pos[i * 3 + 2] = at.z;
-    }
-    const geo = new THREE.BufferGeometry();
-    geo.setAttribute("position", new THREE.BufferAttribute(pos, 3));
-    const mat = new THREE.PointsMaterial({ map: this.sparkMap, color, size: 0.16, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
-    const points = new THREE.Points(geo, mat);
-    points.frustumCulled = false;
-    this.scene.add(points);
-    let life = 0;
-    const step = (dt) => {
-      life += dt;
-      for (let i = 0; i < N; i++) {
-        vel[i][1] -= dt * 7;
-        pos[i * 3] += vel[i][0] * dt; pos[i * 3 + 1] += vel[i][1] * dt; pos[i * 3 + 2] += vel[i][2] * dt;
-      }
-      geo.attributes.position.needsUpdate = true;
-      mat.opacity = Math.max(0, 1 - life / 0.7);
-      this.wake();
-      if (life >= 0.7) {
-        this.everyFrame = this.everyFrame.filter((x) => x !== step);
-        this.scene.remove(points);
-        /* The material isn't disposed: that would delete its shader and
-           make the next burst recompile it (see setMarks). */
-        geo.dispose();
-      }
-    };
-    this.everyFrame.push(step);
+    this.hits.sparks(at.clone().setY(at.y + 0.5), { count: 20, col: color, speed: 4.6, spread: 0.8, rise: 1.1, life: 0.6 });
     this.wake();
   }
 
@@ -1917,7 +1876,7 @@ export class TacticaScene {
     return new Promise((resolve) => this.tween(1500, (t) => {
       if (generation !== this.generation) return;
       const fall = Math.min(1, Math.max(0, (t - 0.12) / 0.38)), after = Math.max(0, (t - 0.5) / 0.5);
-      if (fall === 1 && !landed) { landed = true; playSound("landHeavy", { volume: 0.9 }); this.kick = 0.1; this.sparks(at); buzz(40); }
+      if (fall === 1 && !landed) { landed = true; playSound("landHeavy", { volume: 0.9 }); this.kick = 0.1; this.hits.thump(at, entry.colour, 1.1); this.hits.splinters(at, entry.colour, { count: 12, ring: true, reach: 0.4 }); buzz(40); }
       h.rotation.z = 1.42 * fall * fall - Math.abs(Math.sin(after * Math.PI * 2)) * 0.12 * (1 - after);
       /* He pivots on the rim of his base, not its middle. */
       entry.group.position.y = 0.3 * Math.sin(h.rotation.z);
@@ -2124,7 +2083,7 @@ export class TacticaScene {
           return;
         }
         playSound("poof", { volume: 0.7 });
-        if (!fast) this.sparks(b);
+        if (!fast) { this.hits.shatter(b.clone().setY(0.45), victim.colour, { count: 16 }); this.wake(); }
         this.tween(fast ? 0 : quick ? QUICK_CAPTURE_MS : CAPTURE_MS, (t) => { if (current()) victim.group.scale.setScalar(Math.max(0.001, 1 - t)); }, resolve);
       });
     }).then(finish);
@@ -2239,8 +2198,12 @@ export class TacticaScene {
       r.timeScale = act.timeScale;
       r.play();
     }
+    /* The clip is run through once now, unseen, for the path of the swing. */
+    const swing = swingOf(mover.kind, mover.model, (t) => { act.time = t; mover.mixer.update(0); }, this.hits);
+    act.time = 0;
+    mover.mixer.update(0);
     const fx = attackEffects(mover.kind, {
-      scene: this.scene, attacker: mover.model, victim: victim.model, from: a, to: b,
+      hits: this.hits, swing, attacker: mover.model, victim: victim.model, from: a, to: b,
       scale: PIECE_SCALE, attackerColour: mover.colour, victimColour: victim.colour,
     });
     const end = mover.kind === "pawn" ? PAWN_ATTACK_END : clip.duration;
@@ -2249,7 +2212,7 @@ export class TacticaScene {
     if (shot) this.attackShot(from, to, mover.colour === this.nearColour, leapRoom);
     return new Promise((resolve) => {
       this.active.push({
-        act, react: r, beat, quick, weight, fx, end, mover, victim, at: b,
+        act, react: r, beat, quick, weight, fx, end, mover, victim,
         /* Each attack's sounds, on the attack's own clock. */
         cues: ATTACK_CUES[mover.kind] ?? [], cueAt: 0, loud: quick ? 0.8 : 1,
         done: () => {
@@ -2720,8 +2683,8 @@ export class TacticaScene {
       }
       /* Characters in a hit-stop hold their pose. */
       for (const entry of this.pieces.values()) if (!(entry.frozenUntil > now)) entry.mixer.update(since);
-      for (const entry of this.pieces.values()) for (const o of entry.effects) o.visible = o.material.opacity > 0.002;
       for (const step of this.everyFrame) step(since);
+      this.hits.begin(since);
       for (const run of this.active) {
         if (!run.hit && run.act.time >= run.beat.hit) {
           run.hit = true;
@@ -2731,7 +2694,6 @@ export class TacticaScene {
           run.mover.frozenUntil = now + run.beat.hold;
           run.victim.frozenUntil = now + run.beat.hold;
           this.kick = Math.max(this.kick ?? 0, (IMPACT_KICK[run.mover.kind] ?? 0.06) * (run.quick ? 0.4 : run.weight ? 1.6 : 1));
-          this.sparks(run.at);
           buzz(25);
         }
         run.fx.update(run.act.time);
@@ -2740,6 +2702,8 @@ export class TacticaScene {
           playSound(name, { volume: volume * run.loud });
         }
       }
+      this.hits.end();
+      if (this.hits.busy) this.wake();
       /* An attack ends when its clip does, or when it was stopped or its
          attacker left the board (its clock would never run again, and the
          camera would wait for it forever). */
@@ -2815,7 +2779,7 @@ export class TacticaScene {
     this.scene.traverse((o) => { if (o.isLight) o.shadow?.dispose(); });
     if (this.warmup) { freeBones(this.warmup); for (const o of this.warmup.children) o.geometry?.dispose(); }
     /* Pictures this scene drew for itself. */
-    for (const t of [this.bondKit?.glow[0].map, this.bondKit?.aura.map, this.beamTexture, this.sparkMap]) t?.dispose();
+    for (const t of [this.bondKit?.glow[0].map, this.bondKit?.aura.map, this.beamTexture]) t?.dispose();
     giveBack(this.kit, leftovers(this.scene, cast));
   }
 }

@@ -221,26 +221,6 @@ export function buildBishop(colour = "white") {
   const katana = buildKatana();
   katana.scale.setScalar(KATANA_SCALE);
   holdAt(bishop, R.hand, katana, R.hand.getWorldPosition(new THREE.Vector3()), bladeQuat(REST_BLADE));
-
-  /* Slash streak left along his path; it hangs off the root so it can
-     stretch from the start square to where he stops. */
-  const streak = new THREE.Group();
-  streak.name = "streak";
-  streak.scale.set(1, 1, 0.001);
-  const geo = new THREE.BoxGeometry(0.035, 0.012, 1);
-  geo.translate(0, 0, 0.5);
-  const core = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: "#ffffff", transparent: true, opacity: 0, depthWrite: false }));
-  core.name = "streakCore";
-  core.position.y = 0.8;
-  streak.add(core);
-  const glowGeo = new THREE.PlaneGeometry(0.22, 1);
-  glowGeo.rotateX(-Math.PI / 2);
-  glowGeo.translate(0, 0, 0.5);
-  const glow = new THREE.Mesh(glowGeo, new THREE.MeshBasicMaterial({ color: "#bfe6ff", transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending }));
-  glow.name = "streakGlow";
-  glow.position.y = 0.8;
-  streak.add(glow);
-  bishop.add(streak);
   return bishop;
 }
 
@@ -253,20 +233,20 @@ const rawQTrack = (node, times, quats) =>
   new THREE.QuaternionKeyframeTrack(node + ".quaternion", times, quats.flat());
 const vTrack = (node, prop, times, vals) =>
   new THREE.VectorKeyframeTrack(node + "." + prop, times, vals.flat());
-const nTrack = (path, times, vals) => new THREE.NumberKeyframeTrack(path, times, vals);
 const add = (a, b) => a.map((v, i) => v + b[i]);
 
+/* His dash along the diagonal, in seconds. */
+export const DASH = { start: 0.47, end: 0.56 };
 /* When the cut shows on the enemy (after he has already passed through). */
 export const SPLIT_T = 0.9;
 /* How far past the target he skids before stepping back onto it. */
-const OVERSHOOT = 0.75;
+export const OVERSHOOT = 0.75;
 
 export function bishopClips([dx, dz] = [-2.4, 2.4]) {
   const P = POSES;
   const dist = Math.hypot(dx, dz), ux = dx / dist, uz = dz / dist;
   const yaw = Math.atan2(dx, dz);
   const end = [dx + ux * OVERSHOOT, 0, dz + uz * OVERSHOOT];
-  const full = dist + OVERSHOOT;
 
   const blink = [[1, 1, 1], [1, 1, 1], [1, 0.08, 1], [1, 1, 1], [1, 1, 1]];
   const bt = [0, 2.3, 2.39, 2.48, 3.2];
@@ -297,20 +277,11 @@ export function bishopClips([dx, dz] = [-2.4, 2.4]) {
     qTrack("elbowL", t, K.map((k) => [P[k].elbowL, 0, 0])),
   ];
 
-  const st = [0, 0.47, 0.5, 0.56, 0.75, 1.0, 2.0];
-  const streak = [
-    qTrack("streak", st, st.map(() => [0, yaw, 0])),
-    vTrack("streak", "scale", st, [[1, 1, 0.001], [1, 1, 0.001], [1, 1, full * 0.45], [1, 1, full], [1, 1, full], [1, 1, full], [1, 1, 0.001]]),
-    nTrack("streakCore.material.opacity", st, [0, 0, 1, 1, 0.8, 0, 0]),
-    nTrack("streakGlow.material.opacity", st, [0, 0, 0.9, 0.9, 0.5, 0, 0]),
-  ];
-
   const attack = new THREE.AnimationClip("attack", 2.0, [
     vTrack("body", "position", t, pos),
     qTrack("body", t, rot),
     vTrack("body", "scale", t, scl),
     ...arms,
-    ...streak,
   ]);
 
   const rt = [0, 0.15, 0.4, 0.62, 0.75];
