@@ -24,7 +24,7 @@ const RANK = ["losing", "worse", "about equal", "better", "winning"];
 
 export const GRADE_WORD = {
   brilliant: "brilliant", great: "a great move", best: "the best move", excellent: "excellent", good: "good",
-  book: "a book move", inaccuracy: "an inaccuracy", mistake: "a mistake", blunder: "a blunder", miss: "a miss",
+  book: "a book move", forced: "forced", inaccuracy: "an inaccuracy", mistake: "a mistake", blunder: "a blunder", miss: "a miss",
 };
 
 /** `fen`: the position before the move. `before`: the engine's score there

@@ -58,12 +58,12 @@ class Engine {
           const score = mate != null
             ? Math.sign(Number(mate)) * (MATE - Math.abs(Number(mate)) * 2)
             : Number(get("cp") ?? 0);
-          lines.set(Number(get("multipv") ?? 1), score);
+          lines.set(Number(get("multipv") ?? 1), { score, pv: parts.slice(parts.indexOf("pv") + 1, parts.indexOf("pv") + 9) });
         } else if (line.startsWith("bestmove")) {
           clearTimeout(timer);
           this.onLine = null;
           const best = line.split(" ")[1];
-          resolve({ s: lines.get(1) ?? 0, s2: lines.get(2) ?? null, best: best === "(none)" ? null : best });
+          resolve({ s: lines.get(1)?.score ?? 0, s2: lines.get(2)?.score ?? null, pv: lines.get(1)?.pv, best: best === "(none)" ? null : best });
         }
       };
       this.send(`position fen ${fen}`);

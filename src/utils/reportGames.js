@@ -68,8 +68,10 @@ export function gameToRead(game) {
  *  against. */
 export function keptGame(game, moves, digest) {
   const mine = game.color === 1 ? game.whiteElo : game.blackElo;
+  const theirs = game.color === 1 ? game.blackElo : game.whiteElo;
+  const rating = (elo) => (Number.isFinite(elo) ? elo : null);
   return {
-    ...digest, moves: moves.join(" "), opponent: game.opponent, endedAt: game.endedAt ?? null, elo: Number.isFinite(mine) ? mine : null,
+    ...digest, moves: moves.join(" "), opponent: game.opponent, endedAt: game.endedAt ?? null, elo: rating(mine), opponentElo: rating(theirs),
   };
 }
 
@@ -100,7 +102,12 @@ export function gameToReview(kept, site, name) {
   const result = kept.outcome === "draw" ? "1/2-1/2" : (kept.outcome === "win") === (kept.side === 1) ? "1-0" : "0-1";
   const clean = (s) => String(s || "").replace(/["\\\]]/g, "");
   const white = clean(kept.side === 1 ? name : kept.opponent), black = clean(kept.side === 1 ? kept.opponent : name);
-  const pgn = `[White "${white}"]\n[Black "${black}"]\n[Result "${result}"]\n\n${buildPgn(kept.moves.split(" "), result)}`;
+  /* Game Review grades by rating, so the ratings come along. Reports read
+     before the opponent's was kept take the player's own, which is close. */
+  const elos = kept.elo ? [kept.elo, kept.opponentElo ?? kept.elo] : [];
+  const [whiteElo, blackElo] = kept.side === 1 ? elos : [...elos].reverse();
+  const ratings = elos.length ? `[WhiteElo "${whiteElo}"]\n[BlackElo "${blackElo}"]\n` : "";
+  const pgn = `[White "${white}"]\n[Black "${black}"]\n${ratings}[Result "${result}"]\n\n${buildPgn(kept.moves.split(" "), result)}`;
   return { id: kept.id, site, pgn, color: kept.side, opponent: kept.opponent, outcome: kept.outcome, endedAt: kept.endedAt, siteAccuracy: null };
 }
 
