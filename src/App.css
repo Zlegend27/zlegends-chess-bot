@@ -229,6 +229,12 @@
 .rushHudTop{ display:flex; justify-content:space-between; align-items:baseline; gap:8px; }
 .rushHudBand{ font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:.06em; color:var(--yellow); }
 .rushHudSolved{ font-size:12px; font-weight:700; color:var(--white); }
+/* A race: the friend's score, across from yours. A long name gives way first. */
+.rushHudRival{ display:flex; gap:5px; min-width:0; font-size:12px; font-weight:700; color:var(--yellow); }
+.rushHudRival span{ overflow:hidden; text-overflow:ellipsis; }
+:root[data-theme="sweetheart"] .rushHudRival{ color:#8A5A00; }
+.raceTitle, .rushIntro, .rushBestLine{ overflow-wrap:anywhere; }
+.boxHead.raceTitle{ padding-right:36px; }
 .rushMistakeBoxes{ display:flex; gap:6px; }
 .rushMistakeBox{ width:18px; height:18px; border-radius:var(--r-2xs); border:1.5px solid #FF4C5B77;
   background:#1D1038; transition:background .2s ease, box-shadow .2s ease; }
@@ -1071,7 +1077,7 @@ html.noZoom, html.noZoom body, html.noZoom .tactica{ touch-action:pan-x pan-y; }
 :root[data-theme="sweetheart"] .tc-rushTiles .rushTile.ok{ color:#7EE2A0; } :root[data-theme="sweetheart"] .tc-rushTiles .rushTile.miss:not(.fixed){ color:#FF9AA3; }
 .whyWrong{ margin:0; padding:0 8px; text-align:center; font-size:14px; line-height:1.45; color:var(--white); }
 .rushEndLinks{ display:flex; gap:8px; }
-.rushEndLinks .btn{ flex:1; min-height:44px; }
+.rushEndLinks .btn{ flex:1 1 auto; min-height:44px; padding-inline:8px; }
 /* Blind Chess Trainer: the verdict after an answer. */
 .blindRight{ color:#6FCF97; }
 .blindWrong{ color:#FF7B9C; }

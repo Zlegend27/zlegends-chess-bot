@@ -23,6 +23,7 @@ import { mainTheme, themeName } from "../utils/puzzleThemes";
 import { RUSH_DURATIONS } from "../utils/rushDurations";
 import { currentStreak, utcDay } from "../utils/dailyStreak";
 import { dailyShareText, rushShareText } from "../utils/shareScore";
+import { raceResult, raceScoreAt } from "../utils/rushRace";
 import RushTiles from "./RushTiles";
 import ShareScoreButton from "./ShareScoreButton";
 import { moveCounter } from "../utils/moveNumber";
@@ -37,6 +38,25 @@ const HeartbreakReplay = lazy(() => import("./HeartbreakReplay"));
 /* Your own drawings on the board (useBoardSketch): orange, like Chess.com's. */
 const SKETCH = "#F0902A";
 const PenIcon = () => <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04a1 1 0 0 0 0-1.41l-2.34-2.34a1 1 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z" /></svg>;
+
+/* A race's two scores on the Rush bar: yours, and the friend's as it stood
+   this far into their run. Once yours is over, their final score. */
+function RaceScores({ race, solved, startRef, over }) {
+  const [theirs, setTheirs] = useState(0);
+  useEffect(() => {
+    if (over) return undefined;
+    const tick = () => setTheirs(raceScoreAt(race, (Date.now() - startRef.current) / 1000));
+    tick();
+    const t = setInterval(tick, 250);
+    return () => clearInterval(t);
+  }, [race, startRef, over]);
+  return (
+    <>
+      <span className="rushHudSolved">You {solved}</span>
+      <span className="rushHudRival"><span>{race.name}</span> <b>{over ? race.solved : theirs}</b></span>
+    </>
+  );
+}
 
 /* After a Rank Bot game: one tap on how it felt. He's tuned from what real
    games show, and how a game felt is the one thing the moves can't say. */
@@ -91,7 +111,7 @@ function RankClock({ startRef, running }) {
   return <span className="rankClock">{Math.floor(s / 60)}:{String(s % 60).padStart(2, "0")}</span>;
 }
 
-export default function PlayView({ missMode = false, missesLeft = 0, practiceMisses, canExplain = false, whyText = null, showWhy, rushLog = [], rushLoading = false, practiceMore = null, dailyStreak, rankMode, rank, rankDone, rankLoading, rankStartRef, startRankPuzzle, showRankSolution, mateFxProps, rechecking, betterMoveLine, rankTestNote, activeOpening, activePuzzle, analysisBusy, analysisContent, analysisLabel, analysisMove, analyzing, arrowLine, bestArrow, boardColorId, boardRef, boardVars, botColor, botLine, heartbreak = null, boardColors, audioContext, sfxOn, botMood, botTaken, colorPick, curMoveIdx, difficultyIdx, difficultyRef, displayName, playerName, dragCellSize, dragFrom, dragPos, eng, evalLabel, evalPawns, exitMissedAttempt, exitPractice, exitPuzzle, exitReplay, exitRush, endRush, formatClock, gameStyle, gradeDetail, gradeProgress, grading, hideEvalBar, hideRushSummary, hinting, inChk, liveOpening, missedAttempt, mode, moveGrades, moveList, nameDraft, nameEditOpen, newGame, newGameConfirm, onCopyPgn, onDifficultyChange, onHint, openLeaderboard, openReviewPage, pairs, pastedGame, pauseSpectate, pgnToast, pieceImgSrc, pieceSetId, playMove, playerAdvantageCp, playerColor, playerShare, practice, practiceMove, practiceNext, practiceReveal, promo, puzzleBand, puzzleFeedback, puzzleMove, puzzleSolved, solutionShown, unrated, quizDoneToast, quizMove, quizOpening, rankBotAssessedElo, rankBotGames, playerRating, replayFull, replayIndex, replayPlaying, replayStep, result, resumeSpectate, reviewSpectateGame, spectateFromFen, spectateFen, reviewIndex, reviewInfo, reviewMissedPuzzle, reviewing, rows, rushDuration, rushMilestone, rushMissedSolved = [], playAgain, rushMistakes, rushMode, rushResult, rushSolved, rushSummaryOpen, rushTimeLeft, saveDisplayName, setColorPick, setNameDraft, setNameEditOpen, setNewGameConfirm, setPlayerColor, setPromo, setReplayIndex, setReviewIndex, setRushSummaryOpen, setShareLinkFallback, setShareToast, setSiteView, shareLinkFallback, shareToast, spectateBlackIdx, spectateMode, spectateOpeningId, spectatePaused, spectateWhiteIdx, startPuzzle, startQuiz, startSpectate, status, stopSpectate, sweetheart, thinking, toggleAnalyze, toggleReplayPlay, uiT, undo, youDiff, youTaken, onQuit, profile, accountAvatar, signedIn, onSignIn }) {
+export default function PlayView({ missMode = false, missesLeft = 0, practiceMisses, canExplain = false, whyText = null, showWhy, rushLog = [], rushRace = null, rushStartRef, rushLoading = false, practiceMore = null, dailyStreak, rankMode, rank, rankDone, rankLoading, rankStartRef, startRankPuzzle, showRankSolution, mateFxProps, rechecking, betterMoveLine, rankTestNote, activeOpening, activePuzzle, analysisBusy, analysisContent, analysisLabel, analysisMove, analyzing, arrowLine, bestArrow, boardColorId, boardRef, boardVars, botColor, botLine, heartbreak = null, boardColors, audioContext, sfxOn, botMood, botTaken, colorPick, curMoveIdx, difficultyIdx, difficultyRef, displayName, playerName, dragCellSize, dragFrom, dragPos, eng, evalLabel, evalPawns, exitMissedAttempt, exitPractice, exitPuzzle, exitReplay, exitRush, endRush, formatClock, gameStyle, gradeDetail, gradeProgress, grading, hideEvalBar, hideRushSummary, hinting, inChk, liveOpening, missedAttempt, mode, moveGrades, moveList, nameDraft, nameEditOpen, newGame, newGameConfirm, onCopyPgn, onDifficultyChange, onHint, openLeaderboard, openReviewPage, pairs, pastedGame, pauseSpectate, pgnToast, pieceImgSrc, pieceSetId, playMove, playerAdvantageCp, playerColor, playerShare, practice, practiceMove, practiceNext, practiceReveal, promo, puzzleBand, puzzleFeedback, puzzleMove, puzzleSolved, solutionShown, unrated, quizDoneToast, quizMove, quizOpening, rankBotAssessedElo, rankBotGames, playerRating, replayFull, replayIndex, replayPlaying, replayStep, result, resumeSpectate, reviewSpectateGame, spectateFromFen, spectateFen, reviewIndex, reviewInfo, reviewMissedPuzzle, reviewing, rows, rushDuration, rushMilestone, rushMissedSolved = [], playAgain, rushMistakes, rushMode, rushResult, rushSolved, rushSummaryOpen, rushTimeLeft, saveDisplayName, setColorPick, setNameDraft, setNameEditOpen, setNewGameConfirm, setPlayerColor, setPromo, setReplayIndex, setReviewIndex, setRushSummaryOpen, setShareLinkFallback, setShareToast, setSiteView, shareLinkFallback, shareToast, spectateBlackIdx, spectateMode, spectateOpeningId, spectatePaused, spectateWhiteIdx, startPuzzle, startQuiz, startSpectate, status, stopSpectate, sweetheart, thinking, toggleAnalyze, toggleReplayPlay, uiT, undo, youDiff, youTaken, onQuit, profile, accountAvatar, signedIn, onSignIn }) {
   /* No zoom on the game screen at all (useNoZoom): pinching beside the
      board used to zoom the page mid-game and push the board off screen. */
   useNoZoom();
@@ -144,8 +164,12 @@ export default function PlayView({ missMode = false, missesLeft = 0, practiceMis
               )}
               <div className="rushHudBody">
                 <div className="rushHudTop">
-                  <span className="rushHudBand">{activePuzzle ? `Rated ${activePuzzle.rating}` : ""}</span>
-                  <span className="rushHudSolved">Solved {rushSolved}</span>
+                  {rushRace ? <RaceScores race={rushRace} solved={rushSolved} startRef={rushStartRef} over={!!rushResult} /> : (
+                    <>
+                      <span className="rushHudBand">{activePuzzle ? `Rated ${activePuzzle.rating}` : ""}</span>
+                      <span className="rushHudSolved">Solved {rushSolved}</span>
+                    </>
+                  )}
                 </div>
                 <div className="rushMistakeBoxes" role="img" aria-label={`${rushMistakes} of 3 mistakes`}>
                   {[0, 1, 2].map(i => (
@@ -763,7 +787,7 @@ export default function PlayView({ missMode = false, missesLeft = 0, practiceMis
          solved. Guarded outside Modal because rushResult is null otherwise. */}
       {rushMode && rushResult && rushSummaryOpen && (
         <Modal open onClose={hideRushSummary} closeLabel="Close results" maxWidth={400} style={{ width: "min(400px, 92vw)", minWidth: undefined, color: "var(--white)" }}>
-          <div className="boxHead">Puzzle Rush · {RUSH_DURATIONS.find(d => d.seconds === rushDuration)?.label}</div>
+          <div className="boxHead raceTitle">{rushRace ? raceResult(rushRace, rushResult.solved) : `Puzzle Rush · ${RUSH_DURATIONS.find(d => d.seconds === rushDuration)?.label}`}</div>
           <p className="rushReason" role="status">
             {rushResult.reason === "time" ? "Time's up." : rushResult.reason === "ended" ? "You ended the run." : "Three misses end the run."}
           </p>
@@ -772,7 +796,7 @@ export default function PlayView({ missMode = false, missesLeft = 0, practiceMis
             <span className="rushScoreLbl">solved</span>
           </div>
           <p className={"rushBestLine" + (rushResult.newBest ? " new" : "")}>
-            {rushResult.newBest ? "New best!" : `Your best: ${rushResult.best ?? 0}`}
+            {rushRace ? `${rushRace.name} solved ${rushRace.solved} · ` : ""}{rushResult.newBest ? "New best!" : `Your best: ${rushResult.best ?? 0}`}
           </p>
           {rushLog.length > 0 && <RushTiles log={rushLog} done={rushMissedSolved} onOpen={(entry) => reviewMissedPuzzle(entry.puzzle)} />}
           <button type="button" className="btn gold" style={{ width: "100%" }} onClick={playAgain} disabled={rushLoading}>{rushLoading ? "Getting puzzles…" : "Play again"}</button>
@@ -780,7 +804,7 @@ export default function PlayView({ missMode = false, missesLeft = 0, practiceMis
             {/* Runs with no clock aren't on a leaderboard. */}
             {rushDuration != null && <button type="button" className="btn ghost" onClick={() => openLeaderboard(rushDuration)}>Leaderboard</button>}
             {rushResult.solved > 0 && (
-              <ShareScoreButton kind="rush" path="/rush" text={rushShareText(rushResult.solved, rushDuration)} onFallback={setShareLinkFallback} />
+              <ShareScoreButton kind="rush" path={rushResult.share ?? "/rush"} label={rushResult.share ? "Challenge" : "Share"} text={rushShareText(rushResult.solved, rushDuration, !!rushResult.share)} onFallback={setShareLinkFallback} />
             )}
             <button type="button" className="btn ghost" onClick={exitRush}>Done</button>
           </div>
