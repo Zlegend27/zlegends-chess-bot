@@ -87,7 +87,7 @@ function bishopCut({ hits, victim, from, to, scale, victimColour, swing }) {
     victim.updateMatrixWorld(true);
     const centre = victim.getWorldPosition(new THREE.Vector3()).add(new THREE.Vector3(0, 0.62 * scale, 0));
     victim.visible = false;
-    const cutColour = victimColour === "white" ? "#efe2c8" : "#7a5236";
+    const cutColour = hits.worn?.[victimColour]?.inside ?? (victimColour === "white" ? "#efe2c8" : "#7a5236");
     const halves = [1, -1].map((sign) => {
       /* Skinned characters (scene.js skinParts) need their bones copied too. */
       const obj = cloneSkinned(victim);

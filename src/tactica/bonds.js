@@ -6,6 +6,7 @@
 import { loadSetting, saveSetting } from "../utils/storage";
 import { noteTacticaChange } from "./accountSync.js";
 import { loadStory, bondsOpen, redEyes } from "./story.js";
+import { wearLooks } from "./looks.js";
 
 export const BOND_KINDS = ["pawn", "knight", "bishop", "rook", "queen", "king"];
 export const KIND_NAMES = { pawn: "Pawn", knight: "Knight", bishop: "Bishop", rook: "Rook", queen: "Queen", king: "King" };
@@ -63,11 +64,13 @@ export function levelsOf(bonds) {
 }
 
 /** Dresses a scene for where the player stands with the pieces: their bond
- *  looks (none while the bond is refused) and red eyes in hard mode. */
+ *  looks (none while the bond is refused), red eyes in hard mode, and the
+ *  skins they wear (looks.js). */
 export function applyStory(scene) {
   const story = loadStory();
   scene.setBonds(bondsOpen(story) ? levelsOf(loadBonds()) : {});
   scene.setRedEyes(redEyes(story));
+  wearLooks(scene);
 }
 
 export function loadBonds() {
