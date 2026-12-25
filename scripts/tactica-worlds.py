@@ -1,13 +1,15 @@
 """Chess Tactica worlds, built and lit in Blender.
 
-Run:  blender -b --factory-startup -P scripts/tactica-worlds.py -- <world> <out folder> [quick]
-      <world>: bin | ice | volcano | demon
+Run:  blender -b --factory-startup -P scripts/tactica-worlds.py -- <world> <out folder> [quick] [pano | above]
+      <world>: bin | ice | volcano | demon | space (Puzzle Rush)
 
 A phone can't light a mountain range or a storm in real time, so each world is
 lit here once (Cycles) and kept as pictures on simple shapes:
   far.jpg, back.jpg   what is seen all round from the board: ahead, and behind
   near.jpg, mid.jpg   the ground, seen from straight above
   ground.glb          the shape of that ground, which the pictures are laid on
+  crystals.glb        space only: the crystals and loose stones, their light painted on
+                      (pack it and ground.glb with: npx @gltf-transform/cli meshopt in.glb out.glb)
 src/tactica/sets/baked.js puts them together; the water, lava, snow, bosses and
 lights that move stay live in each world's own file.
 
@@ -20,7 +22,7 @@ import numpy as np
 from mathutils import Vector
 
 A = sys.argv[sys.argv.index("--") + 1:]
-WORLD, OUT, QUICK = A[0], A[1], len(A) > 2
+WORLD, OUT, QUICK = A[0], A[1], "quick" in A
 os.makedirs(OUT, exist_ok=True)
 bpy.ops.wm.read_factory_settings(use_empty=True)
 SC = bpy.context.scene
@@ -28,8 +30,8 @@ rnd = np.random.default_rng(7)
 Q = .45 if QUICK else 1
 
 # What each picture covers. Kept in step with baked.js.
-EYE = (0, 4, 0) if WORLD == "bin" else (0, 3, 4)
-EL = {"bin": (-40, 52), "demon": (-55, 50)}.get(WORLD, (-9, 50))
+EYE = {"bin": (0, 4, 0), "space": (0, 14, 10)}.get(WORLD, (0, 3, 4))
+EL = {"bin": (-40, 52), "demon": (-55, 50), "space": (-90, 50)}.get(WORLD, (-9, 50))
 FRONT = 200
 NEAR = (0, 0, 24)             # centre x, z, width
 MID = (0, -8, 72)
@@ -147,8 +149,9 @@ def rock(name, c, r, seed, squash=(1, 1, 1), amount=.45, freq=1.1, n=180, under=
     o = grid_mesh(name, c[0]+d[0]*k*r*squash[0], c[1]+y*r, c[2]+d[2]*k*r*squash[2], wrap=True); return o
 
 # ---------- Ground ----------
-def ground(H, look, mat, floor, near_n=1500, mid_n=1500):
-    """H(x, z) -> height. look(x, z, y, slope) -> (colour, emission)."""
+def ground(H, look, mat, floor, near_n=1500, mid_n=1500, clip=False):
+    """H(x, z) -> height. look(x, z, y, slope) -> (colour, emission). clip: end the light
+    version cleanly at the floor, for ground that hangs in the air."""
     def patch(name, c, n, hole=None):
         n = int(n*Q); cx, cz, w = c; a = np.linspace(-w/2, w/2, n); z, x = np.meshgrid(cz+a, cx+a, indexing="ij"); y = H(x, z)
         if hole: y = np.where((np.abs(x-hole[0]) < hole[2]/2-.1) & (np.abs(z-hole[1]) < hole[2]/2-.1), y-1.0, y)
@@ -159,6 +162,7 @@ def ground(H, look, mat, floor, near_n=1500, mid_n=1500):
     for name, c, n, tris in (("near", NEAR, 260, 13000), ("mid", MID, 300, 9000)):
         cx, cz, w = c; t = np.linspace(-w/2, w/2, n); z, x = np.meshgrid(cz+t, cx+t, indexing="ij"); y = H(x, z)
         o = grid_mesh("low_"+name, x, y, z); import bmesh; bm = bmesh.new(); bm.from_mesh(o.data)
+        if clip: bmesh.ops.bisect_plane(bm, geom=bm.verts[:]+bm.edges[:]+bm.faces[:], plane_co=(0, 0, floor), plane_no=(0, 0, 1), clear_inner=True)
         dead = [f for f in bm.faces if max(v.co.z for v in f.verts) < floor or (name == "mid" and all(abs(v.co.x) < NEAR[2]/2 and abs(v.co.y) < NEAR[2]/2 for v in f.verts))]
         bmesh.ops.delete(bm, geom=dead, context="FACES"); bm.to_mesh(o.data); cnt = len(bm.faces)*2; bm.free()
         if cnt:
@@ -178,13 +182,13 @@ def render(name, w, h, samples):
         for d in p.devices: d.use = d.type == "OPTIX"
         SC.cycles.device = "GPU"
     except Exception as e: print("no gpu", e)
-    SC.cycles.samples = int(samples*(.3 if QUICK else 1)); SC.cycles.use_denoising = True; SC.cycles.denoiser = "OPENIMAGEDENOISE"; SC.cycles.max_bounces = 5; SC.cycles.sample_clamp_indirect = 4
+    SC.cycles.samples = int(samples*(.3 if QUICK else .4 if WORLD == "space" else 1)); SC.cycles.use_denoising = True; SC.cycles.denoiser = "OPENIMAGEDENOISE"; SC.cycles.max_bounces = 5; SC.cycles.sample_clamp_indirect = 4
     SC.view_settings.view_transform = "Standard"; r.resolution_x, r.resolution_y = int(w*Q), int(h*Q); r.image_settings.file_format = "JPEG"; r.image_settings.quality = 86; r.filepath = os.path.join(OUT, name); bpy.ops.render.render(write_still=True)
 def camera(): c = bpy.data.cameras.new("c"); o = link(bpy.data.objects.new("c", c)); SC.camera = o; c.clip_end = 3000; return o, c
 def pano():
     o, c = camera(); c.type = "PANO"; o.location = W(EYE); o.rotation_euler = (math.pi/2, 0, 0)
     t = c if hasattr(c, "longitude_min") else c.cycles; t.panorama_type = "EQUIRECTANGULAR"; t.latitude_min, t.latitude_max = (math.radians(e) for e in EL)
-    s = math.radians(FRONT/2); t.longitude_min, t.longitude_max = -s, s; w = 3072 if WORLD == "demon" else 4096; render("far.jpg", w, round(w/FRONT*(EL[1]-EL[0])), 128)
+    s = math.radians(FRONT/2); t.longitude_min, t.longitude_max = -s, s; w = 3072 if WORLD in ("demon", "space") else 4096; render("far.jpg", w, round(w/FRONT*(EL[1]-EL[0])), 128)
     o.rotation_euler = (math.pi/2, 0, math.pi); s = math.radians((360-FRONT)/2); t.longitude_min, t.longitude_max = -s, s; w = w//2; render("back.jpg", w, round(w/(360-FRONT)*(EL[1]-EL[0])), 96)
 def above(lows, mid=True):
     for name, c in (("near", NEAR), ("mid", MID)):
@@ -374,10 +378,80 @@ def bin_():
     li = np.zeros(len(me.loops), np.int32); me.loops.foreach_get("vertex_index", li); co = np.zeros(len(me.vertices)*3, np.float32); me.vertices.foreach_get("co", co); co = co.reshape(-1, 3)[li]; uv.data.foreach_set("uv", (co[:, :2]/24+.5).ravel().astype(np.float32)); o.hide_render = True
     board(4.45, -.4); return [o]
 
-lows = {"ice": ice, "volcano": volcano, "demon": demon, "bin": bin_}[WORLD]()
+# ---------- Puzzle Rush: a rock adrift over a ringed giant ----------
+def space():
+    # The game looks down at this board from high up, so the giant hangs low: its edge climbs
+    # across the view from the left, and the board's surroundings are its clouds and the void.
+    def way(az, el): a, e = math.radians(az), math.radians(el); return np.array([math.sin(a)*math.cos(e), math.sin(e), -math.cos(a)*math.cos(e)])
+    PC, PR = way(62, -56), math.sin(math.radians(50)); SUN = way(-62, 6)*.86+way(20, 60)*.5; SUN /= np.linalg.norm(SUN)
+    AX = np.cross(PC, way(-28, -18)); AX /= np.linalg.norm(AX); AX = AX*.30+(-PC)*.55+np.array([0, .55, 0]); AX /= np.linalg.norm(AX); E1 = np.cross(AX, [1, 0, 0]); E1 /= np.linalg.norm(E1); E2 = np.cross(AX, E1)
+    def f(dx, dy, dz):
+        d = (dx, dy, dz); dot = lambda v: dx*v[0]+dy*v[1]+dz*v[2]
+        # The void: folds of violet and magenta gas with dark lanes through them.
+        q = fbm(dx*1.7+4, dy*1.7, dz*1.7, n=4); w = [v*2.3+2.0*fbm(dx*1.5+k, dy*1.5+3*k, dz*1.5, n=3) for k, v in enumerate(d)]; n = fbm(w[0], w[1], w[2], n=7, gain=.55); lane = ridged(w[0]*.9+5, w[1]*.9, w[2]*.9, n=5)
+        c = mix(C("#0b0620"), C("#4a1c8c"), np.clip(n*2.1-.55, 0, 1)); c = mix(c, C("#c23ae0"), np.clip(n*q*4.6-.95, 0, 1)**1.5*.85); c = mix(c, C("#2aa8d8"), np.clip(fbm(w[2]*.8, w[0]*.8+9, w[1]*.8, n=5)*2.7-1.45, 0, 1)*.6); c = c*(1-.62*ss(.42, .75, lane))[..., None]
+        c = c+(np.exp(-(np.arccos(np.clip(dot(way(-10, -16)), -1, 1))/.34)**2)*(.35+1.3*n))[..., None]*C("#e060ff")*.42
+        # The giant: bands of cloud, torn and curled by the winds between them.
+        b = dot(PC); hit = b*b-(1-PR*PR); on = (hit > 0) & (b > 0); t = b-np.sqrt(np.clip(hit, 0, None)); N = [(d[i]*t-PC[i])/PR for i in range(3)]; nd = lambda v: N[0]*v[0]+N[1]*v[1]+N[2]*v[2]
+        lat = nd(AX); lx, lz = nd(E1), nd(E2); big = fbm(lx*2.2+3, lat*5, lz*2.2, n=4)-.5; curl = fbm(lx*5+3*big, lat*13+4*big, lz*5, n=6, gain=.58)-.5; v = lat*7.5+1.5*big+1.15*curl; band = .5+.5*np.sin(v*2.1)+.22*np.sin(v*5.3+1); fil = fbm(lx*9+5*curl, lat*46+9*curl, lz*9, n=5, gain=.6)
+        g = mix(C("#2c1160"), C("#8b3fe0"), np.clip(band*.75+fil*.5-.2, 0, 1)); g = mix(g, C("#f08af0"), ss(.72, 1.15, band+(fil-.5)*.9)*.62); g = mix(g, C("#1f8fc0"), ss(.60, .86, .5+.5*np.sin(v*1.05+2)+(fil-.5)*.5)*.50)
+        for az, sz in ((.55, .17), (2.5, .10), (4.2, .13)):                 # the great storms
+            sc = E1*math.cos(az)*.86+E2*math.sin(az)*.86+AX*(.42-az*.14); sc = sc/np.linalg.norm(sc); u, h_ = nd(np.cross(AX, sc)), lat-float(AX @ sc); rr = np.hypot(u*.62, h_*1.3)/sz; sw = np.arctan2(h_*1.3, u*.62)+4.5*np.exp(-rr*1.2)+rr*2.2; near = nd(sc) > .3
+            g = mix(g, mix(C("#5a1ea8"), C("#8ff4ff"), np.clip(.5+.5*np.sin(sw*2)+(fil-.5), 0, 1)), ss(1.25, .5, rr)*near*.75)
+        lam = nd(SUN); day = ss(-.30, .85, lam); face = np.clip(-(N[0]*dx+N[1]*dy+N[2]*dz), 0, 1); g = g*(.10+1.05*day)[..., None]; g = g+((1-face)**3.2*(.10+1.1*ss(-.5, .7, lam)))[..., None]*C("#6fe0ff")*1.15
+        # Its air, glowing past the edge on the side toward the sun.
+        off = np.clip(np.arccos(np.clip(b, -1, 1))-math.asin(PR), 0, 9); sunny = ss(-.55, .75, (dot(SUN)-b*float(PC @ SUN))); air = (np.exp(-off/.018)*1.0+np.exp(-off/.085)*.34)*(.12+sunny)
+        c = c+air[..., None]*mix(C("#58c8ff"), C("#b050ff"), ss(0, .1, off))*1.15; edge = ss(-.001, .006, hit)*(b > 0); c = mix(c, g, edge)
+        # The rings: thousands of thin bands of ice, in front of the giant and behind it.
+        den = dot(AX); tr = float(PC @ AX)/np.where(np.abs(den) < 1e-5, 1e-5, den); p = [d[i]*tr-PC[i] for i in range(3)]; rad = np.sqrt(p[0]**2+p[1]**2+p[2]**2)/PR; seen = (tr > 0) & (rad > 1.13) & (rad < 1.29) & ~(on & (tr > t))
+        k = vn(rad*70, 2.5)*.5+vn(rad*260, 7.5)*.3+vn(rad*900, 1.5)*.2; al = np.clip(k*1.7-.32, 0, 1)*ss(1.13, 1.145, rad)*ss(1.29, 1.27, rad)*(1-.85*ss(.004, .0, np.abs(rad-1.228))); sh = p[0]*SUN[0]+p[1]*SUN[1]+p[2]*SUN[2]; far_ = np.sqrt(np.clip((rad*PR)**2-sh**2, 0, None)); dark = ss(PR*1.02, PR*.97, far_)*(sh < 0)
+        return mix(c, mix(C("#a878f0"), C("#ffe2ff"), k)*(1.0-.88*dark)[..., None], al*seen*.9)
+    sky(f, 1.0, h=2560); sun(SUN, C("#fff0ff"), 3.0, 3); sun((.25, .9, .45), C("#b9a4ff"), .9, 16)
+    # A belt of rocks far off, for the pictures.
+    belt = material("belt", (.17, .15, .24), .9, bump=(.5, .6, .5), fog=(C("#5a2a9c"), 60, 330, .6))
+    for i in range(70):
+        a = rnd.uniform(-180, 180); d = rnd.uniform(70, 240); e = -14-.24*a*(1 if abs(a) < 120 else 0)+rnd.normal(0, 9); p = np.array(EYE)+way(a, np.clip(e, -80, 30))*d; FAR_ONLY.append(put(rock("belt", p, d*rnd.uniform(.006, .022)*(2.0 if i % 9 == 0 else 1), i*2.3, (1.3, .9, 1), .7, 1.5, 140), belt))
+    # The crystals: they light the rock around them, and go to the game as shapes of their own.
+    vs, cs, fs = [], [], []; spots = [(-6.1, -5.7, 1.5, 9), (6.3, -5.3, 1.7, 10), (-6.5, .6, 1.05, 7), (6.6, 1.9, 1.0, 7), (-5.6, 6.0, .80, 8), (5.2, 6.5, .85, 8), (-.9, 7.2, .5, 5), (2.2, 6.2, .32, 4), (-3.2, 6.3, .34, 4), (-3.9, -6.6, .7, 5), (4.0, -6.7, .75, 5)]
+    def crystals(H):
+        for x0, z0, big, count in spots:
+            tone = C("#d94bf0") if h3(int(x0*10), int(z0*10), 5) > .42 else C("#3ee7f5"); y0 = float(H(np.array([x0]), np.array([z0]))[0])
+            lamp((x0, y0+big*.7, z0), tone, 60*big**1.6, .3)
+            for i in range(count):
+                a = rnd.uniform(0, 6.28); out = (0 if i == 0 else rnd.uniform(.25, .75))*big*.75; h = big*(1.25 if i == 0 else rnd.uniform(.35, .95)); r = h*rnd.uniform(.13, .19); px, pz = x0+math.sin(a)*out, z0+math.cos(a)*out; gy = float(H(np.array([px]), np.array([pz]))[0])-.12
+                if gy < -2.2: continue
+                up = np.array([math.sin(a)*out/big*.75+rnd.uniform(-.1, .1), 1, math.cos(a)*out/big*.75+rnd.uniform(-.1, .1)]); up /= np.linalg.norm(up); e = np.cross(up, [0, 0, 1]); e /= np.linalg.norm(e); g = np.cross(up, e); base = np.array([px, gy, pz]); tw = rnd.uniform(0, 1); ring = lambda k, rr, hh: [base+up*hh+(e*math.cos(tw+j*math.pi/3)+g*math.sin(tw+j*math.pi/3))*rr for j in range(6)]
+                lo, hi = ring(0, r*.8, 0), ring(1, r, h*.74); tip = base+up*h+e*r*.25
+                for j in range(6):
+                    q = (j+1) % 6
+                    for tri, lev in (((lo[j], lo[q], hi[q]), (0, 0, 1)), ((lo[j], hi[q], hi[j]), (0, 1, 1)), ((hi[j], hi[q], tip), (1, 1, 1.35))):
+                        nn = np.cross(tri[1]-tri[0], tri[2]-tri[0]); nn = nn/max(np.linalg.norm(nn), 1e-6); nn = nn if nn @ (sum(tri)/3-base-up*h*.4) > 0 else -nn; lit = .34+.5*max(0, nn @ SUN)+.42*max(0, nn[1])
+                        for p_, l in zip(tri, lev): vs.append(p_); cs.append(np.clip((tone*.16+C("#2a0f5c")*.3)*(1-min(l, 1))+tone*lit*min(l, 1)*1.05+(l > 1)*np.ones(3)*.35, 0, 1))
+        # Loose stones hanging round the rock, painted with the same light.
+        for i, (x, y, z, q) in enumerate(((8.9, -.9, -7.4, .95), (10.4, -2.4, -5.0, .6), (-9.6, -2.6, 3.4, .6), (-8.0, -1.8, 7.6, .6), (8.3, -1.7, 7.9, .75), (-2.6, -2.4, 9.6, .5), (2.4, -2.9, 9.9, .38), (5.6, -3.4, 10.4, .45), (-5.4, -3.6, 10.6, .7), (-3.8, -1.5, -8.8, .45), (4.6, -1.9, -9.0, .5), (12.4, -5.0, 1.6, .9))):
+            m, n = 17, 24; th, ph = np.meshgrid(np.linspace(0, math.pi, m), np.linspace(0, 2*math.pi, n, endpoint=False), indexing="ij"); D = np.stack([np.sin(th)*np.sin(ph), np.cos(th), np.sin(th)*np.cos(ph)], -1); k = 1+.75*(ridged(D[..., 0]*1.3+i*3.1, D[..., 1]*1.3, D[..., 2]*1.3, n=4)-.45); V = np.array([x, y, z])+D*(k*q)[..., None]*[1.15, .85, 1]; T = np.cross(np.gradient(V, axis=0), np.roll(V, -1, 1)-np.roll(V, 1, 1)); T /= np.maximum(np.linalg.norm(T, axis=-1, keepdims=True), 1e-6); T = np.where((T*D).sum(-1, keepdims=True) < 0, -T, T); T[0], T[-1] = [0, 1, 0], [0, -1, 0]
+            shade = lambda nn, r: C("#77729c")*(.08+.66*max(0, nn @ SUN)+.32*max(0, nn[1]))*min(1.15, .35+.75*r)+C("#7a3cff")*.05+C("#d94bf0")*.10*max(0, -nn[1]+.2)
+            for u in range(m-1):
+                for v in range(n):
+                    a, b, c, d = (u, v), (u+1, v), (u+1, (v+1) % n), (u, (v+1) % n)
+                    for tri in ((a, b, c), (a, c, d)):
+                        if np.linalg.norm(np.cross(V[tri[1]]-V[tri[0]], V[tri[2]]-V[tri[0]])) < 1e-6: continue
+                        for p_ in tri: vs.append(V[p_]); cs.append(np.clip(shade(T[p_], k[p_]), 0, 1))
+        me = bpy.data.meshes.new("crystals"); me.from_pydata([W(v) for v in vs], [], [(i, i+1, i+2) for i in range(0, len(vs), 3)]); o = link(bpy.data.objects.new("crystals", me)); a = me.color_attributes.new("Color", "FLOAT_COLOR", "CORNER"); a.data.foreach_set("color", np.concatenate([np.array(cs), np.ones((len(cs), 1))], 1).ravel().astype(np.float32)); me.color_attributes.active_color = a
+        bpy.ops.object.select_all(action="DESELECT"); o.select_set(True); bpy.ops.export_scene.gltf(filepath=os.path.join(OUT, "crystals.glb"), export_format="GLB", use_selection=True, export_yup=True, export_materials="NONE", export_animations=False, export_normals=False, export_vertex_color="ACTIVE"); o.hide_render = True
+    def H(x, z):
+        rr = np.hypot(x, z); a = np.arctan2(x, z); sq = np.maximum(np.abs(x), np.abs(z)); r_ = .55*rr+.45*sq*1.12; edge = 7.35+2.7*(fbm(np.sin(a)*2.7+6, np.cos(a)*2.7+2, n=5)-.5); n = ridged(x*.42+3, z*.42, n=6); d1, d2, cid, *_ = cells(x*.62+.7*fbm(x*.7, z*.7), z*.62+.7*fbm(z*.7+5, x*.7), .9, 13)
+        y = -.42+ss(4.7, 6.2, sq)*(n*.95-.30+(cid-.5)*.34)+.10*fbm(x*2.6, z*2.6)-.16*ss(.07, 0, d2-d1)*ss(4.6, 5.3, sq); y = y-ss(edge-.7, edge+1.1, r_)*(2.8+1.8*ridged(x*.9, z*.9, n=4)); y = np.where(r_ > edge+1.6, -9, y)
+        return y
+    def look(x, z, y, s):
+        d1, d2, cid, *_ = cells(x*.62+.7*fbm(x*.7, z*.7), z*.62+.7*fbm(z*.7+5, x*.7), .9, 13); n = fbm(x*2.1, z*2.1); c = mix(C("#262338"), C("#8a86a8"), np.clip(n*1.5-.35+cid*.25, 0, 1)); c = mix(c, C("#cdbcf0"), ss(.62, .85, ridged(x*1.3, z*1.3))*.35*(s > .75)); c = mix(c, C("#0d0720"), ss(-.7, -2.5, y)*.95)
+        v = ss(.055, .012, d2-d1)*ss(.46, .66, fbm(x*.35+8, z*.35, n=3))*ss(4.7, 5.5, np.maximum(np.abs(x), np.abs(z)))*ss(.55, .85, s)*ss(-1.5, -.6, y); return c, v[..., None]*mix(C("#b030ff"), C("#40e0ff"), ss(.42, .6, fbm(x*.2, z*.2+4, n=2)))*1.7
+    crystals(H); lows = ground(H, look, material("moonrock", rough=.8, emit=True, bump=(7, .45, .06)), -2.6, mid_n=60, clip=True); board(); return lows
+
+lows = {"ice": ice, "volcano": volcano, "demon": demon, "bin": bin_, "space": space}[WORLD]()
 grounds = [o for o in bpy.data.objects if o.name in ("near", "mid")]
 for o in grounds: o.hide_render = True
-pano()
+if "above" not in A: pano()
 for o in grounds: o.hide_render = False
 for o in FAR_ONLY: o.hide_render = True
-above(lows, WORLD != "bin")
+if "pano" not in A: above(lows, WORLD not in ("bin", "space"))

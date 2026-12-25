@@ -6,10 +6,9 @@ import { WORLDS } from "./worlds.js";
 import { loadSetting } from "../utils/storage";
 
 /** `start` is the mode opened directly, or null for the front screen, which
- *  shows the furthest world reached. Puzzle Rush has a world of its own with
- *  nothing to download. */
+ *  shows the furthest world reached. Puzzle Rush has a world of its own. */
 export function headStart(start) {
-  if (start === "blitz") return;
+  if (start === "blitz") { fetchWorld("space"); return; }
   const reached = start ? 0 : Number(loadSetting("tacticaRunReached", 0)) || 0;
   const { id } = WORLDS[reached] ?? WORLDS[0];
   fetchSky(id);
