@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import { MATE } from "../engine/chessEngine";
-import { whyText } from "./whyWrong";
+import { rightText, whyText } from "./whyWrong";
 
 /* White has just left the queen on d4 to Black's knight. */
 const HANGING = "4k3/8/2n5/8/3Q4/8/8/4K3 b - - 0 1";
@@ -20,4 +20,11 @@ test("is honest when the move wasn't bad, only not the best", () => {
   expect(whyText({ after: quiet, san: "Qd4", pv: ["e8e7"], score: -900 })).toBe("Qd4 is still good for you, but there was something much stronger.");
   expect(whyText({ after: quiet, san: "Qd4", pv: ["e8e7"], score: 0 })).toContain("much more to win");
   expect(whyText({ after: quiet, san: "Qd4", pv: [], score: 0 })).toBe("");
+});
+
+test("says what the right move gets, even after their best answer", () => {
+  const fen = "4k3/8/2n5/8/3Q4/8/8/4K3 b - - 0 1";
+  expect(rightText({ fen, uci: "c6d4", san: "Nxd4", pv: ["e1d2"], score: 700 })).toBe("Even after their best answer, Kd2, you come out a queen ahead.");
+  expect(rightText({ fen, uci: "e8e7", san: "Ke7", pv: ["d4e4"], score: -20 })).toBe("Ke7 leaves you about equal.");
+  expect(rightText({ fen, uci: "e8e7", san: "Ke7", pv: ["d4e4"], score: MATE - 5 })).toBe("Ke7 forces checkmate.");
 });

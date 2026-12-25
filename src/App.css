@@ -773,7 +773,7 @@ select:hover{ border-color:var(--cyan); }
   .youCard{ order:3; }
   /* The buttons come right after the board and your card, so a whole game
      fits on the screen; whose move it is, Draw and Rank Bot's line follow. */
-  .replayCtrls, .reviewCtrls, .playCtrls, .puzzleCtrls, .whyWrong, .whyLink{ order:4; }
+  .replayCtrls, .reviewCtrls, .playCtrls, .puzzleCtrls, .puzzleCoach, .whyWrong, .whyLink{ order:4; }
   /* Rank Bot's question and the log-in offer after a game: they had no
      place of their own and landed above everything. */
   .panel > .newGameConfirm, .panel > .toast{ order:4; }
@@ -878,7 +878,7 @@ html.noZoom, html.noZoom body, html.noZoom .tactica{ touch-action:pan-x pan-y; }
   .root .layout > .boardCol, .root .layout > .panel{ display:contents; }
   .root .boardCol > *, .root .panel > *{ grid-column:2; justify-self:stretch; width:auto; margin-bottom:6px; }
   .root .boardCol > .botCard, .root .boardCol > .rushHud, .root .boardCol > .puzzleHud{ order:1; }
-  .root .panel > .reviewCoach{ order:2; }
+  .root .panel > .reviewCoach, .root .panel > .puzzleCoach{ order:2; }
   .root .boardCol > .youCard{ order:3; }
   .root .boardCol > .ctrls, .root .panel > .ctrls, .root .boardCol > .reviewCtrls, .root .panel > .reviewCtrls, .root .panel > .newGameConfirm, .root .panel > .toast{ order:4; }
   .root .boardCol > .statusRow{ order:5; }
@@ -1076,6 +1076,10 @@ html.noZoom, html.noZoom body, html.noZoom .tactica{ touch-action:pan-x pan-y; }
 /* Tactica is dark in both themes, so its tiles keep the light text. */
 :root[data-theme="sweetheart"] .tc-rushTiles .rushTile.ok{ color:#7EE2A0; } :root[data-theme="sweetheart"] .tc-rushTiles .rushTile.miss:not(.fixed){ color:#FF9AA3; }
 .whyWrong{ margin:0; padding:0 8px; text-align:center; font-size:14px; line-height:1.45; color:var(--white); }
+/* Zlegend2700 teaching under a training puzzle. Three lines high from the
+   start, so the buttons under it stay put for most of what he says. */
+.puzzleCoach{ align-self:center; box-sizing:border-box; }
+.puzzleCoach .botBubble{ min-height:62px; padding-right:14px; color:var(--white); font-size:14px; }
 .rushEndLinks{ display:flex; gap:8px; }
 .rushEndLinks .btn{ flex:1 1 auto; min-height:44px; padding-inline:8px; }
 /* Blind Chess Trainer: the verdict after an answer. */

@@ -111,7 +111,7 @@ function RankClock({ startRef, running }) {
   return <span className="rankClock">{Math.floor(s / 60)}:{String(s % 60).padStart(2, "0")}</span>;
 }
 
-export default function PlayView({ training = null, startTraining, missMode = false, missesLeft = 0, practiceMisses, canExplain = false, whyText = null, showWhy, rushLog = [], rushRace = null, rushStartRef, rushLoading = false, practiceMore = null, dailyStreak, rankMode, rank, rankDone, rankLoading, rankStartRef, startRankPuzzle, showRankSolution, mateFxProps, rechecking, betterMoveLine, rankTestNote, activeOpening, activePuzzle, analysisBusy, analysisContent, analysisLabel, analysisMove, analyzing, arrowLine, bestArrow, boardColorId, boardRef, boardVars, botColor, botLine, heartbreak = null, boardColors, audioContext, sfxOn, botMood, botTaken, colorPick, curMoveIdx, difficultyIdx, difficultyRef, displayName, playerName, dragCellSize, dragFrom, dragPos, eng, evalLabel, evalPawns, exitMissedAttempt, exitPractice, exitPuzzle, exitReplay, exitRush, endRush, formatClock, gameStyle, gradeDetail, gradeProgress, grading, hideEvalBar, hideRushSummary, hinting, inChk, liveOpening, missedAttempt, mode, moveGrades, moveList, nameDraft, nameEditOpen, newGame, newGameConfirm, onCopyPgn, onDifficultyChange, onHint, openLeaderboard, openReviewPage, pairs, pastedGame, pauseSpectate, pgnToast, pieceImgSrc, pieceSetId, playMove, playerAdvantageCp, playerColor, playerShare, practice, practiceMove, practiceNext, practiceReveal, promo, puzzleBand, puzzleFeedback, puzzleMove, puzzleSolved, solutionShown, unrated, quizDoneToast, quizMove, quizOpening, rankBotAssessedElo, rankBotGames, playerRating, replayFull, replayIndex, replayPlaying, replayStep, result, resumeSpectate, reviewSpectateGame, spectateFromFen, spectateFen, reviewIndex, reviewInfo, reviewMissedPuzzle, reviewing, rows, rushDuration, rushMilestone, rushMissedSolved = [], playAgain, rushMistakes, rushMode, rushResult, rushSolved, rushSummaryOpen, rushTimeLeft, saveDisplayName, setColorPick, setNameDraft, setNameEditOpen, setNewGameConfirm, setPlayerColor, setPromo, setReplayIndex, setReviewIndex, setRushSummaryOpen, setShareLinkFallback, setShareToast, setSiteView, shareLinkFallback, shareToast, spectateBlackIdx, spectateMode, spectateOpeningId, spectatePaused, spectateWhiteIdx, startPuzzle, startQuiz, startSpectate, status, stopSpectate, sweetheart, thinking, toggleAnalyze, toggleReplayPlay, uiT, undo, youDiff, youTaken, onQuit, profile, accountAvatar, signedIn, onSignIn }) {
+export default function PlayView({ training = null, startTraining, openTraining, hints = 0, hintPuzzle, coachLine = null, missMode = false, missesLeft = 0, practiceMisses, canExplain = false, whyText = null, showWhy, rushLog = [], rushRace = null, rushStartRef, rushLoading = false, practiceMore = null, dailyStreak, rankMode, rank, rankDone, rankLoading, rankStartRef, startRankPuzzle, showRankSolution, mateFxProps, rechecking, betterMoveLine, rankTestNote, activeOpening, activePuzzle, analysisBusy, analysisContent, analysisLabel, analysisMove, analyzing, arrowLine, bestArrow, boardColorId, boardRef, boardVars, botColor, botLine, heartbreak = null, boardColors, audioContext, sfxOn, botMood, botTaken, colorPick, curMoveIdx, difficultyIdx, difficultyRef, displayName, playerName, dragCellSize, dragFrom, dragPos, eng, evalLabel, evalPawns, exitMissedAttempt, exitPractice, exitPuzzle, exitReplay, exitRush, endRush, formatClock, gameStyle, gradeDetail, gradeProgress, grading, hideEvalBar, hideRushSummary, hinting, inChk, liveOpening, missedAttempt, mode, moveGrades, moveList, nameDraft, nameEditOpen, newGame, newGameConfirm, onCopyPgn, onDifficultyChange, onHint, openLeaderboard, openReviewPage, pairs, pastedGame, pauseSpectate, pgnToast, pieceImgSrc, pieceSetId, playMove, playerAdvantageCp, playerColor, playerShare, practice, practiceMove, practiceNext, practiceReveal, promo, puzzleBand, puzzleFeedback, puzzleMove, puzzleSolved, solutionShown, unrated, quizDoneToast, quizMove, quizOpening, rankBotAssessedElo, rankBotGames, playerRating, replayFull, replayIndex, replayPlaying, replayStep, result, resumeSpectate, reviewSpectateGame, spectateFromFen, spectateFen, reviewIndex, reviewInfo, reviewMissedPuzzle, reviewing, rows, rushDuration, rushMilestone, rushMissedSolved = [], playAgain, rushMistakes, rushMode, rushResult, rushSolved, rushSummaryOpen, rushTimeLeft, saveDisplayName, setColorPick, setNameDraft, setNameEditOpen, setNewGameConfirm, setPlayerColor, setPromo, setReplayIndex, setReviewIndex, setRushSummaryOpen, setShareLinkFallback, setShareToast, setSiteView, shareLinkFallback, shareToast, spectateBlackIdx, spectateMode, spectateOpeningId, spectatePaused, spectateWhiteIdx, startPuzzle, startQuiz, startSpectate, status, stopSpectate, sweetheart, thinking, toggleAnalyze, toggleReplayPlay, uiT, undo, youDiff, youTaken, onQuit, profile, accountAvatar, signedIn, onSignIn }) {
   /* No zoom on the game screen at all (useNoZoom): pinching beside the
      board used to zoom the page mid-game and push the board off screen. */
   useNoZoom();
@@ -139,7 +139,7 @@ export default function PlayView({ training = null, startTraining, missMode = fa
     : rankMode && rankDone && puzzleSolved && rankDone.solved && !puzzleFeedback
       ? `Solved in ${rankDone.seconds}s${rankDone.fast ? ". Fast!" : ""}`
     : solutionShown && !rankMode ? "Here's the solution"
-    : puzzleSolved && training && !training.queue.length ? `Training done.${currentStreak(dailyStreak, utcDay()) > 1 ? ` ${currentStreak(dailyStreak, utcDay())} day streak!` : ""}`
+    : puzzleSolved && training && !training.queue.length ? "Training done."
     : puzzleSolved && !rankMode ? "Solved! Nice work."
     : puzzleSolved ? (puzzleFeedback || "Solved (unrated)")
     : puzzleFeedback || toFind;
@@ -691,8 +691,12 @@ export default function PlayView({ training = null, startTraining, missMode = fa
             </div>
           )}
 
+          {/* In Your training he teaches: what to look for, hints, and why a
+              move works or doesn't (utils/teach.js). */}
+          {activePuzzle && coachLine && <BotBubble key={activePuzzle.id} line={coachLine} muted={!sfxOn} avatarSize={56} className="puzzleCoach" />}
+
           {/* After a wrong move, outside a live Rush: what's wrong with it. */}
-          {activePuzzle && canExplain && (
+          {activePuzzle && canExplain && !coachLine && (
             whyText && whyText !== "loading"
               ? <p className="whyWrong" role="status">{whyText}</p>
               : <button type="button" className="rushTextLink whyLink" onClick={showWhy} disabled={whyText === "loading"}>{whyText === "loading" ? "Checking…" : "Why was that wrong?"}</button>
@@ -701,24 +705,24 @@ export default function PlayView({ training = null, startTraining, missMode = fa
           {activePuzzle && training && !rushMode && (
             <div className="ctrls puzzleCtrls">
               {!puzzleSolved && !solutionShown
-                ? <button className="btn ghost" onClick={showRankSolution}>Show solution</button>
+                ? <button className="btn ghost" onClick={hintPuzzle}>{["Hint", "Which piece?"][hints] ?? "Show solution"}</button>
                 : solutionShown && <button className="btn ghost" onClick={() => startPuzzle(activePuzzle)}>Try again</button>}
               {(puzzleSolved || solutionShown) && training.queue.length > (solutionShown ? 1 : 0) && (
                 <button className={"btn " + (solutionShown ? "ghost" : "gold")} onClick={startTraining}>Next puzzle</button>
               )}
-              <button className={"btn " + (puzzleSolved && !solutionShown && !training.queue.length ? "gold" : "ghost")} onClick={() => { exitPuzzle(); setSiteView("puzzlesHome"); }}>{training.queue.length ? "Back" : "Done"}</button>
+              <button className={"btn " + (puzzleSolved && !solutionShown && !training.queue.length ? "gold" : "ghost")} onClick={openTraining}>{training.queue.length ? "Back" : "Done"}</button>
             </div>
           )}
 
           {activePuzzle && missMode && !rushMode && !rankMode && (
             <div className="ctrls puzzleCtrls">
               {!puzzleSolved && !solutionShown
-                ? <button className="btn ghost" onClick={showRankSolution}>Show solution</button>
+                ? <button className="btn ghost" onClick={hintPuzzle}>{["Hint", "Which piece?"][hints] ?? "Show solution"}</button>
                 : solutionShown && <button className="btn ghost" onClick={() => startPuzzle(activePuzzle)}>Try again</button>}
               {missesLeft > (puzzleSolved && !solutionShown ? 0 : 1) && (
                 <button className={"btn " + (puzzleSolved && !solutionShown ? "gold" : "ghost")} onClick={practiceMisses}>Next ({missesLeft - (puzzleSolved && !solutionShown ? 0 : 1)} more)</button>
               )}
-              <button className="btn ghost" onClick={() => { exitPuzzle(); setSiteView("puzzlesHome"); }}>Back</button>
+              <button className="btn ghost" onClick={() => openTraining}>Back</button>
             </div>
           )}
 

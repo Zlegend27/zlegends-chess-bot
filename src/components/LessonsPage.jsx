@@ -12,6 +12,8 @@ import { LESSONS } from "../data/lessons";
 import { PUBLISHED_GUIDES } from "../data/guides";
 import PixelAvatar, { ZBLINDFOLD, ZBLINDFOLD_PAL } from "./PixelAvatar";
 import PageGuide from "./PageGuide";
+import TrainingPage, { DumbbellIcon } from "./TrainingPage";
+import { trainingNote } from "../utils/training";
 
 const COUNT_WORDS = { 3: "Three", 4: "Four", 5: "Five", 6: "Six", 7: "Seven", 8: "Eight", 9: "Nine", 10: "Ten" };
 
@@ -38,13 +40,14 @@ import { cburnettPieceSvgUrl } from "../utils/cburnettPieceSvg";
  *  the player/trainer takes over the board. Same page-not-modal,
  *  own-page pattern as LeaderboardPage.jsx -- local state
  *  only, since nothing here touches the main Play board/engine. */
-export default function LessonsPage({ onOpenings, onBlind, onRegisterBack, startTrainer = false, onStarted, sweetheart }) {
+export default function LessonsPage({ onOpenings, onBlind, onRegisterBack, startTrainer = false, startTraining = false, training, onStarted, sweetheart }) {
   const [lessonId, setLessonId] = useState(null);
   const [chapterNumber, setChapterNumber] = useState(null);
   /* Arriving at an opening's own address (/openings/vienna-game) opens the
      trainer on that course. Read once, as the page opens. */
   const [startCourse] = useState(() => courseForPath(window.location.pathname)?.id ?? null);
   const [trainerOpen, setTrainerOpen] = useState(!!startCourse || startTrainer);
+  const [trainingOpen, setTrainingOpen] = useState(startTraining);
   /* "Courses" on the library opens the trainer here, once. */
   useEffect(() => { onStarted?.(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   /* The address follows the open course, so it can be shared or refreshed;
@@ -63,12 +66,13 @@ export default function LessonsPage({ onOpenings, onBlind, onRegisterBack, start
   const levelRef = useRef(null);
   /* The Opening Trainer's own levels (a session, an opening), stepped first. */
   const trainerStepRef = useRef(null);
-  levelRef.current = { chapter: chapterNumber != null, lesson: lessonId != null, trainer: trainerOpen };
+  levelRef.current = { chapter: chapterNumber != null, lesson: lessonId != null, trainer: trainerOpen, training: trainingOpen };
   useEffect(() => {
     onRegisterBack?.(() => {
       const l = levelRef.current;
       if (l.chapter) { setChapterNumber(null); return "stay"; }
       if (l.lesson) { setLessonId(null); return "stay"; }
+      if (l.training) { setTrainingOpen(false); return "stay"; }
       /* Not closeTrainer(): during Back the current history entry is the
          one being returned to (Home), and its address must not be rewritten;
          App puts /lessons back on top itself. */
@@ -123,6 +127,10 @@ export default function LessonsPage({ onOpenings, onBlind, onRegisterBack, start
         </Suspense>
       </div>
     );
+  }
+
+  if (trainingOpen) {
+    return <TrainingPage training={training} back={backLink("Learn", () => setTrainingOpen(false))} sweetheart={sweetheart} />;
   }
 
   if (lesson && chapter) {
@@ -193,6 +201,7 @@ export default function LessonsPage({ onOpenings, onBlind, onRegisterBack, start
       <div className={"mt-4 " + (lesson ? "flex w-full max-w-md flex-col gap-3" : "hubList")}>
         {/* The beginner course leads: it's where someone new starts. */}
         {!lesson && LESSONS.filter((l) => l.id === "how-to-play").map((l) => courseCard(l))}
+        {!lesson && learnCard("training", <DumbbellIcon />, "Your training", trainingNote(training), () => setTrainingOpen(true))}
         {!lesson && learnCard("trainer", <OpeningDoorIcon />, "Opening Trainer", "Learn the ideas, then practice against the bot.", () => setTrainerOpen(true))}
         {!lesson && onBlind && learnCard("blind", <PixelAvatar rows={ZBLINDFOLD} pal={ZBLINDFOLD_PAL} size={40} />, "Blind Chess Trainer", "Short drills to see the board in your head.", onBlind)}
         {!lesson ? (

@@ -60,6 +60,15 @@ function aims(eng, sq) {
   return out;
 }
 
+/** The enemy pieces worth attacking that the piece on `sq` (0 to 63) hits
+ *  directly, biggest first: two or more is a fork. */
+export function attackedBy(eng, sq) {
+  const own = VALUE[Math.abs(eng.pieceAt(sq))];
+  return aims(eng, sq).map(([first]) => first)
+    .filter((first) => first !== 1 && VALUE[first] > own || first === 6 || (VALUE[first] >= 3 && own <= 3))
+    .sort((a, b) => b - a);
+}
+
 /** The kind of tactic a move is, as a puzzle theme's code (puzzleThemes.js):
  *  a fork, a skewer or a pin; "" for something else. */
 export function tacticOf(fen, uci) {
@@ -70,7 +79,7 @@ export function tacticOf(fen, uci) {
   eng.make(move);
   const sq = M120TO64[mTo(move)], own = VALUE[Math.abs(eng.pieceAt(sq))];
   const lines = aims(eng, sq);
-  if (lines.filter(([first]) => first !== 1 && VALUE[first] > own || first === 6 || (VALUE[first] >= 3 && own <= 3)).length >= 2) return "f";
+  if (attackedBy(eng, sq).length >= 2) return "f";
   for (const [first, behind] of lines) {
     if (!behind) continue;
     if (VALUE[first] > VALUE[behind] && VALUE[behind] >= 3 && VALUE[first] > own) return "h";
