@@ -210,6 +210,7 @@ export default function BlitzMode({ sweetheart, best, onBest, displayName, onExi
     tickRef.current = null;
     endedRef.current = false;
     setNewBest(false);
+    setPromoting(null);
     setTimeLeft(BLITZ_SECONDS * 1000);
     setPhase("playing");
     loadNext(0);
@@ -423,7 +424,7 @@ export default function BlitzMode({ sweetheart, best, onBest, displayName, onExi
             </>
           ) : (
             <>
-              <h2 className="tc-title m-0 text-[28px]">{newBest ? "New best!" : "Time!"}</h2>
+              <h2 className="tc-title m-0 text-[28px]">{newBest ? "New best!" : timeLeft > 0 ? "Run over" : "Time!"}</h2>
               <p className="tc-title m-0 text-6xl">{score}</p>
               <p className="m-0 text-base text-[var(--tc-cream-dim)]">solved · best combo {bestCombo} · your best {Math.max(best || 0, score)}</p>
             </>
