@@ -1,6 +1,7 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { onReportJob, reportJob, startReport } from "../utils/reportJob";
 import { LEAST_GAMES, REPORT_GAMES } from "../utils/chessReport";
+import { SYNCED } from "../utils/progressSync";
 import { gameToReview, keepReport, momentsFor, ownReport, pickGames, reportKey, savedReport, trainable } from "../utils/reportGames";
 
 const WEEK = 7 * 24 * 60 * 60 * 1000;
@@ -24,9 +25,15 @@ export default function ChessReport({ site, name, who, games, onOpen, onTrain, t
   const job = useSyncExternalStore(onReportJob, reportJob);
   const mine = job?.key === key ? job : null;
   const reading = mine?.state === "reading";
-  /* Read again whenever a report finishes. */
+  /* Read again whenever a report finishes, or one comes from the account. */
+  const [synced, setSynced] = useState(0);
+  useEffect(() => {
+    const on = () => setSynced((n) => n + 1);
+    window.addEventListener(SYNCED, on);
+    return () => window.removeEventListener(SYNCED, on);
+  }, []);
   const [saved, setSaved] = useState(() => savedReport(key));
-  useEffect(() => { setSaved(savedReport(key)); }, [key, job]);
+  useEffect(() => { setSaved(savedReport(key)); }, [key, job, synced]);
   /* A player's first report is the one they train on; another of theirs
      (Lichess, say) only takes over when they press Train on this. */
   const owned = ownReport()?.key;

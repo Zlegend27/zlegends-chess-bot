@@ -3,13 +3,15 @@
    getting wrong. Up to two are positions from their own games, where one
    move was clearly right and they played another; the rest are puzzles on
    the same themes at their level. Solving all five counts for the daily
-   streak. Kept on this device, with the report it comes from. */
+   streak. Kept with the report it comes from: on this device, and on
+   the account when signed in (progressSync.js). */
 import { createEngine } from "../engine/chessEngine.js";
 import { FINDINGS } from "./chessReport.js";
 import { moveBySan, uciOf } from "./chessMoves.js";
 import { encodeThemes } from "./puzzleThemes.js";
 import { trainable } from "./reportGames.js";
 import { expandPuzzle, poolNear } from "../tactica/puzzlePool.js";
+import { noteProgress } from "./progressNote.js";
 import { loadSetting, saveSetting } from "./storage.js";
 
 const KEY = "training";
@@ -17,7 +19,7 @@ export const SET_SIZE = 5;
 const OWN = 2;
 const LONGEST = 5; // half-moves
 const EASIEST = 500, HARDEST = 2200;
-const SEEN_KEEP = 400;
+export const SEEN_KEEP = 400;
 const clamp = (n) => Math.min(HARDEST, Math.max(EASIEST, Math.round(n)));
 
 const codesOf = (p) => (Array.isArray(p.themes) ? encodeThemes(p.themes.join(" ")) : p.themes || "");
@@ -70,9 +72,13 @@ export function themedPuzzles(pool, codes, level, count, seen, random = Math.ran
   return out;
 }
 
-export function loadTraining() {
-  const t = loadSetting(KEY, null);
-  return t && Array.isArray(t.queue) && Array.isArray(t.done) ? t : null;
+export const trainingFrom = (t) => (t && Array.isArray(t.queue) && Array.isArray(t.done) ? t : null);
+export const loadTraining = () => trainingFrom(loadSetting(KEY, null));
+/** Puts a synced training on the device. */
+export const setTrainingData = (t) => saveSetting(KEY, t);
+export function saveTraining(t) {
+  saveSetting(KEY, { ...t, at: Date.now() });
+  noteProgress("training");
 }
 
 /** Whether today's five are all solved. */
@@ -108,7 +114,7 @@ export async function todaysTraining(saved, day, rank) {
   const queue = [];
   while (themed.length || own.length) { if (themed.length) queue.push(themed.pop()); if (own.length) queue.push(own.shift()); }
   const next = { key: saved.key, day, level, queue, done: [], solved, seen: [...seen].slice(-SEEN_KEEP) };
-  saveSetting(KEY, next);
+  saveTraining(next);
   return next;
 }
 
@@ -125,4 +131,3 @@ export function afterPuzzle(t, id, { solved, firstTry = true }) {
     solved: puzzle.rating == null ? [...t.solved, id].slice(-SEEN_KEEP) : t.solved,
   };
 }
-export const saveTraining = (t) => saveSetting(KEY, t);

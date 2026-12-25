@@ -28,6 +28,8 @@ import { createRushFeed, warmRush } from "./utils/rushFeed";
 import { DEFAULT_RUSH_SECONDS } from "./utils/rushDurations";
 import { afterPuzzle, loadTraining, saveTraining, todaysTraining, trainingDone } from "./utils/training";
 import { ownReport, trainable } from "./utils/reportGames";
+import { SYNCED, followAccount, progressSettled } from "./utils/progressSync";
+import { noteProgress } from "./utils/progressNote";
 import { pauseReport } from "./utils/reportPause";
 import { racePath, readRace, withoutRace } from "./utils/rushRace";
 import { addMiss, clearMiss, loadMisses, nextMiss } from "./utils/missedPuzzles";
@@ -870,7 +872,20 @@ export default function ZlegendsBot() {
     const streak = nextStreak(dailyStreak, utcDay());
     setDailyStreak(streak);
     saveSetting("dailyStreak", streak);
+    noteProgress("training");
   };
+  /* Signed in: the chess report, training, streak and missed puzzles follow
+     the account (utils/progressSync.js), and this shows what came in. */
+  useEffect(() => { followAccount(session?.user?.id); }, [session?.user?.id]);
+  useEffect(() => {
+    const on = () => {
+      setTraining(loadTraining());
+      setDailyStreak(loadSetting("dailyStreak", null));
+      setDailySolvedDate(loadSetting("dailyPuzzleSolvedDate", null));
+    };
+    window.addEventListener(SYNCED, on);
+    return () => window.removeEventListener(SYNCED, on);
+  }, []);
   /* The chess report waits while a board is in play. */
   useEffect(() => { pauseReport(["play", "tactica", "lobby", "blind", "practice"].includes(siteView)); }, [siteView]);
   const [rushMode, setRushMode] = useState(false);
@@ -2395,12 +2410,15 @@ export default function ZlegendsBot() {
   /* Today's training: the next puzzle still to solve, or back to Puzzles.
      One left unsolved (its answer was shown) comes round again at the end. */
   const startTraining = async () => {
-    const saved = ownReport();
+    let saved = ownReport();
     if (!saved || trainingLoading) return;
     let t = training?.day === utcDay() && training.key === saved.key ? training : null;
     if (!t) {
       setTrainingLoading(true);
       const from = siteViewRef.current;
+      /* Today's may already be on the account, started on another device. */
+      await Promise.race([progressSettled(), new Promise((r) => setTimeout(r, 3000))]);
+      saved = ownReport() ?? saved;
       t = await todaysTraining(saved, utcDay(), rankRef.current).catch(() => null);
       setTrainingLoading(false);
       if (!t) return;
