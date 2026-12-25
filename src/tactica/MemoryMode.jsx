@@ -3,7 +3,7 @@ import * as THREE from "three";
 import { createEngine, mFrom, mPromo, mTo, M120TO64, EMPTY } from "../engine/chessEngine";
 import { judgePuzzleMove } from "../utils/puzzleSession";
 import { loadSetting } from "../utils/storage";
-import { TacticaScene, SET_BOARD } from "./scene";
+import { TacticaScene } from "./scene";
 import { BrassButton, useLostRebuild, useBackLayer, CogButton, SettingsOverlay, PromotionPicker } from "./ui";
 import { play as playSound, setScore } from "./sound";
 import { track } from "../utils/track";
@@ -68,7 +68,7 @@ export default function MemoryMode({ start = null, onExit }) {
     const scene = new TacticaScene(canvasRef.current, {
       onLost,
       flipped: false,
-      colors: { light: SET_BOARD.light, dark: SET_BOARD.dark, background: "#070b14", highlight: "#9fd4ff", target: "#cfe6ff", attack: "#ff9a8a", select: "#9fd4ff" },
+      colors: { background: "#070b14", highlight: "#9fd4ff", target: "#cfe6ff", attack: "#ff9a8a", select: "#9fd4ff" },
       onTap: (sq) => tapRef.current(sq),
       onDoubleTap: (sq) => tapRef.current(sq),
       onDragStart: (sq) => dragStartRef.current(sq),

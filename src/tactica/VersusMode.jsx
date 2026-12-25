@@ -6,7 +6,7 @@ import { clockText, UNRATED_ELO } from "../utils/lobby";
 import PlayerSprite from "../components/PlayerSprite";
 import { useLobby, useLobbyMe } from "../pvp/useLobby";
 import { usePvpMatch } from "../pvp/usePvpMatch";
-import { TacticaScene, SET_BOARD } from "./scene";
+import { TacticaScene } from "./scene";
 import { dressTrashBin } from "./sets/trashBin";
 import { BrassButton, MapButton, MenuButton, PromotionPicker, useViewSource, LearnHints, useLostRebuild, useBackLayer, useHeldTap, SettingsPlank, InGameSettings } from "./ui";
 import { track } from "../utils/track";
@@ -222,7 +222,7 @@ function VersusGame({ supabase, me, match, signedIn, sweetheart, pieceImgSrc, on
       onLost,
       flipped: myColor === -1,
       colors: {
-        light: SET_BOARD.light, dark: SET_BOARD.dark, background: sweetheart ? "#FFF2F6" : "#060507",
+        background: sweetheart ? "#FFF2F6" : "#060507",
         highlight: "#3EE7F5", target: "#F5D93E", attack: "#F05348", select: "#3EE7F5",
       },
       onTap: (sq) => tapRef.current(sq),

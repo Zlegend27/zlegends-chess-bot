@@ -37,24 +37,50 @@ const VERTEX = [
   ["#include <common>", "#include <common>\nattribute vec4 aFinish;\nvarying vec4 vFinish;"],
   ["#include <begin_vertex>", "#include <begin_vertex>\nvFinish = aFinish;"],
 ];
-const GRAIN = ["#include <map_fragment>", "if (vFinish.y < -0.5) diffuseColor *= texture2D(map, vMapUv);"];
-const VARYING = ["#include <common>", "#include <common>\nvarying vec4 vFinish;"];
+/* A skin (skins.js) changes only the wood and the metal, through these few
+   numbers and its own picture in place of the grain, so every skin is drawn by
+   the same shader as plain wood: none has to be built when one is put on. The
+   team's rings are paint, which no skin touches. Where a skin's picture is
+   strongly coloured it can glow (the cracks in lava). */
+const GRAIN = ["#include <map_fragment>", `vec3 skinLit = vec3(0.0);
+if (vFinish.y < -0.5) {
+  vec3 grain = texture2D(map, vMapUv).rgb;
+  diffuseColor.rgb *= grain * skinWood;
+  skinLit = skinGlow * smoothstep(0.2, 0.55, max(grain.r, max(grain.g, grain.b)) - min(grain.r, min(grain.g, grain.b)));
+}`];
+const METAL = ["#include <color_fragment>", `#include <color_fragment>
+if (vFinish.y > 0.5 && skinMetal.r >= 0.0) diffuseColor.rgb = skinMetal * max(diffuseColor.r, max(diffuseColor.g, diffuseColor.b));`];
+const VARYING = ["#include <common>", "#include <common>\nvarying vec4 vFinish;\nuniform vec3 skinWood;\nuniform vec3 skinMetal;\nuniform vec3 skinGlow;\nuniform vec2 skinFinish;"];
+/** What a skin sets: a tint for the wood, the metal's colour, the glow's, and
+ *  how rough and how varnished the wood is. Below zero: as it was. */
+export const skinNumbers = ({ wood = [1, 1, 1], metal = [-1, -1, -1], glow = [0, 0, 0], finish = [-1, -1] } = {}) => ({
+  skinWood: { value: new THREE.Vector3(...wood) }, skinMetal: { value: new THREE.Vector3(...metal) },
+  skinGlow: { value: new THREE.Vector3(...glow) }, skinFinish: { value: new THREE.Vector2(...finish) },
+});
+const PLAIN = skinNumbers();
 const patch = (source, swaps) => swaps.reduce((s, [from, to]) => s.replace(from, () => to), source);
 
 export class PieceMaterial extends THREE.MeshPhysicalMaterial {
   constructor(params) {
     super({ vertexColors: true, clearcoat: 1, ...params });
     this.isPieceMaterial = true;
+    this.skin = PLAIN;
+  }
+  copy(source) {
+    super.copy(source);
+    this.skin = source.skin ?? PLAIN;
+    return this;
   }
   onBeforeCompile(shader) {
+    Object.assign(shader.uniforms, this.skin);
     shader.vertexShader = patch(shader.vertexShader, VERTEX);
     shader.fragmentShader = patch(shader.fragmentShader, [
-      VARYING, GRAIN,
-      ["#include <roughnessmap_fragment>", "float roughnessFactor = vFinish.x;"],
+      VARYING, GRAIN, METAL,
+      ["#include <roughnessmap_fragment>", "bool skinned = vFinish.y < -0.5 && skinFinish.x >= 0.0;\nfloat roughnessFactor = skinned ? skinFinish.x : vFinish.x;"],
       ["#include <metalnessmap_fragment>", "bool blade = vFinish.y < -0.1 && vFinish.y > -0.5;\nfloat metalnessFactor = blade ? 0.45 : max(vFinish.y, 0.0);"],
-      ["#include <emissivemap_fragment>", "if (blade) totalEmissiveRadiance += diffuseColor.rgb * 0.34;"],
+      ["#include <emissivemap_fragment>", "totalEmissiveRadiance += skinLit;\nif (blade) totalEmissiveRadiance += diffuseColor.rgb * 0.34;"],
       ["#include <lights_physical_fragment>", THREE.ShaderChunk.lights_physical_fragment
-        .replace("material.clearcoat = clearcoat;", "material.clearcoat = vFinish.z;")
+        .replace("material.clearcoat = clearcoat;", "material.clearcoat = skinned ? skinFinish.y : vFinish.z;")
         .replace("material.clearcoatRoughness = clearcoatRoughness;", "material.clearcoatRoughness = vFinish.w;")],
     ]);
   }
@@ -63,10 +89,16 @@ export class PieceMaterial extends THREE.MeshPhysicalMaterial {
 
 /** The films' cel-shaded material for a character made this way. */
 export class PieceToonMaterial extends THREE.MeshToonMaterial {
-  constructor(params) { super({ vertexColors: true, ...params }); }
+  constructor({ skin = PLAIN, ...params } = {}) { super({ vertexColors: true, ...params }); this.skin = skin; }
+  copy(source) {
+    super.copy(source);
+    this.skin = source.skin ?? PLAIN;
+    return this;
+  }
   onBeforeCompile(shader) {
+    Object.assign(shader.uniforms, this.skin);
     shader.vertexShader = patch(shader.vertexShader, VERTEX);
-    shader.fragmentShader = patch(shader.fragmentShader, [VARYING, GRAIN]);
+    shader.fragmentShader = patch(shader.fragmentShader, [VARYING, GRAIN, METAL, ["#include <emissivemap_fragment>", "totalEmissiveRadiance += skinLit;"]]);
   }
   customProgramCacheKey() { return "tactica-piece-toon"; }
 }

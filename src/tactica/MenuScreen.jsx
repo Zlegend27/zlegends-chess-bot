@@ -5,6 +5,8 @@ import { BOND_KINDS, KIND_NAMES, LOOKS, MAX_LEVEL, loadBonds, levelsOf, progress
 import { Portrait, useLostRebuild, useBackLayer, SoundSettings, ConfirmMovesSetting, CogIcon } from "./ui";
 import { playMusic, stopMusic } from "./sound";
 import { loadSetting } from "../utils/storage";
+import SkinPicker from "./SkinPicker";
+import { wearLooks } from "./looks";
 import { loadStory, saveStory, bondsOpen, redEyes, isHard, hardLocked, canSwitchHard, setHardSwitch, resetBond } from "./story";
 
 /* Chess Tactica's front screen: your six characters lined up in the world
@@ -24,13 +26,24 @@ const REGULAR = [
   { id: "self", name: "Play with yourself", kind: "bishop" },
 ];
 
-/* Bonds: two links of a chain, one cream, one gold, held together. */
-function BondIcon() {
+/* Your pieces, their skins and bonds: a pawn, half cream and half gold. */
+function PiecesIcon() {
   return (
-    <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true" fill="none" strokeWidth="2.4" strokeLinecap="round">
-      <rect x="2.2" y="8.4" width="11.6" height="7.2" rx="3.6" transform="rotate(-35 8 12)" stroke="currentColor" />
-      <rect x="10.2" y="8.4" width="11.6" height="7.2" rx="3.6" transform="rotate(-35 16 12)" stroke="var(--tc-gold-hi)" />
+    <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M12 3a4 4 0 0 0-2.6 7H8v2h2c0 2.6-.9 4.4-2.7 5.7V19H12z" fill="currentColor" />
+      <path d="M12 3a4 4 0 0 1 2.6 7H16v2h-2c0 2.6.9 4.4 2.7 5.7V19H12z" fill="var(--tc-gold-hi)" />
+      <path d="M6 20h12v1.8H6z" fill="currentColor" />
     </svg>
+  );
+}
+/* The two pages about your pieces. */
+function PiecesTabs({ page, onPage }) {
+  return (
+    <div className="flex gap-2" role="group" aria-label="Pieces">
+      {[["skins", "Skins"], ["bonds", "Bonds"]].map(([id, name]) => (
+        <button key={id} type="button" className="tc-plank tc-center tc-small flex-1" aria-pressed={page === id} onClick={() => onPage(id)}>{name}</button>
+      ))}
+    </div>
   );
 }
 /* Memories: a ghostly pawn inside an arrow turning back in time. */
@@ -75,9 +88,9 @@ function Tiles({ modes, best, onPick }) {
   );
 }
 
-export default function MenuScreen({ onPick, onExit, onOpening, blitzBest, sweetheart }) {
+export default function MenuScreen({ creator = false, onPick, onExit, onOpening, blitzBest, sweetheart }) {
   const canvasRef = useRef(null);
-  const [page, setPage] = useState("modes"); // modes | regular | bonds | settings
+  const [page, setPage] = useState("modes"); // modes | regular | skins | bonds | settings
   const [story, setStory] = useState(loadStory);
   const change = (next) => setStory(saveStory(next));
   /* The furthest world reached in the run (0 is the bin). */
@@ -103,7 +116,7 @@ export default function MenuScreen({ onPick, onExit, onOpening, blitzBest, sweet
 
   /* If the phone drops the 3D, rebuild on a fresh canvas (useLostRebuild). */
   const sceneRef = useRef(null), stageRef = useRef(null);
-  const rootRef = useRef(null), titleRef = useRef(null), menuRef = useRef(null);
+  const rootRef = useRef(null), titleRef = useRef(null), menuRef = useRef(null), skinsRef = useRef(null);
   const { epoch, onLost } = useLostRebuild(sceneRef);
   const storyRef = useRef(story);
   storyRef.current = story;
@@ -111,16 +124,17 @@ export default function MenuScreen({ onPick, onExit, onOpening, blitzBest, sweet
   const dressCast = () => {
     sceneRef.current?.setBonds(bondsOpen(storyRef.current) ? levelsOf(bonds) : {});
     sceneRef.current?.setRedEyes(redEyes(storyRef.current));
+    if (sceneRef.current) wearLooks(sceneRef.current);
   };
   /* The characters stand in the part of the screen the menu leaves open. */
   const frameRef = useRef(null);
   frameRef.current = () => {
-    const box = rootRef.current?.getBoundingClientRect(), title = titleRef.current?.getBoundingClientRect(), menu = menuRef.current?.getBoundingClientRect();
+    const box = rootRef.current?.getBoundingClientRect(), title = titleRef.current?.getBoundingClientRect(), menu = (skinsRef.current ?? menuRef.current)?.getBoundingClientRect();
     if (!box || !title || !menu || !stageRef.current) return;
     const wide = menu.right < box.right - box.width * 0.3;
     stageRef.current.frame(wide
       ? { left: menu.right - box.left, top: box.height * 0.1, right: box.width - 16, bottom: box.height * 0.92 }
-      : { left: 0, top: title.bottom - box.top, right: box.width, bottom: menu.top - box.top });
+      : { left: 0, top: skinsRef.current ? 12 : title.bottom - box.top, right: box.width, bottom: menu.top - box.top });
   };
   useEffect(() => {
     let gone = false;
@@ -135,6 +149,8 @@ export default function MenuScreen({ onPick, onExit, onOpening, blitzBest, sweet
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sweetheart, reached, epoch]);
   useEffect(dressCast, [story, bonds]);
+  /* The characters move up into the room the skins leave them, and back. */
+  useLayoutEffect(() => { frameRef.current(); }, [page]);
   useLayoutEffect(() => {
     const watch = new ResizeObserver(() => frameRef.current());
     watch.observe(rootRef.current);
@@ -169,7 +185,7 @@ export default function MenuScreen({ onPick, onExit, onOpening, blitzBest, sweet
         <div className="tc-dock">
           {page === "regular" ? <button type="button" onClick={closePage}><BackIcon />Back</button> : (
             <>
-              <button type="button" onClick={() => setPage("bonds")}><BondIcon />Bonds</button>
+              <button type="button" onClick={() => setPage("skins")}><PiecesIcon />Pieces</button>
               {/* Memories: famous games played with ghost pieces. */}
               <button type="button" onClick={() => onPick("memories")}><MemoryIcon />Memories</button>
               <button type="button" onClick={() => setPage("settings")}><CogIcon size={24} />Settings</button>
@@ -230,11 +246,18 @@ export default function MenuScreen({ onPick, onExit, onOpening, blitzBest, sweet
           </div>
           <button type="button" className="tc-plank tc-center tc-small" onClick={closePage}>Back</button>
         </section>
+      ) : page === "skins" ? (
+        /* Low enough that the characters behind show each skin as it is picked. */
+        <section ref={skinsRef} aria-label="Skins" className="tc-sheet">
+          <PiecesTabs page={page} onPage={setPage} />
+          <SkinPicker all={creator} onWear={(looks) => { if (sceneRef.current) wearLooks(sceneRef.current, looks); }} />
+          <button type="button" className="tc-plank tc-center tc-small" onClick={closePage}>Back</button>
+        </section>
       ) : page === "bonds" ? (
-        <section aria-labelledby="tacticaBondsTitle" className="tc-sheet">
+        <section aria-label="Bonds" className="tc-sheet">
+          <PiecesTabs page={page} onPage={setPage} />
           <div>
-            <h2 id="tacticaBondsTitle" className="tc-title m-0 text-2xl">Bonds</h2>
-            <p className="m-0 mt-1 text-sm text-[var(--tc-cream-dim)]">{bondsOpen(story)
+            <p className="m-0 text-sm text-[var(--tc-cream-dim)]">{bondsOpen(story)
               ? "Every correct puzzle move grows that character\u2019s bond. Captures and finishing moves grow it more."
               : "You refused the bond, so none of these can grow until you beat the run or ask the question again in Settings."}</p>
           </div>

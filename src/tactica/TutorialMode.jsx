@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { createEngine, mFrom, mPromo, mTo, M120TO64, EMPTY } from "../engine/chessEngine";
-import { TacticaScene, SET_BOARD } from "./scene";
+import { TacticaScene } from "./scene";
 import { dressTrashBin } from "./sets/trashBin";
 import { BrassButton, MapButton, MenuButton, useViewSource, useBackLayer, useHeldTap, SettingsPlank, InGameSettings } from "./ui";
 import { play as playSound, playMusic, stopMusic } from "./sound";
@@ -98,7 +98,7 @@ export default function TutorialMode({ pieceImgSrc, sweetheart, onExit }) {
     const scene = new TacticaScene(canvasRef.current, {
       flipped: false,
       colors: {
-        light: SET_BOARD.light, dark: SET_BOARD.dark, background: sweetheart ? "#FFF2F6" : "#1b1714",
+        background: sweetheart ? "#FFF2F6" : "#1b1714",
         highlight: "#3EE7F5", target: "#F5D93E", attack: "#F05348", select: "#3EE7F5",
       },
       onTap: (sq) => tapRef.current(sq),

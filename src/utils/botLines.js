@@ -7,6 +7,8 @@
    Voice: cocky arcade rival, not mean-spirited -- "can you beat it??"
    energy, not trash talk that'd make a first-time visitor bounce. */
 
+import { afterLossLines, pickMemoryLine } from "./rankBotMemory";
+
 const pick = (arr) => arr[(Math.random() * arr.length) | 0];
 
 const WELCOME_FIRST_TIME = [
@@ -230,9 +232,12 @@ function sayFrom(bank, said) {
 export const pickGameLine = (bank, said = new Set()) => sayFrom(bank, said);
 
 /* The first thing he says when a new game starts. */
-export function pickOpeningLine({ botId, games }, said = new Set()) {
+export function pickOpeningLine({ botId, games, memory = null }, said = new Set()) {
   if (botId === "dumb") return sayFrom("openingDumb", said);
   if (botId !== "rank") return sayFrom("opening", said);
+  /* Rank Bot brings up the last game, when he remembers one. */
+  const remembered = pickMemoryLine(memory);
+  if (remembered) return remembered;
   return sayFrom(!games ? "openingRank" : Math.random() < 0.5 ? "openingRankAgain" : "opening", said);
 }
 
@@ -284,13 +289,21 @@ export function pickWelcomeLine({ firstVisit, rankElo, games }) {
    who won, the material count, and which "personality of the day" the
    bot was playing as (see gameStyle in App.jsx), all already sitting in
    state by the time the game ends. `lostLeadMove` is the move the player
-   was winning on, if Rank Bot took the game back from them. */
-export function pickPostGameLine({ result, playerWon, isDraw, youDiff, styleLabel, lostLeadMove = null }) {
+   was winning on, if Rank Bot took the game back from them. `memory` and
+   `before` are what he remembers of this game and the one before it, and
+   `onWall` says this win put the player on his Wall of Fame. */
+export function pickPostGameLine({ result, playerWon, isDraw, youDiff, styleLabel, lostLeadMove = null, memory = null, before = null, onWall = false }) {
   if (!result) return null;
   if (isDraw) {
     return pick([
       "A draw. Fine. I'll allow it, this time.",
       "Half a point each. We're both disappointed.",
+    ]);
+  }
+  if (playerWon && onWall) {
+    return pick([
+      "Fine. You're on my Wall of Fame. Don't frame it.",
+      "Your name's going on my wall. I'll be under it. Sad.",
     ]);
   }
   if (playerWon) {
@@ -306,6 +319,8 @@ export function pickPostGameLine({ result, playerWon, isDraw, youDiff, styleLabe
       "You got me. I'll be in my room. Rematch in five.",
     ]);
   }
+  const compared = afterLossLines(memory, before);
+  if (compared.length && (!lostLeadMove || Math.random() < 0.4)) return pick(compared);
   if (lostLeadMove) {
     return pick([
       `You were winning on move ${lostLeadMove}. What happened?`,

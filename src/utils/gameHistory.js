@@ -7,12 +7,12 @@ import { buildPgn } from "./pgn";
 /** Best-effort game save — never throws, never blocks/disrupts gameplay.
  *  No-ops entirely if Supabase isn't configured (e.g. local dev without
  *  a .env file). */
-export async function saveGame({ difficultyLabel, playerColor, moveList, result, finalEval, style, engineVersion, gameUid, rankEloAtGame }) {
+export async function saveGame({ difficultyLabel, playerColor, moveList, result, finalEval, style, engineVersion, gameUid, rankEloAtGame, fair }) {
   const supabase = await getSupabase();
   if (!supabase) return;
   try {
     const userId = await currentUserId();
-    await supabase.from("games").insert({
+    const row = {
       client_id: getClientId(),
       ...(userId ? { user_id: userId } : {}),
       difficulty_label: difficultyLabel,
@@ -27,7 +27,12 @@ export async function saveGame({ difficultyLabel, playerColor, moveList, result,
       engine_version: engineVersion ?? null,
       game_uid: gameUid ?? null,
       rank_elo_at_game: rankEloAtGame ?? null,
-    });
+    };
+    /* A Rank Bot game without Undo or Best Move: only those can reach the
+       Wall of Fame. Before supabase/017_wall_of_fame.sql has run there's no
+       such column, and the game is still worth saving. */
+    const { error } = await supabase.from("games").insert(fair ? { ...row, fair: true } : row);
+    if (error && fair) await supabase.from("games").insert(row);
   } catch {
     /* stats are a nice-to-have, not worth surfacing an error over */
   }
