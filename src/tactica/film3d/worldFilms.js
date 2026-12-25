@@ -1,7 +1,7 @@
 /* The world films: arriving on the icy lake, at the volcano, in the
    demon's realm, and the ending. Each is shot on the run's own scene, in
    the world about to be played, with its real boss; the six heroes from
-   the bin are cel-shaded and inked like the opening.
+   the bin are cel-shaded and inked.
 
    A film is an async script given `f` (see EntryFilm.jsx):
      f.scene, f.set (the world's scenery, with .monster), f.lend (kit.borrow),
@@ -12,7 +12,7 @@
 import * as THREE from "three";
 import { play as playSound } from "../sound";
 import { toonify, outline } from "./anime";
-import { buildHand } from "./attic";
+import { buildHand } from "./hand";
 import { V, ease, easeOut, castHeroes, stand, abreast, walk, huddle, eyesOf, glowSprite } from "./kit";
 
 const NORTH = V(0, 0, -1);

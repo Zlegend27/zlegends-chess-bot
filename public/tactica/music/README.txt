@@ -33,5 +33,5 @@ Puzzle Rush Tactica (a different one each rush, in turn)
   rush-3.mp3         "Taking Poison", Trevor Lentz, CC BY-SA 3.0
   rush-4.mp3         "Unfriendly Fire (Orchestral)", Trevor Lentz, CC BY-SA 3.0
 
-Not used yet: opening.mp3 (the opening film uses music made in code).
+The opening film has its own music and sounds: see ../film/README.txt.
 Regular Chess (bots, 1v1, Play with yourself) has no music on purpose.
