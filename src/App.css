@@ -1302,6 +1302,24 @@ html.noZoom, html.noZoom body, html.noZoom .tactica{ touch-action:pan-x pan-y; }
 
 /* Stats card parts: time-control tabs, the rating line, form dots, facts. */
 .statsToggle{ border:0; background:transparent; color:var(--cyan); font:700 12px var(--font-body); cursor:pointer; padding:6px 4px; min-height:32px; }
+/* Report and Stats, the card's two sides, as its heading. */
+.statViews{ display:flex; gap:14px; }
+.statViews button{ border:0; border-bottom:2px solid transparent; background:transparent; color:var(--dim); font:700 14px var(--font-body); padding:4px 0; min-height:32px; cursor:pointer; }
+.statViews button[aria-pressed="true"]{ color:var(--white); border-bottom-color:var(--cyan); }
+:is(.statViews button, .reportRow > summary):focus-visible{ outline:2px solid var(--cyan); outline-offset:2px; }
+:root[data-theme="sweetheart"] .statViews button[aria-pressed="true"]{ color:var(--sh-link); border-bottom-color:var(--sh-lteal); }
+/* The chess report's findings: each opens to the moves behind it. */
+.reportRow > summary{ display:flex; align-items:center; gap:10px; min-height:52px; padding:6px 0; list-style:none; cursor:pointer; line-height:1.35; }
+.reportRow > summary::-webkit-details-marker{ display:none; }
+.reportRow > summary svg{ margin-left:auto; flex:none; color:var(--dim); transition:transform .15s; }
+.reportRow[open] > summary svg{ transform:rotate(180deg); }
+.reportRow + .reportRow{ border-top:1px solid #8B2FC94D; }
+:root[data-theme="sweetheart"] .reportRow + .reportRow{ border-top-color:#F06BAE59; }
+.reportBar{ height:8px; border-radius:var(--r-pill); overflow:hidden; background:#00000040; }
+.reportBar span{ display:block; height:100%; background:var(--cyan); transition:width .3s; }
+:root[data-theme="sweetheart"] .reportBar{ background:#F06BAE2E; }
+:root[data-theme="sweetheart"] .reportBar span{ background:var(--sh-lteal); }
+.puzzleMeta.oneLine{ display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .statTabs{ display:flex; flex-wrap:wrap; gap:6px; }
 .statTabs button{ display:inline-flex; align-items:center; gap:6px; border:1px solid #8B2FC966; background:transparent; color:var(--liliac);
   border-radius:var(--r-pill); padding:4px 10px; min-height:32px; font:700 12px var(--font-body); cursor:pointer; }

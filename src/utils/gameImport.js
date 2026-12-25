@@ -158,6 +158,32 @@ export async function fetchLichessGames(username, before = null) {
   }
 }
 
+/** A player's latest games for the chess report: `want` of them if they've
+ *  played that many lately, with clock times. Returns { games } or
+ *  { error }. */
+export async function fetchLatestGames(site, username, want = 30) {
+  if (site === "lichess") {
+    try {
+      const url = `https://lichess.org/api/games/user/${encodeURIComponent(username)}?max=${want}&pgnInJson=true&clocks=true&perfType=ultraBullet,bullet,blitz,rapid,classical,correspondence`;
+      const res = await fetchInTime(url, { headers: { Accept: "application/x-ndjson" } }, MONTH_LIMIT_MS);
+      if (!res.ok) return { error: unreachable("lichess") };
+      return { games: (await res.text()).split("\n").filter(Boolean).map((l) => lichessRow(JSON.parse(l), username)).filter(Boolean) };
+    } catch {
+      return { error: unreachable("lichess") };
+    }
+  }
+  const games = [];
+  let months = null;
+  for (let page = 0; page < 3 && games.length < want; page++) {
+    const r = await fetchChessComGames(username, months);
+    if (r.error) return games.length ? { games } : r;
+    games.push(...r.games);
+    if (!r.more) break;
+    months = r.more;
+  }
+  return { games: games.slice(0, want) };
+}
+
 /** The PGN of one Lichess game, from its id. Returns { pgn } or { error }. */
 export async function fetchLichessGame(id) {
   try {

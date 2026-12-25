@@ -26,6 +26,9 @@ import { poolNear, expandPuzzle } from "./tactica/puzzlePool";
 import { syncRank, pushRank } from "./utils/puzzleRankSync";
 import { createRushFeed, warmRush } from "./utils/rushFeed";
 import { DEFAULT_RUSH_SECONDS } from "./utils/rushDurations";
+import { afterPuzzle, loadTraining, saveTraining, todaysTraining, trainingDone } from "./utils/training";
+import { ownReport, trainable } from "./utils/reportGames";
+import { pauseReport } from "./utils/reportPause";
 import { racePath, readRace, withoutRace } from "./utils/rushRace";
 import { addMiss, clearMiss, loadMisses, nextMiss } from "./utils/missedPuzzles";
 import { whyWrong } from "./utils/whyWrong";
@@ -857,6 +860,19 @@ export default function ZlegendsBot() {
   if (import.meta.env.DEV) window.__puzzle = activePuzzle;
   const [dailyStreak, setDailyStreak] = useState(() => loadSetting("dailyStreak", null));
   const [dailySolvedDate, setDailySolvedDate] = useState(() => loadSetting("dailyPuzzleSolvedDate", null));
+  /* Today's training, for players with a chess report (utils/training.js).
+     The puzzle on the board says it's part of it (activePuzzle.training). */
+  const [training, setTraining] = useState(loadTraining);
+  const [trainingLoading, setTrainingLoading] = useState(false);
+  const countDailyDone = () => {
+    setDailySolvedDate(todayKey());
+    saveSetting("dailyPuzzleSolvedDate", todayKey());
+    const streak = nextStreak(dailyStreak, utcDay());
+    setDailyStreak(streak);
+    saveSetting("dailyStreak", streak);
+  };
+  /* The chess report waits while a board is in play. */
+  useEffect(() => { pauseReport(["play", "tactica", "lobby", "blind", "practice"].includes(siteView)); }, [siteView]);
   const [rushMode, setRushMode] = useState(false);
   /* The friend's run being raced (utils/rushRace.js), from the link that
      opened the site, through its start page, the run and its results. Null
@@ -2305,6 +2321,7 @@ export default function ZlegendsBot() {
     const puzzle = activePuzzle;
     if (!puzzle) return;
     startPuzzle(puzzle);
+    if (puzzle.training) puzzleFailTrackedRef.current = puzzle.id; // solving it now isn't a first try
     setSolutionShown(true);
     setPuzzleFeedback("Here's the solution");
     let i = 0;
@@ -2372,6 +2389,31 @@ export default function ZlegendsBot() {
     if (!missMode) leaveActivity();
     setMissMode(true);
     startPuzzle(puzzle);
+    setSiteView("play");
+  };
+
+  /* Today's training: the next puzzle still to solve, or back to Puzzles.
+     One left unsolved (its answer was shown) comes round again at the end. */
+  const startTraining = async () => {
+    const saved = ownReport();
+    if (!saved || trainingLoading) return;
+    let t = training?.day === utcDay() && training.key === saved.key ? training : null;
+    if (!t) {
+      setTrainingLoading(true);
+      const from = siteViewRef.current;
+      t = await todaysTraining(saved, utcDay(), rankRef.current).catch(() => null);
+      setTrainingLoading(false);
+      if (!t) return;
+      setTraining(t);
+      if (siteViewRef.current !== from) return;
+    } else if (activePuzzle?.training && solutionShown) {
+      t = afterPuzzle(t, activePuzzle.id, { solved: false });
+      saveTraining(t);
+      setTraining(t);
+    }
+    if (!t.queue.length) { exitPuzzle(); setSiteView("puzzlesHome"); return; }
+    if (!activePuzzle?.training) leaveActivity();
+    startPuzzle(t.queue[0]);
     setSiteView("play");
   };
 
@@ -2702,7 +2744,7 @@ export default function ZlegendsBot() {
          another failure, so ranked looked solved 1 time in 5. */
       if (!rushMode && !rankModeRef.current && puzzleFailTrackedRef.current !== activePuzzle.id) {
         puzzleFailTrackedRef.current = activePuzzle.id;
-        track("puzzle", { kind: missModeRef.current ? "misses" : puzzleBand ? "ranked" : "daily", solved: false, rating: activePuzzle.rating });
+        track("puzzle", { kind: activePuzzle.training ? "training" : missModeRef.current ? "misses" : puzzleBand ? "ranked" : "daily", solved: false, rating: activePuzzle.rating });
       }
       setPuzzleFeedback("Not quite. Try again!");
       setTimeout(() => setPuzzleFeedback(null), 1400);
@@ -2728,17 +2770,19 @@ export default function ZlegendsBot() {
         if (!rankDoneRef.current) finishRank(true);
       } else if (rushMode) {
         if (!missedAttemptRef.current) logRush(true);
-      } else track("puzzle", { kind: missModeRef.current ? "misses" : puzzleBand ? "ranked" : "daily", solved: true, firstTry: puzzleFailTrackedRef.current !== activePuzzle.id, rating: activePuzzle.rating });
+      } else track("puzzle", { kind: activePuzzle.training ? "training" : missModeRef.current ? "misses" : puzzleBand ? "ranked" : "daily", solved: true, firstTry: puzzleFailTrackedRef.current !== activePuzzle.id, rating: activePuzzle.rating });
       setPuzzleSolved(true);
       if (!rushMode && !storedSession()) nudgeAccount();
       try { audio.sfxCapture(); } catch { /* audio unavailable */ }
       const daily = homeDaily ?? dailyPuzzle(pz.PUZZLES);
       if (daily && activePuzzle.id === daily.id) {
-        setDailySolvedDate(todayKey());
-        saveSetting("dailyPuzzleSolvedDate", todayKey());
-        const streak = nextStreak(dailyStreak, utcDay());
-        setDailyStreak(streak);
-        saveSetting("dailyStreak", streak);
+        countDailyDone();
+      }
+      if (activePuzzle.training && training) {
+        const next = afterPuzzle(training, activePuzzle.id, { solved: true, firstTry: puzzleFailTrackedRef.current !== activePuzzle.id });
+        saveTraining(next);
+        setTraining(next);
+        if (!next.queue.length) { countDailyDone(); track("training_done"); }
       }
       /* A missed puzzle practised from the results: tick it off and go
          back to the results after a moment. */
@@ -2780,7 +2824,7 @@ export default function ZlegendsBot() {
     rerender();
     /* finishRush and nextRushPuzzle read refs, so a stale copy behaves the same. */
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [eng, audio, activePuzzle, rushMode, pz, dailyStreak, isCaptureMove, homeDaily, analyzing, analysisMove]);
+  }, [eng, audio, activePuzzle, rushMode, pz, dailyStreak, isCaptureMove, homeDaily, analyzing, analysisMove, training]);
 
   const undo = () => {
     if (mode === "replay" || pastedGame || thinking || result || eng.plyCount() === 0) return;
@@ -2943,17 +2987,19 @@ export default function ZlegendsBot() {
      accuracy, when it has one, to show beside ours. `name` is whose list it
      came from: their own reviews save by themselves once they're logged in,
      and nobody is asked to save a game they were just looking at. */
-  const reviewImportedGame = (game, name = null) => {
+  const reviewImportedGame = (game, name = null, at = null) => {
     const theirs = game.site === "chesscom" && !!name && (link ? !isSameName(link.username, name) : isNotMe(name));
     const keep = theirs ? null : {
       site: game.site, pgn: game.pgn, opponent: game.opponent, outcome: game.outcome, playedAt: game.endedAt,
-      auto: game.site === "chesscom" && !!name && isSameName(link?.username, name),
+      auto: game.site === "zlegend" || game.site === "chesscom" && !!name && isSameName(link?.username, name),
     };
     const r = finishReviewLoad(loadPgnText(game.pgn, {
       side: game.color ?? null,
       extra: { keep, siteAccuracy: game.siteAccuracy ? { ...game.siteAccuracy, site: game.site === "chesscom" ? "Chess.com" : "Lichess" } : null },
     }));
-    track("review_run", { source: game.site, ok: r.ok });
+    /* From the chess report: open on the move it's about. */
+    if (r.ok && at != null) setReviewIndex(at);
+    track("review_run", { source: at == null ? game.site : "report", ok: r.ok });
     return r;
   };
   /* A shared review link (/g/<code>?a=87-72) opens as that review, graded
@@ -3378,6 +3424,14 @@ export default function ZlegendsBot() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [result]);
   const hasLiveGame = mode === "play" && !result && !pastedGame && !activePuzzle && !quizOpening && !spectateMode && moveList.length > (playerColor === 1 ? 0 : 1);
+  /* What Puzzles shows in the Daily Puzzle's place: null without a report
+     that has something to train. */
+  const trainingCard = () => {
+    const [main] = trainable(ownReport());
+    if (!main) return null;
+    const today = training?.day === utcDay() ? training : null;
+    return { onClick: startTraining, loading: trainingLoading, focus: main.id, solved: today?.done.length ?? 0, of: today ? today.done.length + today.queue.length : 0, done: trainingDone(training, utcDay()) };
+  };
   const openDaily = () => {
     const daily = homeDaily ?? dailyPuzzle(pz.PUZZLES);
     if (!daily) return;
@@ -3399,7 +3453,7 @@ export default function ZlegendsBot() {
     const daily = !!activePuzzle && activePuzzle.id === dailyOnBoardRef.current;
     if (!daily) dailyOnBoardRef.current = null;
     const shared = mode === "replay" && !activeOpening && sharedPathRef.current;
-    const want = daily ? "/daily" : rushMode ? "/rush" : missMode && activePuzzle ? "/puzzles" : rankMode && activePuzzle ? "/ranked" : spectateMode ? "/watch"
+    const want = daily ? "/daily" : rushMode ? "/rush" : (missMode || activePuzzle?.training) && activePuzzle ? "/puzzles" : rankMode && activePuzzle ? "/ranked" : spectateMode ? "/watch"
       : pastedGame ? "/review" : activeOpening || quizOpening ? "/openings" : shared || "/game";
     boardPathRef.current = want;
     document.title = titleFor(want === "/game" || want.startsWith("/g/") ? "play" : viewForPath(want));
@@ -3641,6 +3695,7 @@ export default function ZlegendsBot() {
         puzzlesReady={!!puzzlesData}
         misses={loadMisses().length}
         onMisses={practiceMisses}
+        training={trainingCard()}
         dailySolved={dailySolvedDate === todayKey()}
       />
     );
@@ -3672,6 +3727,8 @@ export default function ZlegendsBot() {
         onLink={linkPlayer}
         userId={session?.user?.id ?? null}
         onOpenKept={openSavedReview}
+        onTrain={startTraining}
+        trainingLoading={trainingLoading}
         onSignIn={openSignIn}
         sweetheart={sweetheart}
       />
@@ -3716,7 +3773,7 @@ export default function ZlegendsBot() {
 
   return (
     <Suspense fallback={null}>
-      <PlayView missMode={missMode} missesLeft={missMode ? loadMisses().length : 0} practiceMisses={practiceMisses} canExplain={!!wrongTry} whyText={whyText} showWhy={showWhy} practiceMore={practiceRun?.left.length ? () => practiceSaved(practiceRun.left) : null} dailyStreak={dailyStreak} rankMode={rankMode} rank={rank} rankDone={rankDone} rankLoading={rankLoading} rankStartRef={rankStartRef} startRankPuzzle={startRankPuzzle} showRankSolution={showRankSolution} mateFxProps={mateFxProps} rechecking={rechecking} betterMoveLine={betterMoveLine} rankTestNote={rankBotTest && difficultyRef.current.id === "rank" ? (rankTestNote || {}) : null} activeOpening={activeOpening} activePuzzle={activePuzzle} analysisBusy={analysisBusy} analysisContent={analysisContent} analysisLabel={analysisLabel} analysisMove={analysisMove} analyzing={analyzing} arrowLine={arrowLine} bestArrow={bestArrow} boardColorId={boardColorId} boardRef={boardRef} boardVars={boardVars} botColor={botColor} botLine={botLine} heartbreak={heartbreak} boardColors={getBoardColor(boardColorId)} audioContext={audio.context} sfxOn={sfxOn} botMood={botMood} botTaken={botTaken} colorPick={colorPick} curMoveIdx={curMoveIdx} difficultyIdx={difficultyIdx} difficultyRef={difficultyRef} displayName={displayName} playerName={playerName} dragCellSize={dragCellSize} dragFrom={dragFrom} dragPos={dragPos} eng={eng} evalLabel={evalLabel} evalPawns={evalPawns} exitMissedAttempt={exitMissedAttempt} exitPractice={exitPractice} exitPuzzle={exitPuzzle} exitReplay={exitReplay} exitRush={exitRush} endRush={endRush} formatClock={formatClock} gameStyle={gameStyle} gradeDetail={gradeDetail} gradeProgress={gradeProgress} grading={grading} hideEvalBar={hideEvalBar} hideRushSummary={hideRushSummary} hinting={hinting} inChk={inChk} liveOpening={liveOpening} missedAttempt={missedAttempt} mode={mode} moveGrades={moveGrades} moveList={moveList} nameDraft={nameDraft} nameEditOpen={nameEditOpen} newGame={newGame} newGameConfirm={newGameConfirm} onCopyPgn={onCopyPgn} onDifficultyChange={onDifficultyChange} onHint={onHint} openLeaderboard={openLeaderboard} openReviewPage={openReviewPage} pairs={pairs} pastedGame={pastedGame} pauseSpectate={pauseSpectate} pgnToast={pgnToast} pieceImgSrc={pieceImgSrc} pieceSetId={pieceSetId} playMove={playMove} playerAdvantageCp={playerAdvantageCp} playerColor={playerColor} playerShare={playerShare} practice={practice} practiceMove={practiceMove} practiceNext={practiceNext} practiceReveal={practiceReveal} promo={promo} puzzleBand={puzzleBand} puzzleFeedback={puzzleFeedback} puzzleMove={puzzleMove} puzzleSolved={puzzleSolved} solutionShown={solutionShown} unrated={unrated} quizDoneToast={quizDoneToast} quizMove={quizMove} quizOpening={quizOpening} rankBotAssessedElo={rankBotAssessedElo} rankBotGames={rankBotGames} playerRating={playerRating} replayFull={replayFull} replayIndex={replayIndex} replayPlaying={replayPlaying} replayStep={replayStep} result={result} resumeSpectate={resumeSpectate} reviewSpectateGame={reviewSpectateGame} spectateFromFen={!!spectateStartFenRef.current} spectateFen={spectateFen} reviewIndex={reviewIndex} reviewInfo={reviewInfo} reviewMissedPuzzle={reviewMissedPuzzle} reviewing={reviewing} rows={rows} rushDuration={rushDuration} rushMilestone={rushMilestone} rushLog={rushLog} rushRace={rushRace} rushStartRef={rushStartRef} rushLoading={rushLoading} rushMissedSolved={rushMissedSolved} playAgain={retryRush} rushMistakes={rushMistakes} rushMode={rushMode} rushResult={rushResult} rushSolved={rushSolved} rushSummaryOpen={rushSummaryOpen} rushTimeLeft={rushTimeLeft} saveDisplayName={saveDisplayName} setColorPick={setColorPick} setNameDraft={setNameDraft} setNameEditOpen={setNameEditOpen} setNewGameConfirm={setNewGameConfirm} setPlayerColor={setPlayerColor} setPromo={setPromo} setReplayIndex={setReplayIndex} setReviewIndex={setReviewIndex} setRushSummaryOpen={setRushSummaryOpen} setShareLinkFallback={setShareLinkFallback} setShareToast={setShareToast} setSiteView={setSiteView} shareLinkFallback={shareLinkFallback} shareToast={shareToast} spectateBlackIdx={spectateBlackIdx} spectateMode={spectateMode} spectateOpeningId={spectateOpeningId} spectatePaused={spectatePaused} spectateWhiteIdx={spectateWhiteIdx} startPuzzle={startPuzzle} startQuiz={startQuiz} startSpectate={startSpectate} status={status} stopSpectate={stopSpectate} sweetheart={sweetheart} thinking={thinking} toggleAnalyze={toggleAnalyze} toggleReplayPlay={toggleReplayPlay} uiT={uiT} undo={undo} youDiff={youDiff} youTaken={youTaken} onQuit={quitGame} profile={profile ?? (guestHasPicture ? guest : null)} accountAvatar={avatar} signedIn={!!session?.user?.id} onSignIn={saving.state ? null : openSignIn} />
+      <PlayView training={activePuzzle?.training ? training : null} startTraining={startTraining} missMode={missMode} missesLeft={missMode ? loadMisses().length : 0} practiceMisses={practiceMisses} canExplain={!!wrongTry} whyText={whyText} showWhy={showWhy} practiceMore={practiceRun?.left.length ? () => practiceSaved(practiceRun.left) : null} dailyStreak={dailyStreak} rankMode={rankMode} rank={rank} rankDone={rankDone} rankLoading={rankLoading} rankStartRef={rankStartRef} startRankPuzzle={startRankPuzzle} showRankSolution={showRankSolution} mateFxProps={mateFxProps} rechecking={rechecking} betterMoveLine={betterMoveLine} rankTestNote={rankBotTest && difficultyRef.current.id === "rank" ? (rankTestNote || {}) : null} activeOpening={activeOpening} activePuzzle={activePuzzle} analysisBusy={analysisBusy} analysisContent={analysisContent} analysisLabel={analysisLabel} analysisMove={analysisMove} analyzing={analyzing} arrowLine={arrowLine} bestArrow={bestArrow} boardColorId={boardColorId} boardRef={boardRef} boardVars={boardVars} botColor={botColor} botLine={botLine} heartbreak={heartbreak} boardColors={getBoardColor(boardColorId)} audioContext={audio.context} sfxOn={sfxOn} botMood={botMood} botTaken={botTaken} colorPick={colorPick} curMoveIdx={curMoveIdx} difficultyIdx={difficultyIdx} difficultyRef={difficultyRef} displayName={displayName} playerName={playerName} dragCellSize={dragCellSize} dragFrom={dragFrom} dragPos={dragPos} eng={eng} evalLabel={evalLabel} evalPawns={evalPawns} exitMissedAttempt={exitMissedAttempt} exitPractice={exitPractice} exitPuzzle={exitPuzzle} exitReplay={exitReplay} exitRush={exitRush} endRush={endRush} formatClock={formatClock} gameStyle={gameStyle} gradeDetail={gradeDetail} gradeProgress={gradeProgress} grading={grading} hideEvalBar={hideEvalBar} hideRushSummary={hideRushSummary} hinting={hinting} inChk={inChk} liveOpening={liveOpening} missedAttempt={missedAttempt} mode={mode} moveGrades={moveGrades} moveList={moveList} nameDraft={nameDraft} nameEditOpen={nameEditOpen} newGame={newGame} newGameConfirm={newGameConfirm} onCopyPgn={onCopyPgn} onDifficultyChange={onDifficultyChange} onHint={onHint} openLeaderboard={openLeaderboard} openReviewPage={openReviewPage} pairs={pairs} pastedGame={pastedGame} pauseSpectate={pauseSpectate} pgnToast={pgnToast} pieceImgSrc={pieceImgSrc} pieceSetId={pieceSetId} playMove={playMove} playerAdvantageCp={playerAdvantageCp} playerColor={playerColor} playerShare={playerShare} practice={practice} practiceMove={practiceMove} practiceNext={practiceNext} practiceReveal={practiceReveal} promo={promo} puzzleBand={puzzleBand} puzzleFeedback={puzzleFeedback} puzzleMove={puzzleMove} puzzleSolved={puzzleSolved} solutionShown={solutionShown} unrated={unrated} quizDoneToast={quizDoneToast} quizMove={quizMove} quizOpening={quizOpening} rankBotAssessedElo={rankBotAssessedElo} rankBotGames={rankBotGames} playerRating={playerRating} replayFull={replayFull} replayIndex={replayIndex} replayPlaying={replayPlaying} replayStep={replayStep} result={result} resumeSpectate={resumeSpectate} reviewSpectateGame={reviewSpectateGame} spectateFromFen={!!spectateStartFenRef.current} spectateFen={spectateFen} reviewIndex={reviewIndex} reviewInfo={reviewInfo} reviewMissedPuzzle={reviewMissedPuzzle} reviewing={reviewing} rows={rows} rushDuration={rushDuration} rushMilestone={rushMilestone} rushLog={rushLog} rushRace={rushRace} rushStartRef={rushStartRef} rushLoading={rushLoading} rushMissedSolved={rushMissedSolved} playAgain={retryRush} rushMistakes={rushMistakes} rushMode={rushMode} rushResult={rushResult} rushSolved={rushSolved} rushSummaryOpen={rushSummaryOpen} rushTimeLeft={rushTimeLeft} saveDisplayName={saveDisplayName} setColorPick={setColorPick} setNameDraft={setNameDraft} setNameEditOpen={setNameEditOpen} setNewGameConfirm={setNewGameConfirm} setPlayerColor={setPlayerColor} setPromo={setPromo} setReplayIndex={setReplayIndex} setReviewIndex={setReviewIndex} setRushSummaryOpen={setRushSummaryOpen} setShareLinkFallback={setShareLinkFallback} setShareToast={setShareToast} setSiteView={setSiteView} shareLinkFallback={shareLinkFallback} shareToast={shareToast} spectateBlackIdx={spectateBlackIdx} spectateMode={spectateMode} spectateOpeningId={spectateOpeningId} spectatePaused={spectatePaused} spectateWhiteIdx={spectateWhiteIdx} startPuzzle={startPuzzle} startQuiz={startQuiz} startSpectate={startSpectate} status={status} stopSpectate={stopSpectate} sweetheart={sweetheart} thinking={thinking} toggleAnalyze={toggleAnalyze} toggleReplayPlay={toggleReplayPlay} uiT={uiT} undo={undo} youDiff={youDiff} youTaken={youTaken} onQuit={quitGame} profile={profile ?? (guestHasPicture ? guest : null)} accountAvatar={avatar} signedIn={!!session?.user?.id} onSignIn={saving.state ? null : openSignIn} />
     </Suspense>
   );
   };
