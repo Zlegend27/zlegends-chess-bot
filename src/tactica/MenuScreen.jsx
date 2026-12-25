@@ -217,6 +217,7 @@ export default function MenuScreen({ onPick, onExit, onOpening, blitzBest, sweet
               )}
               {confirmReset && <p className="m-0 text-xs text-[var(--tc-cream-dim)]">The opening plays again and you answer afresh. Your bond levels are kept.</p>}
             </div>
+            <button type="button" className="tc-plank tc-center tc-small" onClick={onOpening}>Watch the opening</button>
             {/* The credits stay folded away until asked for. */}
             <div className="flex flex-col gap-1.5">
               <button type="button" className="tc-link self-start" aria-expanded={creditsOpen} aria-controls="tacticaCredits" onClick={() => setCreditsOpen((o) => !o)}>{creditsOpen ? "Hide credits" : "Credits"}</button>

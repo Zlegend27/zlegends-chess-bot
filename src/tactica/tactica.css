@@ -289,3 +289,15 @@
    the whole width on a phone. */
 .tactica .tc-film { max-width: max(300px, calc((100dvh - var(--headerH)) * 0.5625)); height: calc(100dvh - var(--headerH)); background: #000; }
 .tactica .tc-film-ask { padding-bottom: calc(1.6rem + env(safe-area-inset-bottom)); background: linear-gradient(to top, rgb(8 5 3 / 88%) 45%, transparent); text-shadow: 0 2px 6px #000; }
+
+/* On a computer (or a tablet on its side) the game screens fill the window,
+   like the 1v1. The controls stay close together: cards and buttons keep to
+   a phone's width in the middle, and the Run's health stands in one top
+   corner and its map in the other, clear of the board. */
+@media (min-width: 700px) and (orientation: landscape) {
+  .tactica .tc-stage { max-width: none; }
+  .tactica .tc-stage .tc-scrim, .tactica .tc-stage .tc-hud-bottom { padding-left: max(20px, calc(50% - 240px)); padding-right: max(20px, calc(50% - 240px)); }
+  .tactica .tc-stage .tc-hud-corner { padding: 16px 20px; background: radial-gradient(420px 220px at 0 0, rgba(0, 0, 0, 0.8), transparent); }
+  .tactica .tc-stage .tc-hud-corner > * { width: 340px; max-width: 100%; }
+  .tactica .tc-stage .tc-hud-corner .tc-frame { position: absolute; top: 16px; right: 20px; }
+}

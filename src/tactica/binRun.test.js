@@ -183,4 +183,40 @@ describe("the Chess Run", () => {
     expect(floorScore(fuse.effect)).toBe(2);
     expect(floorScore(null)).toBe(1);
   });
+
+  test("a heal is over at once, so the next floor can offer a pick again", () => {
+    const heal = choose(REWARDS.find((r) => r.id === "heal"), "reward", 1, () => 0.9);
+    expect(heal.effect).toBeNull();
+    expect(heal.restUntil).toBe(4);
+  });
+
+  test("Heal and Shield can't be stacked: neither is offered again for as long as one would last", () => {
+    for (const id of ["heal", "shield"]) {
+      expect(choose(REWARDS.find((r) => r.id === id), "reward", 7, () => 0.9).restUntil).toBe(10);
+    }
+    for (let i = 0; i < 20; i++) {
+      expect(offer(Math.random, false, true).rewards.map((r) => r.id)).toEqual(["time"]);
+    }
+    expect(choose(REWARDS.find((r) => r.id === "time"), "reward", 7, () => 0.9).restUntil).toBe(0);
+  });
+
+  test("taking a heal whenever it's offered gets no more heals than when it blocked the next pick", () => {
+    const before = [], now = [];
+    let left = 0, rest = 0;
+    for (let floor = 1; floor < 40; floor++) {
+      /* As it was: the heal sat there like any effect until its floors ran out. */
+      if (isStoryFloor(floor)) left = 0;
+      if (left > 0) left--;
+      if (!left && effectFloors(floor)) { before.push(floor); left = effectFloors(floor); }
+      if (effectFloors(floor) && floor >= rest) {
+        now.push(floor);
+        rest = choose(REWARDS.find((r) => r.id === "heal"), "reward", floor, () => 0.9).restUntil;
+      }
+    }
+    expect(now).toEqual(before);
+  });
+
+  test("a challenge forced by hard mode scores no double", () => {
+    expect(floorScore(choose(CHALLENGES[0], "challenge", 1, () => 0.9, true).effect)).toBe(1);
+  });
 });

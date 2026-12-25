@@ -227,7 +227,7 @@ export default function MemoryMode({ start = null, onExit }) {
   const yourMoves = memory ? Math.ceil(memory.moves.length / 2) : 0;
   const doneMoves = Math.ceil(played.length / 2);
   return (
-    <div className="relative mx-auto w-full max-w-[480px] overflow-hidden" style={{ height: "calc(100dvh - var(--headerH))" }}>
+    <div className="tc-stage relative mx-auto w-full max-w-[480px] overflow-hidden" style={{ height: "calc(100dvh - var(--headerH))" }}>
       <canvas key={"canvas" + epoch} ref={canvasRef} className="absolute inset-0 block size-full touch-none" />
 
       {settingsOpen && <SettingsOverlay onClose={() => setSettingsOpen(false)} />}
@@ -242,7 +242,7 @@ export default function MemoryMode({ start = null, onExit }) {
             <div className="text-sm text-[var(--tc-cream-dim)]">Move {Math.min(doneMoves + 1, yourMoves)} of {yourMoves}</div>
           </div>
           {note && <p role="status" className="tc-note pointer-events-none absolute top-28 left-1/2 m-0 -translate-x-1/2 rounded-lg px-4 py-1.5 text-center text-sm">{note}</p>}
-          <div className="absolute inset-x-0 bottom-0 flex items-center justify-between gap-2 bg-gradient-to-t from-black/80 to-transparent px-4 pt-10 pb-[calc(0.9rem+env(safe-area-inset-bottom))]">
+          <div className="tc-hud-bottom absolute inset-x-0 bottom-0 flex items-center justify-between gap-2 bg-gradient-to-t from-black/80 to-transparent px-4 pt-10 pb-[calc(0.9rem+env(safe-area-inset-bottom))]">
             <CogButton onClick={() => setSettingsOpen(true)} />
             <span className="flex-1 text-sm text-[var(--tc-cream-dim)]">{hintSq != null ? "The glowing piece moves next" : selected == null ? memory.play : "Tap a glowing square to play it"}</span>
             <button type="button" className="tc-link" onClick={toList}>Leave</button>

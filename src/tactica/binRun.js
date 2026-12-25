@@ -159,27 +159,38 @@ export function effectFloors(floor) {
 
 /** Two rewards and two challenges to choose from. In hard mode there are
  *  no rewards: one of the challenges has to be taken. */
-export function offer(random = Math.random, hard = false) {
+export function offer(random = Math.random, hard = false, resting = false) {
   const pick = (list) => [...list].sort(() => random() - 0.5).slice(0, 2);
-  return { rewards: hard ? [] : pick(REWARDS), challenges: pick(CHALLENGES) };
+  const rewards = resting ? REWARDS.filter((r) => !PROTECTION.includes(r.id)) : REWARDS;
+  return { rewards: hard ? [] : pick(rewards), challenges: pick(CHALLENGES) };
 }
 
 /** How much harder every puzzle is in hard mode, in rating points. */
 export const HARD_MODE_RATING = 200;
 
+/* Heal and Shield keep you alive, so only one of them can be had at a time:
+   after taking either, neither is offered again for the floors an effect
+   lasts, even once the heal is taken or the shield is used up. The other
+   picks carry on. */
+export const PROTECTION = ["heal", "shield"];
+
 /** Applies the player's pick. A reward has a 1 in 20 chance of being cursed:
  *  it melts away and a random challenge (not chosen, so no double score)
  *  takes its place. Returns { effect, cursed, heal }. */
-export function choose(option, kind, floor, random = Math.random) {
+export function choose(option, kind, floor, random = Math.random, hard = false) {
   const floors = effectFloors(floor);
   if (kind === "reward" && random() < CURSE_CHANCE) {
     const challenge = CHALLENGES[Math.floor(random() * CHALLENGES.length)];
     return { effect: { ...challenge, kind: "challenge", chosen: false, floorsLeft: floors }, cursed: true, lost: option, heal: 0 };
   }
   return {
-    effect: { ...option, kind, chosen: kind === "challenge", floorsLeft: floors, shieldUsed: false },
+    /* A heal is over as soon as it's taken, so the next pick isn't blocked.
+       In hard mode a challenge is forced, so it scores no double. */
+    effect: option.id === "heal" ? null : { ...option, kind, chosen: kind === "challenge" && !hard, floorsLeft: floors },
     cursed: false,
     heal: option.id === "heal" ? 25 : 0,
+    /* No Heal or Shield is offered until this floor has been cleared. */
+    restUntil: PROTECTION.includes(option.id) ? floor + floors : 0,
   };
 }
 
