@@ -61,9 +61,36 @@
       #shell .seoText p { margin: 0 0 12px; color: #C9C2E8; }
       #shell .seoText nav { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 16px; margin-top: 8px; }
       #shell .seoText a { color: #3EE7F5; display: inline-block; padding: 8px 0; }
+      #bootRetry { padding: 28px 16px 0; text-align: center; font-weight: 400; }
+      #bootRetry button { min-height: 44px; padding: 0 24px; border: 0; border-radius: 6px; background: #F5D93E; color: #0E0620; font: 900 15px 'Arial Black', Impact, sans-serif; cursor: pointer; }
       html.shellLight #shell .seoText p { color: #6B3A55; }
       html.shellLight #shell .seoText a { color: #0E7C86; }
     </style>
+    <script>
+      /* The app's own script couldn't load: a saved copy of the page from
+         before an update, or a dropped connection. Forget the saved pages and
+         load again, once a minute at most; after that, offer a button. (The
+         app handles its other files itself, in utils/staleBuild.js.) */
+      window.addEventListener("error", function (e) {
+        var el = e.target;
+        if (!el || el.tagName !== "SCRIPT" || el.type !== "module") return;
+        var again = function () { window.location.reload(); };
+        var fresh = function () {
+          if (!window.caches) return again();
+          caches.delete("pages").then(again, again);
+        };
+        var last = Date.now();
+        try { last = Number(sessionStorage.getItem("bootReload") || 0); sessionStorage.setItem("bootReload", String(Date.now())); } catch (x) {}
+        if (Date.now() - last > 60000) return fresh();
+        var shell = document.getElementById("shell");
+        if (!shell || document.getElementById("bootRetry")) return;
+        var box = document.createElement("div");
+        box.id = "bootRetry";
+        box.innerHTML = '<p>The page didn\'t load. Check your connection.</p><button type="button">Reload</button>';
+        box.querySelector("button").addEventListener("click", fresh);
+        shell.querySelector("header").after(box);
+      }, true);
+    </script>
     <script>
       try { if (localStorage.getItem("zlegendsBot.lightTheme") === "true") document.documentElement.classList.add("shellLight"); } catch (e) {}
     </script>
