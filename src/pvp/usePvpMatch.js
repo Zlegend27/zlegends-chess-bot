@@ -13,10 +13,12 @@
    kept on this device (under `storeKey`), and the opponent sends the
    moves to catch up.
 
-   Casual games: nothing checks them on a server yet, so they don't
-   touch any rating.
+   The result is the database's to give (referee.js): it keeps the moves
+   and clocks too, so a player who dropped out finds the same result as the
+   one who stayed, even if nobody is left at the board to tell them. Until
+   both players have joined there, the two browsers agree on it themselves.
    ================================================================ */
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createEngine } from "../engine/chessEngine";
 import { replayIntoEngine } from "../utils/share";
 import { loadSetting, saveSetting } from "../utils/storage";
@@ -26,6 +28,7 @@ import { timeControl, eloChange, rematchOf, ratedRematchOf } from "../utils/lobb
 import { track } from "../utils/track";
 import { saveGame } from "../utils/gameHistory";
 import { openChannel } from "./channel";
+import { askReferee, nextStep, readAnswer, turnBegan } from "./referee";
 
 const TICK_MS = 200;
 /* The opponent's clock has to pass zero by this much before you can claim
@@ -36,6 +39,10 @@ const LEFT_CLAIM_MS = 60_000;
    anything against the other player. */
 const CATCH_UP_MS = 4000;
 const SEEN_EVERY_MS = 5000;
+/* How often to check in with the database: while the game waits on its
+   answer, after it couldn't be reached, and otherwise (which also tells it
+   I'm still here). */
+const ASK_SOON_MS = 1000, ASK_AGAIN_MS = 3000, ASK_IDLE_MS = 10_000;
 
 /** Whether a result sent by the other player can be true (see the top). */
 export function believableResult(res, { moves, myColor, offer = null, myTimeLeft = null, awayMs = 0, lostOnTime = false }) {
@@ -73,6 +80,10 @@ export function flaggedWhileOffline(lastMove, drops) {
 }
 
 export const resultFor = (winner, reason) => ({ text: winner === 1 ? "1–0" : winner === -1 ? "0–1" : "½–½", reason, winner });
+
+/** Whether a finished game counts for nothing: called off at the start, or
+ *  voided because the two boards didn't agree. */
+export const calledOff = (res) => res?.reason === "Aborted" || res?.reason === "No result";
 
 /** `label`: how the game is named in the history ("1v1", "Tactica 1v1").
  *  `clockFromShown`: my clock only starts once the screen says the
@@ -112,6 +123,12 @@ export function usePvpMatch({ supabase, me, match, signedIn, storeKey = "pvpMatc
      side's clock only once. */
   const resentRef = useRef(null);
   live.current = { moves, clocks, result };
+  /* The database's side of the game (referee.js). `on`: both players have
+     joined it, so it alone ends the game. `intent`: what I pressed that it
+     hasn't answered yet. `due`: when to check in next. */
+  const refRef = useRef({ on: !!resume?.refereed, off: !signedIn || typeof supabase?.rpc !== "function", state: null, spent: {}, intent: null, due: 0, busy: false, again: false, disputed: false });
+  const [asking, setAsking] = useState(null);
+  const settleRef = useRef(() => {});
   /* How long this device has been away (app in the background), the
      longest stretch, so a fair "you left" claim against me is accepted. */
   const awayRef = useRef({ since: null, longest: 0 });
@@ -164,7 +181,7 @@ export function usePvpMatch({ supabase, me, match, signedIn, storeKey = "pvpMatc
   useEffect(() => {
     const save = () => saveSetting(storeKey, {
       id: match.id, moves, clocks, result, turnStart, ratingChange,
-      seenAt: lineRef.current.downSince ?? Date.now(), drops: lineRef.current.drops, lastMove: lastMoveRef.current,
+      seenAt: lineRef.current.downSince ?? Date.now(), drops: lineRef.current.drops, lastMove: lastMoveRef.current, refereed: refRef.current.on,
     });
     save();
     if (result) return undefined;
@@ -178,14 +195,14 @@ export function usePvpMatch({ supabase, me, match, signedIn, storeKey = "pvpMatc
     setResult(res);
     if (announce) send("result", res);
     /* A ranked game moves the rating, once, when it ends. */
-    if (match.ranked && res.reason !== "Aborted") {
+    if (match.ranked && !calledOff(res)) {
       const mine = myColor === 1 ? match.white : match.black;
       const change = eloChange(mine.elo, opponent.elo, res.winner === myColor ? 1 : res.winner ? 0 : 0.5);
       setRatingChange(change);
       callbacks.current.onRated?.(change);
     }
     track("pvp_end", { label, ranked: !!match.ranked, reason: res.reason, plies: live.current.moves.length });
-    if (signedIn && res.reason !== "Aborted") {
+    if (signedIn && !calledOff(res)) {
       saveGame({
         difficultyLabel: `${label} vs ${opponent.name}`, playerColor: myColor, moveList: live.current.moves,
         result: res, finalEval: null, gameUid: `${match.id}-${me.id.slice(0, 8)}`,
@@ -205,7 +222,8 @@ export function usePvpMatch({ supabase, me, match, signedIn, storeKey = "pvpMatc
     if (newClocks) setClocks(newClocks);
     setTurnStart(clockFromShown && !mine ? null : Date.now());
     const over = gameResult(eng);
-    if (over) finish(over, { announce: false });
+    if (over && refRef.current.on) settleRef.current();
+    else if (over) finish(over, { announce: false });
     return true;
   }, [eng, finish, clockFromShown]);
 
@@ -229,6 +247,7 @@ export function usePvpMatch({ supabase, me, match, signedIn, storeKey = "pvpMatc
         lineUp();
         channel.track({ id: me.id });
         send("sync-request");
+        settleRef.current();
       },
       build: (channel) => {
     channelRef.current = channel;
@@ -256,32 +275,42 @@ export function usePvpMatch({ supabase, me, match, signedIn, storeKey = "pvpMatc
            so a list with a new move of mine in it was made up. */
         const extends_ = Array.isArray(theirs) && theirs.length > mine.length && mine.every((m, i) => theirs[i] === m)
           && theirs.slice(mine.length).every((_, k) => ((mine.length + k) % 2 === 0 ? 1 : -1) !== myColor);
-        if (extends_) adopt(theirs, theirClocks(payload.clocks, Math.ceil((theirs.length - mine.length) / 2)), believableRef.current(payload.result, theirs) ? payload.result : null);
-        else if (payload.result && believableRef.current(payload.result)) finish(payload.result, { announce: false });
+        const refereed = refRef.current.on;
+        if (refereed) settleRef.current();
+        if (extends_) adopt(theirs, theirClocks(payload.clocks, Math.ceil((theirs.length - mine.length) / 2)), !refereed && believableRef.current(payload.result, theirs) ? payload.result : null);
+        else if (!refereed && payload.result && believableRef.current(payload.result)) finish(payload.result, { announce: false });
         else if (missedMyMove(mine, theirs, myColor)) {
           /* My last move never reached them: send it again. Without this both
              sides waited for each other until both won on time. Their clock
              only starts now that they can see the move. */
-          if (!live.current.result && resentRef.current !== mine.length) { resentRef.current = mine.length; setTurnStart(Date.now()); }
+          if (!refereed && !live.current.result && resentRef.current !== mine.length) { resentRef.current = mine.length; setTurnStart(Date.now()); }
           send("sync", { moves: mine, clocks: live.current.clocks, result: live.current.result });
         } else if (live.current.result && !payload.result) send("result", live.current.result);
       })
-      .on("broadcast", { event: "result" }, ({ payload }) => { if (believableRef.current(payload)) finish(payload, { announce: false }); })
+      .on("broadcast", { event: "result" }, ({ payload }) => {
+        if (refRef.current.on) settleRef.current();
+        else if (believableRef.current(payload)) finish(payload, { announce: false });
+      })
       .on("broadcast", { event: "draw-offer" }, () => setDrawOffer("received"))
       .on("broadcast", { event: "draw-decline" }, () => setDrawOffer("declined"))
       /* A draw they accept only counts if I offered one. */
-      .on("broadcast", { event: "draw-accept" }, () => { if (offerRef.current === "sent") finish(resultFor(0, "Agreement"), { announce: false }); })
+      .on("broadcast", { event: "draw-accept" }, () => {
+        const r = refRef.current;
+        if (r.on) { if (offerRef.current === "sent" && !r.intent) r.intent = "draw"; settleRef.current(); }
+        else if (offerRef.current === "sent") finish(resultFor(0, "Agreement"), { announce: false });
+      })
       .on("broadcast", { event: "rematch" }, () => setRematch((r) => ({ ...r, theirs: true })))
       .on("presence", { event: "sync" }, () => {
         const here = Object.keys(channel.presenceState()).includes(opponent.id);
         setOppOnline(here);
+        if (here && !refRef.current.on) settleRef.current();
         setOppGoneSince((since) => (here ? null : since ?? Date.now()));
       });
       },
     });
     /* The browser says at once when the network goes; the connection itself
        can take longer to notice, or survive a short gap. */
-    const back = () => { if (channelRef.current?.state === "joined") { lineUp(); send("sync-request"); } };
+    const back = () => { if (channelRef.current?.state === "joined") { lineUp(); send("sync-request"); } settleRef.current(); };
     window.addEventListener("offline", lineDown);
     window.addEventListener("online", back);
     return () => {
@@ -291,6 +320,82 @@ export function usePvpMatch({ supabase, me, match, signedIn, storeKey = "pvpMatc
       channelRef.current = null;
     };
   }, [supabase, match.id, me.id, opponent.id, apply, adopt, finish, send, signedIn, myColor, theirClocks, lineDown, lineUp]);
+
+  /* Goes over the game with the database: joins it, records my moves, sends
+     what I pressed, and takes its answer (moves I missed, the clocks, the
+     result). One call at a time; asked again meanwhile, it goes round once
+     more. */
+  const settle = async () => {
+    const r = refRef.current;
+    if (r.off || r.closed || live.current.result) return;
+    if (r.busy) { r.again = true; return; }
+    r.busy = true;
+    let wait = ASK_IDLE_MS;
+    do {
+      r.again = false;
+      const { moves: list } = live.current;
+      const step = !r.state
+        ? { fn: "pvp_join", args: { white_id: match.white.id, black_id: match.black.id, clock: tc.id, is_ranked: !!match.ranked } }
+        : r.dispute ? { fn: "pvp_act", args: { act: "dispute" } }
+        : nextStep({ state: r.state, moves: list, myColor, over: gameResult(eng), intent: r.intent, spent: r.spent });
+      const answer = await askReferee(supabase, step.fn, { match: match.id, ...step.args });
+      if (r.closed || live.current.result) break;
+      if (answer.down) { wait = ASK_AGAIN_MS; r.again = false; break; }
+      /* No such game there: the two browsers settle this one. */
+      if (!answer.state) { r.off = true; r.on = false; r.intent = null; setAsking(null); break; }
+      const { state } = answer;
+      const before = r.state;
+      r.state = state;
+      r.on = r.on || state.both;
+      if (r.dispute) { r.dispute = false; r.disputed = true; }
+      if (step.intent && step.intent === r.intent) {
+        r.intent = null;
+        setAsking(null);
+        /* They've been heard from after all. */
+        if (step.intent === "left" && !state.reason) setOppGoneSince(Date.now());
+        if (step.intent === "draw" && !state.reason) setDrawOffer("sent");
+      }
+      /* They haven't joined there yet: look again shortly. */
+      if (!r.on && !state.reason) { wait = ASK_AGAIN_MS; r.again = false; break; }
+      const told = readAnswer(state, { moves: live.current.moves, myColor });
+      if (told.dispute && !r.disputed) { r.dispute = true; r.again = true; continue; }
+      if (told.adopt) adopt(told.adopt, null, null);
+      if (told.result) { finish(resultFor(told.result.winner, told.result.reason)); break; }
+      if (state.moves.length === live.current.moves.length) {
+        if (tc.baseMs != null) setClocks((c) => (c.w === state.w && c.b === state.b ? c : { w: state.w, b: state.b }));
+        setTurnStart((t) => turnBegan(t, state.age, flagGraceMs));
+        if (state.offer === -myColor && !r.intent) setDrawOffer("received");
+      }
+      /* Straight on while each call gets somewhere; if it's their move
+         that's missing there, they'll be sending it. */
+      const next = nextStep({ state, moves: live.current.moves, myColor, over: gameResult(eng), intent: r.intent, spent: r.spent });
+      const stuck = next.fn === "pvp_move" && before?.moves.length === state.moves.length && step.fn === "pvp_move";
+      if (next.args.act !== "look" && !stuck) r.again = true;
+      else if (stuck || state.moves.length !== live.current.moves.length || gameResult(eng)) wait = ASK_SOON_MS;
+    } while (r.again);
+    r.due = Date.now() + wait;
+    r.busy = false;
+  };
+  settleRef.current = settle;
+  useEffect(() => {
+    const r = refRef.current;
+    r.closed = false;
+    settleRef.current();
+    const t = setInterval(() => { if (Date.now() >= r.due) settleRef.current(); }, 250);
+    const onVis = () => { if (!document.hidden) settleRef.current(); };
+    document.addEventListener("visibilitychange", onVis);
+    return () => { r.closed = true; clearInterval(t); document.removeEventListener("visibilitychange", onVis); };
+  }, []);
+
+  /* Ends the game the way I asked: the database's answer when it's keeping
+     this one, otherwise `res` here and now (and the database is told, for
+     an opponent who only gets there later). */
+  const end = (act, res) => {
+    const r = refRef.current;
+    if (r.on) { r.intent = act; setAsking(act); settle(); return; }
+    finish(res, { announce: act !== "draw" });
+    if (!r.off && act !== "draw") askReferee(supabase, "pvp_act", { match: match.id, act, ply: live.current.moves.length });
+  };
 
   /* The clocks run from the first move, like any chess clock: White's
      starts once both players are at the board (so nobody loses time waiting
@@ -307,16 +412,29 @@ export function usePvpMatch({ supabase, me, match, signedIn, storeKey = "pvpMatc
   }, [result]);
 
   const sideToMove = moves.length % 2 === 0 ? 1 : -1;
+  /* The game has ended on the board, but the result isn't in yet. */
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const boardOver = useMemo(() => !!gameResult(eng), [eng, moves]);
   const keyOf = (color) => (color === 1 ? "w" : "b");
   const timeLeft = (color) => {
     if (tc.baseMs == null) return null;
     const base = clocks[keyOf(color)];
-    return color === sideToMove && !result && turnStart != null ? base - (now - turnStart) : base;
+    return color === sideToMove && !result && !boardOver && turnStart != null ? base - (now - turnStart) : base;
   };
   const caughtUp = () => lineRef.current.upAt != null && Date.now() - lineRef.current.upAt >= CATCH_UP_MS;
   useEffect(() => {
     if (result || tc.baseMs == null) return;
     const left = timeLeft(sideToMove);
+    const r = refRef.current;
+    if (r.on) {
+      /* The database has the last word on time: say that mine is out, and
+         ask about theirs. */
+      if (boardOver || left > (sideToMove === myColor ? 0 : -flagGraceMs) || Date.now() < (r.flagAt ?? 0)) return;
+      r.flagAt = Date.now() + ASK_SOON_MS;
+      if (sideToMove === myColor && !r.intent) r.intent = "flag";
+      settle();
+      return;
+    }
     if (sideToMove === myColor && left <= 0) finish(resultFor(-myColor, "Timeout"));
     /* Not while I'm the one who's offline: they may have moved, or won. */
     else if (sideToMove !== myColor && left <= -flagGraceMs && caughtUp()) finish(resultFor(myColor, "Timeout"));
@@ -331,7 +449,7 @@ export function usePvpMatch({ supabase, me, match, signedIn, storeKey = "pvpMatc
     callbacks.current.onRematch?.(match.ranked && ratingChange != null ? ratedRematchOf(match, me.id, ratingChange) : rematchOf(match));
   }, [rematch, result, match, ratingChange, me.id]);
 
-  const myTurn = sideToMove === myColor && !result;
+  const myTurn = sideToMove === myColor && !result && !boardOver;
 
   /* Whether a result the other side sent can be true. One that's good for
      me (they resigned, flagged, or left) is always fine; a draw or a loss
@@ -352,9 +470,11 @@ export function usePvpMatch({ supabase, me, match, signedIn, storeKey = "pvpMatc
     const spent = turnStart != null ? Date.now() - turnStart : 0;
     const newClocks = tc.baseMs == null ? clocks : { ...clocks, [k]: clocks[k] - spent + tc.incMs };
     const played = { turnFrom: turnStart ?? Date.now(), at: Date.now(), left: tc.baseMs == null ? null : clocks[k] };
+    refRef.current.spent[ply] = spent;
     if (!apply(san, newClocks, true)) return false;
     lastMoveRef.current = played;
     send("move", { ply, san, clocks: newClocks });
+    settle();
     /* Playing a move answers their draw offer: no. They were left waiting. */
     if (drawOffer === "received") send("draw-decline");
     if (drawOffer === "received" || drawOffer === "declined") setDrawOffer(null);
@@ -367,10 +487,12 @@ export function usePvpMatch({ supabase, me, match, signedIn, storeKey = "pvpMatc
   let status;
   if (result) {
     const won = result.winner === myColor, lost = result.winner === -myColor;
-    const verdict = result.reason === "Aborted" ? "Game aborted." : won ? "You win!" : lost ? `${opponent.name} wins.` : "Draw.";
-    status = `${verdict} ${result.reason === "Aborted" ? "" : `(${result.reason.toLowerCase()})`}`.trim();
+    const verdict = result.reason === "Aborted" ? "Game aborted." : result.reason === "No result" ? "No result: the two boards didn't agree." : won ? "You win!" : lost ? `${opponent.name} wins.` : "Draw.";
+    status = `${verdict} ${calledOff(result) ? "" : `(${result.reason.toLowerCase()})`}`.trim();
   } else if (online === false) {
     status = "Your connection dropped. Reconnecting…";
+  } else if (boardOver || (asking && asking !== "draw" && asking !== "decline")) {
+    status = "Getting the result…";
   } else if (!oppOnline) {
     status = !oppGoneLong ? `Waiting for ${opponent.name} to connect…`
       : moves.length >= 2 ? `${opponent.name} has been gone a while. You can claim the win.`
@@ -394,12 +516,12 @@ export function usePvpMatch({ supabase, me, match, signedIn, storeKey = "pvpMatc
     submit,
     /** The opponent's last move is on screen: my clock starts now. */
     shown: () => { if (live.current.moves.length) setTurnStart((t) => t ?? Date.now()); },
-    abort: () => finish(resultFor(0, "Aborted")),
-    resign: () => finish(resultFor(-myColor, "Resignation")),
-    claimWin: () => finish(resultFor(myColor, "Opponent left")),
-    offerDraw: () => { send("draw-offer"); setDrawOffer("sent"); },
-    acceptDraw: () => { send("draw-accept"); finish(resultFor(0, "Agreement"), { announce: false }); },
-    declineDraw: () => { send("draw-decline"); setDrawOffer(null); },
+    abort: () => end("abort", resultFor(0, "Aborted")),
+    resign: () => end("resign", resultFor(-myColor, "Resignation")),
+    claimWin: () => end("left", resultFor(myColor, "Opponent left")),
+    offerDraw: () => { send("draw-offer"); setDrawOffer("sent"); if (refRef.current.on) end("draw"); },
+    acceptDraw: () => { send("draw-accept"); end("draw", resultFor(0, "Agreement")); },
+    declineDraw: () => { send("draw-decline"); setDrawOffer(null); if (refRef.current.on) end("decline"); },
     /** Forgets the finished game on this device. */
     forget: () => saveSetting(storeKey, null),
   };
