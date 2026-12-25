@@ -68,6 +68,8 @@ export function createAudio(initialTrackIdx = 0, initialVolume = 0.6, initialSfx
     o.connect(g); g.connect(output);
     o.start(t); o.stop(t + dur + 0.05);
   };
+  /** The running AudioContext, for longer sounds made elsewhere. Call it from a tap. */
+  st.context = () => { ensure(); return st.ctx; };
   st.trackIdx = ((initialTrackIdx % TRACKS.length) + TRACKS.length) % TRACKS.length;
   const cur = () => TRACKS[st.trackIdx];
   const stepDur = () => 60 / cur().bpm / 2;

@@ -1420,3 +1420,11 @@ html.noZoom, html.noZoom body, html.noZoom .tactica{ touch-action:pan-x pan-y; }
 /* The smallest phones (320px): long page titles like LEADERBOARD ran off
    the right edge at the 34px minimum. */
 @media (max-width:340px){ .hdr h1{ font-size:29px; } }
+
+/* The heartbreak replay (HeartbreakReplay.jsx): an upright film, as big as
+   fits above its one button. */
+.promoBox.replayBox{ align-items:stretch; padding:14px; gap:10px; }
+.replayStage{ position:relative; display:block; padding:0; border:0; background:var(--void); border-radius:var(--r-md); overflow:hidden; cursor:pointer; touch-action:manipulation; }
+.replayStage canvas{ display:block; aspect-ratio:9/16; height:min(calc(100dvh - 130px), calc((100vw - 64px) * 16 / 9), 640px); }
+.replayAgain{ position:absolute; left:50%; bottom:9%; transform:translateX(-50%); padding:8px 16px; border-radius:var(--r-pill); background:#0E0620CC;
+  color:#F4EFFF; font-family:var(--font-body); font-size:14px; font-weight:700; white-space:nowrap; }

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import { BAD_NAME, nameIsClean } from "../utils/cleanName";
 import { useSwipeHint } from "../hooks/useSwipeHint";
 import { useNoZoom } from "../hooks/useNoZoom";
@@ -30,6 +30,9 @@ import { track } from "../utils/track";
 import { loadSetting, saveSetting } from "../utils/storage";
 import { useBoardSketch } from "../hooks/useBoardSketch";
 import { arrowGeometry, arrowPoint } from "../utils/arrowGeometry";
+
+/* Only loaded when someone opens their replay. */
+const HeartbreakReplay = lazy(() => import("./HeartbreakReplay"));
 
 /* Your own drawings on the board (useBoardSketch): orange, like Chess.com's. */
 const SKETCH = "#F0902A";
@@ -88,7 +91,7 @@ function RankClock({ startRef, running }) {
   return <span className="rankClock">{Math.floor(s / 60)}:{String(s % 60).padStart(2, "0")}</span>;
 }
 
-export default function PlayView({ missMode = false, missesLeft = 0, practiceMisses, canExplain = false, whyText = null, showWhy, rushLog = [], rushLoading = false, practiceMore = null, dailyStreak, rankMode, rank, rankDone, rankLoading, rankStartRef, startRankPuzzle, showRankSolution, mateFxProps, rechecking, betterMoveLine, rankTestNote, activeOpening, activePuzzle, analysisBusy, analysisContent, analysisLabel, analysisMove, analyzing, arrowLine, bestArrow, boardColorId, boardRef, boardVars, botColor, botLine, sfxOn, botMood, botTaken, colorPick, curMoveIdx, difficultyIdx, difficultyRef, displayName, playerName, dragCellSize, dragFrom, dragPos, eng, evalLabel, evalPawns, exitMissedAttempt, exitPractice, exitPuzzle, exitReplay, exitRush, endRush, formatClock, gameStyle, gradeDetail, gradeProgress, grading, hideEvalBar, hideRushSummary, hinting, inChk, liveOpening, missedAttempt, mode, moveGrades, moveList, nameDraft, nameEditOpen, newGame, newGameConfirm, onCopyPgn, onDifficultyChange, onHint, openLeaderboard, openReviewPage, pairs, pastedGame, pauseSpectate, pgnToast, pieceImgSrc, pieceSetId, playMove, playerAdvantageCp, playerColor, playerShare, practice, practiceMove, practiceNext, practiceReveal, promo, puzzleBand, puzzleFeedback, puzzleMove, puzzleSolved, solutionShown, unrated, quizDoneToast, quizMove, quizOpening, rankBotAssessedElo, rankBotGames, playerRating, replayFull, replayIndex, replayPlaying, replayStep, result, resumeSpectate, reviewSpectateGame, spectateFromFen, spectateFen, reviewIndex, reviewInfo, reviewMissedPuzzle, reviewing, rows, rushDuration, rushMilestone, rushMissedSolved = [], playAgain, rushMistakes, rushMode, rushResult, rushSolved, rushSummaryOpen, rushTimeLeft, saveDisplayName, setColorPick, setNameDraft, setNameEditOpen, setNewGameConfirm, setPlayerColor, setPromo, setReplayIndex, setReviewIndex, setRushSummaryOpen, setShareLinkFallback, setShareToast, setSiteView, shareLinkFallback, shareToast, spectateBlackIdx, spectateMode, spectateOpeningId, spectatePaused, spectateWhiteIdx, startPuzzle, startQuiz, startSpectate, status, stopSpectate, sweetheart, thinking, toggleAnalyze, toggleReplayPlay, uiT, undo, youDiff, youTaken, onQuit, profile, accountAvatar, signedIn, onSignIn }) {
+export default function PlayView({ missMode = false, missesLeft = 0, practiceMisses, canExplain = false, whyText = null, showWhy, rushLog = [], rushLoading = false, practiceMore = null, dailyStreak, rankMode, rank, rankDone, rankLoading, rankStartRef, startRankPuzzle, showRankSolution, mateFxProps, rechecking, betterMoveLine, rankTestNote, activeOpening, activePuzzle, analysisBusy, analysisContent, analysisLabel, analysisMove, analyzing, arrowLine, bestArrow, boardColorId, boardRef, boardVars, botColor, botLine, heartbreak = null, boardColors, audioContext, sfxOn, botMood, botTaken, colorPick, curMoveIdx, difficultyIdx, difficultyRef, displayName, playerName, dragCellSize, dragFrom, dragPos, eng, evalLabel, evalPawns, exitMissedAttempt, exitPractice, exitPuzzle, exitReplay, exitRush, endRush, formatClock, gameStyle, gradeDetail, gradeProgress, grading, hideEvalBar, hideRushSummary, hinting, inChk, liveOpening, missedAttempt, mode, moveGrades, moveList, nameDraft, nameEditOpen, newGame, newGameConfirm, onCopyPgn, onDifficultyChange, onHint, openLeaderboard, openReviewPage, pairs, pastedGame, pauseSpectate, pgnToast, pieceImgSrc, pieceSetId, playMove, playerAdvantageCp, playerColor, playerShare, practice, practiceMove, practiceNext, practiceReveal, promo, puzzleBand, puzzleFeedback, puzzleMove, puzzleSolved, solutionShown, unrated, quizDoneToast, quizMove, quizOpening, rankBotAssessedElo, rankBotGames, playerRating, replayFull, replayIndex, replayPlaying, replayStep, result, resumeSpectate, reviewSpectateGame, spectateFromFen, spectateFen, reviewIndex, reviewInfo, reviewMissedPuzzle, reviewing, rows, rushDuration, rushMilestone, rushMissedSolved = [], playAgain, rushMistakes, rushMode, rushResult, rushSolved, rushSummaryOpen, rushTimeLeft, saveDisplayName, setColorPick, setNameDraft, setNameEditOpen, setNewGameConfirm, setPlayerColor, setPromo, setReplayIndex, setReviewIndex, setRushSummaryOpen, setShareLinkFallback, setShareToast, setSiteView, shareLinkFallback, shareToast, spectateBlackIdx, spectateMode, spectateOpeningId, spectatePaused, spectateWhiteIdx, startPuzzle, startQuiz, startSpectate, status, stopSpectate, sweetheart, thinking, toggleAnalyze, toggleReplayPlay, uiT, undo, youDiff, youTaken, onQuit, profile, accountAvatar, signedIn, onSignIn }) {
   /* No zoom on the game screen at all (useNoZoom): pinching beside the
      board used to zoom the page mid-game and push the board off screen. */
   useNoZoom();
@@ -97,6 +100,14 @@ export default function PlayView({ missMode = false, missesLeft = 0, practiceMis
   const liveGame = mode === "play" && !result && moveList.length > 0;
   /* Puzzle Rank's Back, before the puzzle is answered: it counts as a miss. */
   const [leaveRank, setLeaveRank] = useState(false);
+  /* The open heartbreak replay's sound output: starting one needs the tap. */
+  const [replayAudio, setReplayAudio] = useState(null);
+  const openReplay = () => {
+    let ctx = null;
+    try { ctx = audioContext(); } catch { /* no sound here */ }
+    track("heartbreak_open", { move: heartbreak.moveNumber });
+    setReplayAudio({ ctx });
+  };
   const spokenLine = mode === "play" && !spectateMode && !activePuzzle && !rushMode ? botLine : null;
   /* When he has nothing to say, his line's place names the opening. */
   const cardNote = liveOpening ? liveOpening.name : mode === "play" && !quizOpening ? `${gameStyle.label} today` : "";
@@ -587,6 +598,13 @@ export default function PlayView({ missMode = false, missesLeft = 0, practiceMis
                 <button className="btn ghost" onClick={() => setNewGameConfirm("quit")}>Quit</button>
               )}
               {result && <button className="btn gold" onClick={() => newGame(playerColor)}>Rematch!</button>}
+              {heartbreak && <button className="btn ghost" onClick={openReplay}>Heartbreak replay</button>}
+              {/* A fair win over Rank Bot: the wall it's on, or first a name for it. */}
+              {result && result.winner === playerColor && !unrated && difficultyRef.current.id === "rank" && (
+                <button className="btn ghost" onClick={() => { if (displayName) openLeaderboard(undefined, "wall"); else { setNameDraft(""); setNameEditOpen(true); } }}>
+                  {displayName ? "Wall of Fame" : "Put my name on the wall"}
+                </button>
+              )}
               {shareToast && <div className="toast">{shareToast}</div>}
               {quizDoneToast && <div className="toast">{quizDoneToast}</div>}
             </div>
@@ -767,6 +785,13 @@ export default function PlayView({ missMode = false, missesLeft = 0, practiceMis
             <button type="button" className="btn ghost" onClick={exitRush}>Done</button>
           </div>
         </Modal>
+      )}
+
+      {heartbreak && replayAudio && (
+        <Suspense fallback={null}>
+          <HeartbreakReplay story={heartbreak} moves={moveList} color={playerColor} pieceSrc={pieceImgSrc} boardColors={boardColors}
+            soundOn={sfxOn} audioCtx={replayAudio.ctx} onClose={() => setReplayAudio(null)} />
+        </Suspense>
       )}
 
       <Modal open={nameEditOpen} onClose={() => setNameEditOpen(false)} closeLabel="Close" zIndex={51}>

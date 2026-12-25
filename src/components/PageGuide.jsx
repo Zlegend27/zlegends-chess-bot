@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import BotBubble from "./BotBubble";
+import { loadMemory, pickMemoryLine } from "../utils/rankBotMemory";
 
 /* The site's two guides, at the top of a page like a little tour: the same
    speech bubble Zlegend2700 had on Home (typed out, with an ✕), saying
@@ -45,6 +46,9 @@ const hiddenThisVisit = new Set();
 
 export default function PageGuide({ page, className = "" }) {
   const line = useMemo(() => {
+    /* On Play, half the time he brings up their last game with him instead. */
+    const remembered = page === "play" && Math.random() < 0.5 ? pickMemoryLine(loadMemory()) : null;
+    if (remembered) return remembered;
     const bank = LINES[page] ?? [];
     return bank[(Math.random() * bank.length) | 0] ?? null;
   }, [page]);

@@ -169,3 +169,16 @@ export const ZREDMASK = (() => {
   for (const [y, x] of [[14, 24], [15, 24], [15, 25], [16, 25], [16, 26], [17, 26], [17, 27], [18, 25], [19, 26]]) rows[y][x] = "B";
   return rows.slice(3, 24).map((r) => r.slice(6, 28).join(""));
 })();
+
+/* The site's Zlegend2700 with a small yellow laser gun in his right
+   hand: Home's board button, and the end of a heartbreak replay. */
+export const ZGUN_PAL = { ...ZPAL, Y: "#F5D93E", Z: "#B8901A", W: "#FFFFFF" };
+export const ZGUN = (() => {
+  const rows = ZPIX.map((r) => [...r]);
+  const put = (y, x, c) => { rows[y][x] = c; };
+  for (let x = 23; x <= 28; x++) put(21, x, "p");
+  put(22, 22, "p"); for (let x = 23; x <= 27; x++) put(22, x, "Y"); put(22, 28, "W");
+  put(23, 22, "p"); put(23, 23, "Y"); put(23, 24, "Z"); for (let x = 25; x <= 28; x++) put(23, x, "p");
+  put(24, 23, "p"); put(24, 24, "p");
+  return rows.map((r) => r.join(""));
+})();
