@@ -28,7 +28,7 @@ await page.addInitScript(() => {
   window.requestAnimationFrame = (f) => (window.__stop ? 0 : raf(f));
 });
 await page.goto(site + "/tactica", { waitUntil: "domcontentloaded" });
-await page.waitForFunction(() => window.__tcScene?.framed, null, { timeout: 120000 });
+await page.waitForFunction(() => window.__tcScene?.opened && !window.__tcScene.waiting, null, { timeout: 120000 });
 await page.waitForTimeout(2500);
 /* Only some of them: node ... <site> versus-white versus-black */
 for (const k of Object.keys(SHOTS)) if (process.argv.length > 3 && !process.argv.slice(3).includes(k)) delete SHOTS[k];
