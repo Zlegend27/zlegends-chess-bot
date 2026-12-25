@@ -10,6 +10,8 @@ import { timeControl, clockText } from "../utils/lobby";
 import { fullMoves } from "../utils/moveNumber";
 import LessonBoard from "../components/LessonBoard";
 import PlayerSprite from "../components/PlayerSprite";
+import TakenPieces from "../components/TakenPieces";
+import { materialState } from "../utils/material";
 import { usePvpMatch } from "./usePvpMatch";
 import { getPieceSet } from "../utils/pieceSets";
 import Modal from "../components/Modal";
@@ -65,10 +67,17 @@ export default function PvpMatch({ supabase, me, match, pieceSetId, signedIn, on
     }
   };
 
+  const mat = materialState(eng);
   const playerRow = (player, color) => (
     <div className={"pvpPlayer" + (color === sideToMove && !result ? " toMove" : "")}>
       <PlayerSprite avatar={player.avatar} discordUrl={player.discordUrl} playerId={player.id} size={40} />
-      <span className="pvpName">{player.name}{player.id === me.id ? " (you)" : ""}{player.elo != null && <span className="pvpElo"> {player.elo}</span>}</span>
+      <div className="cardMeta">
+        <div className="cardTop">
+          <span className="pvpName">{player.name}{player.id === me.id ? " (you)" : ""}</span>
+          {player.elo != null && <span className="pvpElo">{player.elo}</span>}
+        </div>
+        <TakenPieces pieces={color === 1 ? mat.capturedBlack : mat.capturedWhite} white={color !== 1} lead={color * mat.diff} src={getPieceSet(pieceSetId).svgUrl} />
+      </div>
       <span className={"pvpClock" + (timeLeft(color) != null && timeLeft(color) < 20_000 ? " low" : "")}>{clockText(timeLeft(color))}</span>
     </div>
   );

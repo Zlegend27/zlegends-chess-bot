@@ -94,10 +94,31 @@
 .cardName.bot{ color:var(--magenta); text-shadow:0 0 8px #D94BF055; }
 .cardName.you{ color:var(--cyan); text-shadow:0 0 8px #3EE7F555; }
 .cardMeta{ flex:1; min-width:0; }
+/* Both player cards, the way Chess.com and Lichess do it: the name with the
+   level beside it, and the captured pieces with the lead right under it. */
+.cardTop{ display:flex; align-items:center; gap:8px; min-width:0; white-space:nowrap; }
+.cardTop > *{ flex:none; }
+.cardTop > .cardName{ flex:0 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; padding-right:2px; }
+.cardLevel{ font-size:12px; font-weight:700; color:var(--liliac); }
+.cardTaken{ display:flex; align-items:center; gap:6px; min-width:0; height:20px; }
+/* His line gets the rest of the card, whether or not he's talking, so a new
+   line never moves the board. */
+.cardTalk{ height:36px; margin-top:4px; overflow:hidden; }
+.cardTalk .botBubbleRow{ max-width:none; }
+.cardTalk .botBubble{ background:none; border:0; border-radius:0; padding:0; font-size:14px; line-height:18px; color:var(--white); }
+.cardNote{ display:block; font-size:12px; line-height:18px; color:var(--dim); }
+/* His picture keeps one size for every mood, for the same reason. */
+.botCard:not(.quiet) .avatarBox, .botCard:not(.quiet) .avatarBox.reactionBox{ --face:80px; width:calc(var(--face) * 1.35); height:var(--face); padding:2px;
+  display:flex; align-items:center; justify-content:center; box-sizing:border-box; }
+.botCard:not(.quiet) .avatarBox:not(.reactionBox) svg{ width:auto; height:calc(var(--face) - 12px); }
+.botCard:not(.quiet) .reactionImg{ width:100%; height:100%; max-width:none; object-fit:contain; }
 /* One row, always: captured pieces shrink to fit instead of wrapping onto a
    second line, which would push the board down late in a game. */
-.tray{ display:flex; flex-wrap:nowrap; gap:1px; margin-top:2px; min-height:20px; align-items:center; overflow:hidden; }
-.trayPc{ flex:0 1 20px; width:20px; height:20px; min-width:0; min-height:0; object-fit:contain; }
+.tray{ display:flex; flex-wrap:nowrap; gap:1px; min-width:0; height:20px; align-items:center; overflow:hidden; }
+.trayPc{ flex:0 1 18px; width:18px; height:18px; min-width:0; min-height:0; object-fit:contain; }
+/* Pieces of a kind overlap, so a whole army still fits at a readable size. */
+.trayPc.same{ margin-left:-7px; }
+.trayPc.pawn.same{ margin-left:-10px; }
 .trayPc.wpc{ filter:drop-shadow(0 1px 1px #00000066); }
 /* Black captured pieces are a dark silhouette on this card's own dark
    background -- nearly invisible without some edge definition. Layering
@@ -114,10 +135,8 @@
 .trayEmpty{ font-size:11px; color:var(--dim); font-style:italic; }
 .trayEmpty.unratedTag{ color:#FF5A6E; font-style:normal; font-weight:800; }
 :root[data-theme="sweetheart"] .trayEmpty.unratedTag{ color:#C4122F; }
-.trayEmpty.openingTag{ color:var(--cyan); font-style:normal; font-weight:700;
-  white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 .puzzleMeta{ font-style:normal; line-height:1.3; margin-top:2px; }
-.lead{ font-family:var(--font-display); font-size:15px; color:var(--yellow);
+.lead{ font-family:var(--font-display); font-size:13px; color:var(--yellow);
   text-shadow:0 0 8px #F5D93E77, 1px 1px 0 #150C24; flex:none; }
 
 /* Standard board theme -- chess.com look: flat (no neon glow) green
@@ -710,8 +729,6 @@ select:hover{ border-color:var(--cyan); }
    but standalone -- this shows up next to plain page content, not inside
    a .lessonBox card. */
 .botBubbleRow{ display:flex; align-items:flex-start; gap:10px; width:100%; max-width:28rem; }
-/* Beside the board on a wide screen, the column takes its width from what's in it. */
-@media (min-width:701px){ .botBubbleRow.playBubble{ width:min(94vw,440px); } }
 .botBubble{ position:relative; flex:1; min-width:0; background:#1D1038F2; border:1px solid #8B2FC9B3;
   border-radius:var(--r-md) var(--r-md) var(--r-md) var(--r-2xs); padding:10px 30px 10px 14px;
   font-size:13.5px; color:var(--liliac); line-height:1.5; cursor:pointer; backdrop-blur:8px; }
@@ -741,7 +758,9 @@ select:hover{ border-color:var(--cyan); }
    independently of the desktop two-column grouping those wrappers exist
    for — this is mobile-only, desktop's layout is untouched. */
 @media (max-width:700px){
-  .layout{ flex-direction:column; align-items:center; }
+  /* nowrap: a wrapping column takes the width of its widest row, so a long
+     name or a full row of captured pieces pushed the cards off the screen. */
+  .layout{ flex-direction:column; flex-wrap:nowrap; align-items:center; }
   .boardCol, .panel{ display:contents; }
   .botCard, .rushHud, .puzzleHud{ order:1; }
   .boardWrap{ order:2; }
@@ -753,7 +772,7 @@ select:hover{ border-color:var(--cyan); }
      place of their own and landed above everything. */
   .panel > .newGameConfirm, .panel > .toast{ order:4; }
   .statusRow{ order:5; }
-  .analyzeHint, .playBubble{ order:6; }
+  .analyzeHint{ order:6; }
   /* GamePanel (React) replaced the old separate .scoreBox/.analysisBox
      divs with one component -- .gamePanelSlot is the wrapper div App.jsx
      puts around it purely so this order rule still has something to
@@ -768,31 +787,14 @@ select:hover{ border-color:var(--cyan); }
   /* The player cards fill the column exactly (they were 96vw, wider than
      the padded column, so they ran into the right edge). */
   .root.noEval .card{ align-self:stretch; width:auto; }
-  /* Slim player cards: the name and captured pieces on one line, the rest
-     on a second one that never wraps, so the board can't be pushed down. */
   .root:has(> .layout){ padding-top:8px; }
   .layout{ gap:8px; }
-  .botCard, .youCard{ padding-top:4px; padding-bottom:4px; min-height:48px; }
-  .botCard .avatarBox:not(.reactionBox) svg{ width:32px; height:32px; }
-  .botCard .avatarBox, .youCard .avatarBox{ padding:2px; }
-  /* His angry or happy picture comes and goes mid-game: small, so the
-     card (and the board under it) keeps its place. */
-  .botCard .reactionImg{ width:58px; height:36px; object-fit:contain; }
-  .botCard .cardMeta, .youCard .cardMeta{ display:grid; grid-template-columns:auto minmax(0,1fr); align-items:center; column-gap:8px; }
-  .cardMeta .tray{ margin-top:0; justify-content:flex-end; }
-  .cardMeta .noCaptures{ display:none; }
-  .cardSub{ grid-column:1 / -1; grid-row:2; display:flex; gap:8px; min-width:0; white-space:nowrap; }
-  .cardSub > *{ flex:none; }
-  .cardSub > .openingTag:last-child{ flex:0 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; }
-  .cardSub:has(> .openingTag + .openingTag) > .styleTag{ display:none; }
-  /* While he talks, his line takes the place of his name and captured
-     pieces. Those stay in the layout, hidden, so the card can't change size
-     and move the board. */
-  .cardMeta.talking{ position:relative; min-height:42px; }
-  .cardMeta.talking > :not(.cardBubble){ visibility:hidden; }
-  .cardBubble{ position:absolute; inset:0; max-width:none; align-items:center; }
-  .cardBubble .botBubble{ background:none; border:0; padding:0 40px 0 0; font-size:12.5px; line-height:14px; color:var(--white); }
-  .cardBubble .botBubbleClose{ top:50%; right:-6px; transform:translateY(-50%); }
+  .botCard, .youCard{ padding:4px 10px 4px 8px; min-height:48px; }
+  .youCard .avatarBox, .botCard.quiet .avatarBox{ padding:2px; }
+  .botCard:not(.quiet) .avatarBox, .botCard:not(.quiet) .avatarBox.reactionBox{ --face:70px; }
+  .cardTalk{ height:32px; margin-top:2px; }
+  .cardTalk .botBubble{ font-size:13px; line-height:16px; }
+  .cardTalk .cardNote{ line-height:16px; }
   .playCtrls{ align-self:stretch; justify-content:center; }
   .playCtrls > .btn{ flex:1 1 auto; padding-inline:8px; }
   .playCtrls > select{ flex:2 1 110px; min-width:96px; }
@@ -800,19 +802,19 @@ select:hover{ border-color:var(--cyan); }
   .statusRow .status{ text-align:left; }
   .statusRow .sketchBar{ margin:0 0 0 auto; align-self:center; }
 }
-/* On a phone tall enough to keep the buttons in view, his card is bigger: a
-   proper picture of his mood, and room for his line under his name. It takes
-   what the screen can spare, and svh keeps that fixed while the browser's
-   bars slide away, so the board stays put. The picture's box is one size for
-   every mood, for the same reason. */
+/* On a phone tall enough to keep the buttons in view, his picture is bigger.
+   It takes what the screen can spare, and svh keeps that fixed while the
+   browser's bars slide away, so the board stays put. */
 @media (max-width:700px) and (max-aspect-ratio:59/100){
-  .botCard{ --cardH:clamp(88px, calc(100svh - 100vw - 186px), 112px); height:var(--cardH); }
-  .botCard .avatarBox, .botCard .avatarBox.reactionBox{ width:calc((var(--cardH) - 18px) * 1.35); height:calc(var(--cardH) - 14px);
-    padding:2px; display:flex; align-items:center; justify-content:center; box-sizing:border-box; }
-  .botCard .avatarBox:not(.reactionBox) svg{ width:auto; height:calc(var(--cardH) - 30px); }
-  .botCard .reactionImg{ width:100%; height:100%; max-width:none; }
-  .botCard .cardMeta.talking > :not(.cardBubble){ visibility:visible; }
-  .botCard .cardBubble{ position:static; grid-column:1 / -1; grid-row:3; margin-top:2px; }
+  .botCard:not(.quiet) .avatarBox, .botCard:not(.quiet) .avatarBox.reactionBox{ --face:clamp(74px, calc(100svh - 100vw - 200px), 98px); }
+}
+/* The narrowest phones: the words need the room more than the picture. */
+@media (max-width:345px){
+  .rushHud{ padding-inline:8px; }
+  .rushHud .rushClock{ min-width:52px; padding:8px 6px; font-size:18px; }
+  .rushHud .hudPrompt{ font-size:11px; max-width:26%; padding-left:0; }
+  .puzzleHud .avatarBox{ display:none; }
+  .botCard:not(.quiet) .avatarBox, .botCard:not(.quiet) .avatarBox.reactionBox{ width:var(--face); }
 }
 /* Edge to edge only on a phone held upright: held sideways, a full-width
    board would be far taller than the screen. */
@@ -848,8 +850,7 @@ html.noZoom, html.noZoom body, html.noZoom .tactica{ touch-action:pan-x pan-y; }
    mirrors it (+24px) so the avatar strip keeps lining up with the board's
    left edge. */
 /* The height cap is the window minus the header and the ~330 px the game
-   page stacks around the board (both player strips, the bot's speech
-   bubble and "Your move"), so the whole game fits without scrolling: the
+   page stacks around the board (both player strips and "Your move"), so the whole game fits without scrolling: the
    way Lichess sizes its board to the window's height. 58vh is the floor
    for short laptop windows. */
 @media (min-width:701px){
@@ -875,10 +876,9 @@ html.noZoom, html.noZoom body, html.noZoom .tactica{ touch-action:pan-x pan-y; }
   .root .boardCol > .youCard{ order:3; }
   .root .boardCol > .ctrls, .root .panel > .ctrls, .root .boardCol > .reviewCtrls, .root .panel > .reviewCtrls, .root .panel > .newGameConfirm, .root .panel > .toast{ order:4; }
   .root .boardCol > .statusRow{ order:5; }
-  .root .boardCol > .analyzeHint, .root .boardCol > .playBubble{ order:6; }
+  .root .boardCol > .analyzeHint{ order:6; }
   .root .panel > .gamePanelSlot{ order:7; }
   .root .layout .card{ width:auto; min-height:0; }
-  .root .layout .botCard{ height:auto; }
   .root .boardCol > .boardWrap{ grid-column:1; grid-row:1 / -1; justify-self:start; margin:0; min-height:0; }
   .root .layout .board{ width:var(--sideBoard); height:var(--sideBoard); flex:none; }
   /* Play with yourself has its own layout: just keep its board on screen. */
@@ -1016,7 +1016,7 @@ html.noZoom, html.noZoom body, html.noZoom .tactica{ touch-action:pan-x pan-y; }
 .pvpPlayer{ width:0; min-width:100%; display:flex; align-items:center; gap:10px; padding:6px 10px;
   background:#1D1038CC; border:1px solid #8B2FC966; border-radius:var(--r-md); }
 .pvpPlayer.toMove{ border-color:var(--cyan); box-shadow:0 0 12px #3EE7F533; }
-.pvpName{ flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-weight:700; color:var(--white); }
+.cardTop > .pvpName{ flex:0 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-weight:700; color:var(--white); }
 .pvpClock{ font-family:var(--font-mono); font-size:18px; font-variant-numeric:tabular-nums; color:var(--white);
   background:#150C24; border-radius:var(--r-xs); padding:2px 8px; }
 .pvpClock.low{ color:#F05348; }
