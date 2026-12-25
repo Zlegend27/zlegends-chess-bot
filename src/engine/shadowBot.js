@@ -10,9 +10,9 @@ import { hangingPieces } from "../utils/gradeGame";
 import { PTS } from "../utils/material";
 import { MATE_EVAL } from "../utils/reviewScoring";
 import {
-  barFor, countShowTurn, expectedReplyLoss, humanMoves, humanPull, isLeadLost, isNewGame, isTrusted, learnFromMove, levelsFor, mistakeFor,
-  newGameState, nextPace, noteTurn, optionsFor, phaseFor, rankOptions, soundOptions, steerValue, stepFor,
-  targetFor, thinkTimeFor,
+  barFor, countShowTurn, expectedReplyLoss, humanMoves, humanPull, isLeadLost, isNewGame, isSwindling, isTrusted, learnFromMove, levelsFor, mistakeFor,
+  newGameState, nextPace, noteTurn, optionsFor, phaseFor, rankOptions, rankSwindles, soundOptions, steerValue, stepFor,
+  swindleOptions, targetFor, thinkTimeFor,
 } from "../utils/rankBotShadow";
 import { isMaiaReady, maiaChances, restMaia, warmMaia } from "./maiaEngine";
 import { stockfishAnalyze } from "./stockfishEngine";
@@ -21,7 +21,7 @@ export { restMaia, warmMaia };
 
 /* Saved with every move, so results can be compared across rule changes.
    Raise it when the rules change. */
-const DESIGN_VERSION = 5;
+const DESIGN_VERSION = 6;
 
 const SEARCH_NODES = 90000;
 const SEARCH_LINES = 18;
@@ -30,12 +30,15 @@ const CHECKED_MOVES = 2;
 const TRAP_NODES = 30000;
 const TRAP_LINES = 5;
 const TRAP_OPTIONS = 3;
+/* How many he compares when he's behind and living on traps. */
+const SWINDLE_OPTIONS = 5;
 /* For human moves the main search didn't list. */
 const EXTRA_NODES = 40000;
 /* Past this, skip the trap search for this move. */
 const TRAP_TIME_LIMIT_MS = 3000;
 /* How much worse than the best move a careful one may turn out on a deeper look. */
 const CAREFUL_SLACK = 45;
+const SWINDLE_SLACK = 100;
 /* The most he gives up to avoid repeating a position. */
 const REPEAT_GIVE = 150;
 /* Behind by more than this, a draw is a good result. */
@@ -102,8 +105,9 @@ async function trapValues(fen, options, levels, started, pace) {
 /** What a person of the player's own level would play here, ordered by how
  *  well each brings the game to `target` in a way the player will find. He
  *  passes up a mate while there's another human move, or the show never
- *  happens. */
-async function steerOptions(fen, lines, target, bar, pull, levels, started, pace) {
+ *  happens. A move that leaves a whole piece for free never counts: it reads
+ *  as a gift, and he can't win it back. */
+async function steerOptions(fen, lines, target, bar, pull, levels, hangs, started, pace) {
   const legal = at(fen).legalMoves().map(uciOf);
   const chances = await maiaChances(fen, levels.elo, levels.elo, legal);
   const human = humanMoves(chances);
@@ -112,7 +116,7 @@ async function steerOptions(fen, lines, target, bar, pull, levels, started, pace
   const extra = missing.length
     ? linesFrom(await stockfishAnalyze(fen, { nodes: Math.round(EXTRA_NODES * pace), multiPv: missing.length, searchMoves: missing }), fen)
     : [];
-  const options = [...lines, ...extra].filter((l) => human.includes(l.uci) && l.score >= bar && l.score < MATE_EVAL);
+  const options = [...lines, ...extra].filter((l) => human.includes(l.uci) && l.score >= bar && l.score < MATE_EVAL && (l.uci === lines[0].uci || !hangs(l.uci)));
   if (!options.length) return { options: [lines[0]], ranked: [lines[0]], chances, traps: {} };
   const best = lines[0].score;
   const likeliest = Math.max(...options.map((o) => chances[o.uci]));
@@ -178,12 +182,18 @@ export async function chooseShadowMove(fen, ply, state) {
   let options = lines;
   let ranked = lines;
   /* The lowest score the chosen move may turn out to have. */
-  let bar = barFor(step, phase);
+  let bar = barFor(step, phase, lines[0].score);
   try {
     if (!careful && isMaiaReady()) {
       const pull = humanPull(phase === "show" ? state.showTries : 0);
-      ({ options, ranked, chances, traps } = await steerOptions(fen, lines, targetFor(step, phase), bar, pull, levels, started, pace));
+      ({ options, ranked, chances, traps } = await steerOptions(fen, lines, targetFor(step, phase), bar, pull, levels, hangs, started, pace));
       mode = phase === "show" ? "show" : "human";
+    } else if (isSwindling(lines[0].score, phase) && isMaiaReady()) {
+      options = swindleOptions(lines, hangs);
+      traps = options.length > 1 ? await trapValues(fen, options.slice(0, SWINDLE_OPTIONS), levels, started, pace) : {};
+      ranked = rankSwindles(options.slice(0, SWINDLE_OPTIONS), traps);
+      bar = lines[0].score - SWINDLE_SLACK;
+      mode = "swindle";
     } else {
       options = careful ? soundOptions(lines) : optionsFor(lines, step, hangs, phase);
       /* Without Maia: the lowest option brings a lead down, but there's none

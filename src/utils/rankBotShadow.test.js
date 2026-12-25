@@ -1,7 +1,7 @@
 import { describe, test, expect } from "vitest";
 import { MATE_EVAL } from "./reviewScoring";
 import {
-  eloFor, expectedReplyLoss, isClosing, isLeadLost, isTrusted, learnFromMove, levelsFor, mistakeFor, newGameState,
+  eloFor, expectedReplyLoss, isClosing, isLeadLost, isSwindling, isTrusted, learnFromMove, levelsFor, mistakeFor, newGameState, rankSwindles, swindleOptions,
   nextPace, optionsFor, phaseFor, barFor, rankOptions, stepFor, countShowTurn, humanMoves, humanPull, isNewGame,
   lostLeadMove, noteTurn, showLead, soundOptions, steerValue, targetFor, thinkTimeFor,
 } from "./rankBotShadow";
@@ -208,10 +208,10 @@ describe("the show (design 5)", () => {
     expect(phaseFor(40, state, 6)).toBe("closing");
   });
 
-  test("weaker players are given a bigger lead, between 2 and 5 pawns", () => {
+  test("weaker players are given a bigger lead, between 2 and 3 pawns", () => {
     expect(showLead(25)).toBe(200);
-    expect(showLead(60)).toBe(360);
-    expect(showLead(200)).toBe(500);
+    expect(showLead(60)).toBe(240);
+    expect(showLead(200)).toBe(300);
   });
 
   test("only turns with the player clearly ahead count toward the end of the show", () => {
@@ -223,8 +223,8 @@ describe("the show (design 5)", () => {
   });
 
   test("he may fall a little past the lead, not far past it", () => {
-    expect(isLeadLost(line("a", -400, -4), 60, "show")).toBe(false);
-    expect(isLeadLost(line("a", -500), 60, "show")).toBe(true);
+    expect(isLeadLost(line("a", -270, -4), 60, "show")).toBe(false);
+    expect(isLeadLost(line("a", -300), 60, "show")).toBe(true);
     expect(barFor(60, "middle")).toBe(60);
   });
 
@@ -254,6 +254,33 @@ describe("the show (design 5)", () => {
     const lines = [line("a", -300, -3), line("b", -315, -3), line("c", -320, -5), line("d", -400, -3)];
     expect(soundOptions(lines).map((l) => l.uci)).toEqual(["a", "b"]);
     expect(soundOptions([line("a", MATE_EVAL), line("b", MATE_EVAL)])).toHaveLength(1);
+  });
+});
+
+describe("not giving it all away (design 6)", () => {
+  test("once the player has the lead, he holds the game there", () => {
+    expect(barFor(60, "show", -100)).toBeCloseTo(-276, 6);
+    expect(barFor(60, "show", -200)).toBeCloseTo(-240, 6);
+    expect(barFor(60, "show", -900)).toBeCloseTo(-276, 6);
+  });
+
+  test("behind after the show, he looks for traps", () => {
+    expect(isSwindling(-200, "middle")).toBe(true);
+    expect(isSwindling(-200, "closing")).toBe(true);
+    expect(isSwindling(-200, "show")).toBe(false);
+    expect(isSwindling(0, "middle")).toBe(false);
+  });
+
+  test("a trap can cost a little, never a piece for free", () => {
+    const lines = [line("a", -300), line("b", -340), line("c", -350), line("d", -500)];
+    expect(swindleOptions(lines, (u) => u === "c").map((l) => l.uci)).toEqual(["a", "b"]);
+    expect(swindleOptions(lines, () => true).map((l) => l.uci)).toEqual(["a"]);
+  });
+
+  test("the best trap is the one that leaves him best off after the reply", () => {
+    const lines = [line("a", -300), line("b", -340)];
+    expect(rankSwindles(lines, { a: 20, b: 150 })[0].uci).toBe("b");
+    expect(rankSwindles(lines, { a: 20, b: 40 })[0].uci).toBe("a");
   });
 });
 
