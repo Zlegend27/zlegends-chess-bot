@@ -19,7 +19,44 @@ import { MATE } from "./chessEngine";
    already used elsewhere in this app's difficulty ladder. */
 export const STOCKFISH_MIN_ELO = 1320;
 
+/* A phone can stop an engine without a word: it ran out of memory, or the
+   app sat in the background. These say how long to wait before giving up
+   and starting a new one, so a game or a review never waits for good. */
+const BOOT_LIMIT_MS = 60000;
+/* Once it has started here before, it's on the device already. */
+const REBOOT_LIMIT_MS = 10000;
+/* With nothing heard from a running search for this long, it has stopped. */
+const QUIET_LIMIT_MS = 6000;
+/* How long a bot's move waits for an engine that is still downloading. */
+const MOVE_BOOT_WAIT_MS = 15000;
+
 let workerPromise = null;
+/* Set while a search is running: ends it if its engine dies. */
+let failSearch = null;
+
+/* Calls `onQuiet` once `ms` pass without a call to touch(). Time spent in
+   the background doesn't count, since the engine is paused then too. */
+function watchdog(ms, onQuiet) {
+  let timer;
+  const touch = () => {
+    clearTimeout(timer);
+    timer = setTimeout(() => {
+      if (typeof document !== "undefined" && document.hidden) touch();
+      else onQuiet();
+    }, ms);
+  };
+  const onVisible = () => { if (timer) touch(); };
+  if (typeof document !== "undefined") document.addEventListener("visibilitychange", onVisible);
+  touch();
+  return {
+    touch,
+    stop: () => {
+      clearTimeout(timer);
+      timer = null;
+      if (typeof document !== "undefined") document.removeEventListener("visibilitychange", onVisible);
+    },
+  };
+}
 
 function createWorker() {
   return new Promise((resolve, reject) => {
@@ -30,18 +67,37 @@ function createWorker() {
       reject(e);
       return;
     }
+    let dog = null;
+    /* Before it's ready this fails the start; afterwards it ends the search
+       that was running. Either way the next search starts a new engine. */
+    const die = (why) => {
+      dog?.stop();
+      worker.terminate();
+      const error = new Error(why);
+      if (worker === current) { current = null; workerPromise = null; warm = false; failSearch?.(error); }
+      reject(error);
+    };
+    dog = watchdog(startedBefore ? REBOOT_LIMIT_MS : BOOT_LIMIT_MS, () => die("Stockfish took too long to start"));
     const onMessage = (e) => {
       if (e.data === "readyok") {
+        dog.stop();
         worker.removeEventListener("message", onMessage);
+        current = worker;
+        startedBefore = true;
+        kill = die;
         resolve(worker);
       }
     };
     worker.addEventListener("message", onMessage);
-    worker.onerror = (e) => reject(e);
+    worker.onerror = (e) => { e.preventDefault?.(); die(e.message || "Stockfish stopped"); };
     worker.postMessage("uci");
     worker.postMessage("isready");
   });
 }
+/* The engine in use, and how to end it. */
+let current = null;
+let kill = null;
+let startedBefore = false;
 
 /* Clears the memo on failure so the next call retries. Without this a
    single transient failure (a dropped WASM fetch, a worker that errors
@@ -106,38 +162,69 @@ function parseInfoLine(line) {
    engine instance -- Stockfish can only search one position at a time. */
 let queue = Promise.resolve();
 
-export function stockfishBestMove(fen, elo, moveTimeMs = 1000) {
-  const run = () => new Promise((resolve, reject) => {
-    getWorker().then((worker) => {
-      let lastInfo = null;
+/** One search: sends `commands`, passes each scored line to `onInfo`, and
+ *  resolves to the best move ("(none)" is null). Rejects if the engine dies
+ *  or goes quiet, and the next search then starts a new one. */
+function search(commands, onInfo) {
+  const run = async () => {
+    const worker = await getWorker();
+    return new Promise((resolve, reject) => {
+      const dog = watchdog(QUIET_LIMIT_MS, () => kill("Stockfish stopped answering"));
+      const end = () => {
+        dog.stop();
+        worker.removeEventListener("message", onMessage);
+        failSearch = null;
+      };
       const onMessage = (e) => {
         const line = e.data;
         if (typeof line !== "string") return;
+        dog.touch();
         if (line.startsWith("info") && line.includes(" pv ")) {
-          lastInfo = parseInfoLine(line);
+          onInfo(parseInfoLine(line));
         } else if (line.startsWith("bestmove")) {
-          worker.removeEventListener("message", onMessage);
+          end();
           const uci = line.split(" ")[1];
-          resolve({ uci: uci === "(none)" ? null : uci, info: lastInfo });
+          resolve(uci === "(none)" ? null : uci);
         }
       };
+      failSearch = (error) => { end(); reject(error); };
       worker.addEventListener("message", onMessage);
-      /* MultiPV back to 1 explicitly -- stockfishAnalyze() (below) can
-         leave it at 2, and Stockfish remembers option values across
-         searches on the same worker since it's a shared, queued engine
-         instance. Left at 2 here, multiple "info" lines would race for
-         `lastInfo` and could report the 2nd-best line's score instead of
-         the actual best move's. */
-      worker.postMessage("setoption name MultiPV value 1");
-      worker.postMessage("setoption name UCI_LimitStrength value true");
-      worker.postMessage(`setoption name UCI_Elo value ${Math.max(STOCKFISH_MIN_ELO, elo)}`);
-      worker.postMessage(`position fen ${fen}`);
-      worker.postMessage(`go movetime ${moveTimeMs}`);
-    }).catch(reject);
-  });
+      commands.forEach((c) => worker.postMessage(c));
+    });
+  };
   const result = queue.then(run);
   queue = result.then(() => {}, () => {});
   return result;
+}
+
+/** Waits for the engine, but not for good: rejects if it isn't ready in time
+ *  (a slow first download), so a bot can answer another way. The download
+ *  goes on for the next move. */
+export async function stockfishInTime() {
+  if (warm) return;
+  let timer;
+  const late = new Promise((_, reject) => { timer = setTimeout(() => reject(new Error("Stockfish is still loading")), MOVE_BOOT_WAIT_MS); });
+  await Promise.race([getWorker(), late]).finally(() => clearTimeout(timer));
+}
+
+/** A bot's move at `elo`. Rejects if the engine can't answer in time. */
+export async function stockfishBestMove(fen, elo, moveTimeMs = 1000) {
+  await stockfishInTime();
+  let info = null;
+  /* MultiPV back to 1 explicitly -- stockfishAnalyze() (below) can
+     leave it at 2, and Stockfish remembers option values across
+     searches on the same worker since it's a shared, queued engine
+     instance. Left at 2 here, multiple "info" lines would race for
+     `info` and could report the 2nd-best line's score instead of
+     the actual best move's. */
+  const uci = await search([
+    "setoption name MultiPV value 1",
+    "setoption name UCI_LimitStrength value true",
+    `setoption name UCI_Elo value ${Math.max(STOCKFISH_MIN_ELO, elo)}`,
+    `position fen ${fen}`,
+    `go movetime ${moveTimeMs}`,
+  ], (i) => { info = i; });
+  return { uci, info };
 }
 
 /** Full-strength (no Elo limiting), optionally multi-line search --
@@ -148,32 +235,14 @@ export function stockfishBestMove(fen, elo, moveTimeMs = 1000) {
  *  apart from "a good move, but so was the alternative" (tag: best).
  *  Resolves `{ uci, lines }`, `lines` sorted by multipv rank ascending
  *  (lines[0] is the engine's top choice). */
-export function stockfishAnalyze(fen, { moveTimeMs = 500, nodes = null, multiPv = 1, searchMoves = null } = {}) {
-  const run = () => new Promise((resolve, reject) => {
-    getWorker().then((worker) => {
-      const byRank = new Map();
-      const onMessage = (e) => {
-        const line = e.data;
-        if (typeof line !== "string") return;
-        if (line.startsWith("info") && line.includes(" pv ")) {
-          const info = parseInfoLine(line);
-          byRank.set(info.multipv, info);
-        } else if (line.startsWith("bestmove")) {
-          worker.removeEventListener("message", onMessage);
-          const uci = line.split(" ")[1];
-          const lines = [...byRank.entries()].sort((a, b) => a[0] - b[0]).map(([, v]) => v);
-          resolve({ uci: uci === "(none)" ? null : uci, lines });
-        }
-      };
-      worker.addEventListener("message", onMessage);
-      worker.postMessage("setoption name UCI_LimitStrength value false");
-      worker.postMessage(`setoption name MultiPV value ${multiPv}`);
-      worker.postMessage(`position fen ${fen}`);
-      const only = searchMoves ? ` searchmoves ${searchMoves.join(" ")}` : "";
-      worker.postMessage((nodes ? `go nodes ${nodes}` : `go movetime ${moveTimeMs}`) + only);
-    }).catch(reject);
-  });
-  const result = queue.then(run);
-  queue = result.then(() => {}, () => {});
-  return result;
+export async function stockfishAnalyze(fen, { moveTimeMs = 500, nodes = null, multiPv = 1, searchMoves = null } = {}) {
+  const byRank = new Map();
+  const only = searchMoves ? ` searchmoves ${searchMoves.join(" ")}` : "";
+  const uci = await search([
+    "setoption name UCI_LimitStrength value false",
+    `setoption name MultiPV value ${multiPv}`,
+    `position fen ${fen}`,
+    (nodes ? `go nodes ${nodes}` : `go movetime ${moveTimeMs}`) + only,
+  ], (i) => { byRank.set(i.multipv, i); });
+  return { uci, lines: [...byRank.entries()].sort((a, b) => a[0] - b[0]).map(([, v]) => v) };
 }
