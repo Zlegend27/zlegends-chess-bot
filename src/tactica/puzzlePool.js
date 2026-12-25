@@ -3,7 +3,8 @@
    (public/tactica-puzzles/, built by scripts/import-tactica-puzzles.mjs),
    fetched only when something needs them and kept for the rest of the visit.
    Each rating's puzzles are split into three sets alike; a visit uses one
-   of the sets, picked at random, so the puzzles vary for the same download.
+   of the sets, picked at random, so the puzzles vary for the same download
+   (racing a friend's Puzzle Rush uses the friend's set).
 
    A row from a file is light: enough to choose by (id, rating, side,
    length). expandPuzzle turns the chosen one into a full puzzle, with the
@@ -22,7 +23,7 @@ export const BUCKETS = Array.from({ length: (HIGHEST - LOWEST) / WIDTH + 1 }, (_
 
 /** The three sets' file-name endings: 400.json, 400b.json, 400c.json. */
 export const SETS = ["", "b", "c"];
-const mySet = SETS[Math.floor(Math.random() * SETS.length)];
+export const mySet = SETS[Math.floor(Math.random() * SETS.length)];
 
 export const bucketOf = (rating) => Math.min(HIGHEST, Math.max(LOWEST, LOWEST + Math.floor((rating - LOWEST) / WIDTH) * WIDTH));
 
@@ -81,23 +82,27 @@ export function showyRows(rows, count = 12, random = Math.random) {
   return out;
 }
 
-const files = new Map(); // bucket -> Promise of light rows ([] if it couldn't be fetched)
-function loadBucket(bucket) {
-  if (!files.has(bucket)) {
-    files.set(bucket, fetchInTime(`/tactica-puzzles/${bucket}${mySet}.json`)
+const files = new Map(); // file name -> Promise of light rows ([] if it couldn't be fetched)
+function loadBucket(bucket, set) {
+  const file = bucket + set;
+  if (!files.has(file)) {
+    files.set(file, fetchInTime(`/tactica-puzzles/${file}.json`)
       .then((res) => (res.ok ? res.json() : Promise.reject(new Error(String(res.status)))))
       .then((rows) => rows.map(lightRow))
-      .catch(() => { files.delete(bucket); return []; }));
+      .catch(() => { files.delete(file); return []; }));
   }
-  return files.get(bucket);
+  return files.get(file);
 }
 
 /** Light puzzles around a rating, for pickPuzzle. Empty if nothing could
  *  be fetched. */
-export async function poolNear(rating, reach = 150) {
-  const lists = await Promise.all(bucketsNear(rating, reach).map(loadBucket));
+export async function poolNear(rating, reach = 150, set = mySet) {
+  const lists = await Promise.all(bucketsNear(rating, reach).map((b) => loadBucket(b, set)));
   return lists.flat();
 }
+
+/** One puzzle's light row, from the file it's in. Undefined if it isn't there. */
+export const rowById = async (id, bucket, set) => (await loadBucket(bucket, set)).find((r) => r.id === id);
 
 /** Starts fetching the files around a rating without waiting for them. */
 export const warmPool = (rating) => { poolNear(rating); };
