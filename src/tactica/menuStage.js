@@ -2,7 +2,8 @@
    facing you, in the world your run has reached. The camera drifts a little
    from side to side, and now and then one of them glances at a neighbour or
    gives a small hop. */
-import { TacticaScene, SET_BOARD } from "./scene";
+import { TacticaScene } from "./scene";
+import { wearLooks } from "./looks";
 import { dressTrashBin } from "./sets/trashBin";
 import { artSettled } from "./sets/art";
 
@@ -43,10 +44,11 @@ export function menuStage(host, dressWorld, { sweetheart, onLost, lineUp = LINE_
     later: true,
     flipped: false,
     colors: {
-      light: SET_BOARD.light, dark: SET_BOARD.dark, background: sweetheart ? "#FFF2F6" : "#060507",
+      background: sweetheart ? "#FFF2F6" : "#060507",
       highlight: "#3EE7F5", target: "#F5D93E", attack: "#F05348", select: "#3EE7F5",
     },
   });
+  wearLooks(scene);
   const world = dressWorld(scene);
   scene.everyFrame.push((dt) => world.update(dt));
 

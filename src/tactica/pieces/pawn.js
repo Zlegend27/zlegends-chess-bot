@@ -9,7 +9,7 @@ export const WOOD = {
   black: { base: "#2E1C12", shade: "#170D08", grain: "#5a3b26" },
 };
 
-function rng(seed) {
+export function rng(seed) {
   return () => {
     seed |= 0; seed = (seed + 0x6d2b79f5) | 0;
     let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);

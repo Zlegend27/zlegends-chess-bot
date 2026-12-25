@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from "react";
 import { loadSetting, saveSetting } from "../utils/storage";
 import MiniBoard from "../components/MiniBoard";
 import { cburnettPieceSvgUrl } from "../utils/cburnettPieceSvg";
-import { SET_BOARD } from "./scene";
+import { BOARDS } from "./pieces/skins";
+import { loadLooks } from "./looks";
 import { soundOn, setSoundOn, onSoundChange, soundLevel, setSoundLevel, musicVolume, setMusicVolume, canVibrate, vibrateOn, setVibrateOn, buzz, play } from "./sound";
 
 /* Tactica's shared controls, in the carved wood and brass look of
@@ -130,6 +131,8 @@ export function useViewSource() {
  *  Tap it to switch between the whole board and the close view; in the
  *  close view, drag across it to turn the view (`onSpin(angle)`). */
 export function MapButton({ fen, pieceImgSrc, size = 96, flipped, view, selected = null, viewSource, locked = false, onToggle, onSpin }) {
+  /* The map is of the board in play, in the skin it wears. */
+  const [boardColors] = useState(() => BOARDS[loadLooks().board]);
   const dragRef = useRef(null);
   const coneRef = useRef(null);
   const markRef = useRef(null);
@@ -204,7 +207,7 @@ export function MapButton({ fen, pieceImgSrc, size = 96, flipped, view, selected
       className="tc-frame pointer-events-auto shrink-0 touch-none"
     >
       <div className="relative" style={{ width: size, height: size }}>
-        <MiniBoard fen={fen} colors={SET_BOARD} pieceImgSrc={pieceImgSrc} size={size} flipped={flipped} label="Map of the board" />
+        <MiniBoard fen={fen} colors={boardColors} pieceImgSrc={pieceImgSrc} size={size} flipped={flipped} label="Map of the board" />
         <svg className="pointer-events-none absolute inset-0" width={size} height={size} viewBox={`0 0 ${size} ${size}`} aria-hidden="true">
           <defs>
             <clipPath id={clipId}><rect width={size} height={size} rx="8" /></clipPath>

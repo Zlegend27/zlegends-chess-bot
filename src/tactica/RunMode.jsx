@@ -4,7 +4,7 @@ import { createEngine, mFrom, mPromo, mTo, M120TO64, EMPTY } from "../engine/che
 import { stockfishBestMove, warmUpStockfish } from "../engine/stockfishEngine";
 import { PUZZLES } from "../utils/puzzles";
 import { judgePuzzleMove } from "../utils/puzzleSession";
-import { TacticaScene, SET_BOARD } from "./scene";
+import { TacticaScene } from "./scene";
 import { dressTrashBin, placeEscapeProps } from "./sets/trashBin";
 import { BrassButton, MapButton, MenuButton, useViewSource, LearnHints, useLostRebuild, useBackLayer, useHeldTap, SettingsPlank, InGameSettings, PromotionPicker, ConfirmMovesSetting, confirmMoves } from "./ui";
 import { play as playSound, buzz, setScore as setMusicMood, playMusic, stopMusic, preloadMusic, prepareMusic, duckMusic, muffleMusic, musicNow } from "./sound";
@@ -21,6 +21,8 @@ import {
   rushDamage, pickPuzzle, effectFloors, offer, choose, floorScore, maxPliesFor, minPliesFor, rememberSeen, isBonusAfter, HARD_MODE_RATING,
 } from "./binRun";
 import { loadStory, saveStory, isHard, beatStory } from "./story";
+import { skinOfWorld, wearLooks } from "./looks";
+import { SkinEarned } from "./SkinPicker";
 import { WORLDS, FLOORS_PER_WORLD, BOSS_STORY, WORLD_STORY, LAST_FLOOR, worldIndex, worldOf, floorInWorld, firstFloorOf, isWorldStart, isBossFloor, isSnowFloor, isIntense, isIntensify, floorTrack, TRACK_START } from "./worlds";
 import { levelsOf, loadBonds, recordMove, levelUpText, applyStory } from "./bonds";
 import { poolNear, expandPuzzle, warmPool, showyRows } from "./puzzlePool";
@@ -330,7 +332,7 @@ export default function RunMode({ pieceImgSrc, sweetheart, best, onBest, display
       onLost,
       flipped: false,
       colors: {
-        light: SET_BOARD.light, dark: SET_BOARD.dark, background: sweetheart ? "#FFF2F6" : "#060507",
+        background: sweetheart ? "#FFF2F6" : "#060507",
         highlight: "#3EE7F5", target: "#F5D93E", attack: "#F05348", select: "#3EE7F5",
       },
       onTap: (sq) => tapRef.current(sq),
@@ -400,7 +402,7 @@ export default function RunMode({ pieceImgSrc, sweetheart, best, onBest, display
   /** The bin's boss, if this is his floor. */
   const bossOn = (f) => (isBossFloor(f) ? binRef.current?.monster ?? null : null);
   /** Shows a boss's card and waits for Continue. */
-  const showCard = (title, lines, mood = null) => new Promise((resolve) => { setBossCard({ title, lines, mood }); setStage("bossCard"); cardRef.current = resolve; });
+  const showCard = (title, lines, mood = null, skin = null) => new Promise((resolve) => { setBossCard({ title, lines, mood, skin }); setStage("bossCard"); cardRef.current = resolve; });
 
   /* Music. On a floor (and its world card and reward choice) the floor's
      track plays (floorTrack in worlds.js), carrying on from floor to floor
@@ -889,6 +891,9 @@ export default function RunMode({ pieceImgSrc, sweetheart, best, onBest, display
       if (memory) {
         noteTacticaChange();
         playSound("shimmer", { volume: 0.8 });
+        /* And earns his world's skin (looks.js), once, along with it. */
+        const skin = skinOfWorld(worldIndex(floor));
+        if (skin) { await showCard("New skin", [], "wonder", skin); if (fell !== runIdRef.current) return; }
         await showCard("A memory wakes", [`Your pieces remember ${memory.title}, ${memory.where}.`, "Play it from Memories, in the menu, when the run is done."], "wonder");
         if (fell !== runIdRef.current) return;
       }
@@ -1631,7 +1636,7 @@ export default function RunMode({ pieceImgSrc, sweetheart, best, onBest, display
           <p className="tc-label m-0" style={{ color: "var(--tc-danger)" }}>{worldOf(floor).name} · floor {floor}</p>
           <h2 className="tc-title m-0 text-[30px]">{bossCard.title}</h2>
           {bossCard.lines.map((line) => <p key={line} className="m-0 max-w-[30ch] text-base text-[var(--tc-cream-dim)]">{line}</p>)}
-          <BrassButton onClick={() => { const go = cardRef.current; cardRef.current = null; go?.(); }}>Continue</BrassButton>
+          {bossCard.skin ? <SkinEarned skin={bossCard.skin} onDone={(worn) => { if (worn) wearLooks(sceneRef.current); cardRef.current?.(); cardRef.current = null; }} /> : <BrassButton onClick={() => { const go = cardRef.current; cardRef.current = null; go?.(); }}>Continue</BrassButton>}
         </div>
       )}
 

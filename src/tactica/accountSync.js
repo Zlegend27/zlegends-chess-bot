@@ -13,9 +13,11 @@ import { loadSetting, saveSetting } from "../utils/storage.js";
 import { getSupabase } from "../utils/supabase.js";
 
 const OWNER = "tacticaOwner";
-const FRESH = { story: { seen: false, bond: null, hardSwitch: false, beaten: false }, bonds: {}, reached: 0, runBest: 0, blitzBest: 0, memories: [], at: 0 };
+const FRESH = { story: { seen: false, bond: null, hardSwitch: false, beaten: false }, bonds: {}, reached: 0, runBest: 0, blitzBest: 0, memories: [], looks: { pieces: "wood", board: "wood" }, at: 0 };
 /* Memory ids (memories.js): short words only. */
 const memoryIds = (list) => (Array.isArray(list) ? [...new Set(list.filter((id) => typeof id === "string" && /^[a-z]{2,20}$/.test(id)))] : []);
+/* The skins worn (looks.js): a short word each. */
+const wornLooks = (l) => Object.fromEntries(["pieces", "board"].map((k) => [k, typeof l?.[k] === "string" && /^[a-z]{2,20}$/.test(l[k]) ? l[k] : "wood"]));
 const BOND_LEVELS = (bonds) => Object.fromEntries(Object.entries(bonds ?? {}).filter(([, v]) => Number.isFinite(v) && v >= 0).map(([k, v]) => [k, Math.round(v)]));
 
 /** This device's progress, as saved to the account. `at` says when it last
@@ -29,6 +31,7 @@ export function deviceProgress() {
     runBest: Math.max(0, Number(loadSetting("tacticaRunBest", 0)) || 0),
     blitzBest: Math.max(0, Number(loadSetting("tacticaBlitzBest", 0)) || 0),
     memories: memoryIds(loadSetting("tacticaMemories", [])),
+    looks: wornLooks(loadSetting("tacticaLooks", null)),
     at: Number(loadSetting("tacticaAt", 0)) || 0,
   };
 }
@@ -45,13 +48,14 @@ export function accountProgress(session) {
     runBest: Math.max(0, Math.round(Number(p.runBest) || 0)),
     blitzBest: Math.max(0, Math.round(Number(p.blitzBest) || 0)),
     memories: memoryIds(p.memories),
+    looks: wornLooks(p.looks),
     at: Number(p.at) || 0,
   };
 }
 
 /** Two copies of progress made into one: the most of every number, every
- *  story moment either side has reached, and for the bond and the hard
- *  mode switch (choices, not progress) the newer side's answer. */
+ *  story moment either side has reached, and for the bond, the hard mode
+ *  switch and the skins worn (choices, not progress) the newer side's answer. */
 export function mergeProgress(a, b) {
   if (!a) return b;
   if (!b) return a;
@@ -69,6 +73,7 @@ export function mergeProgress(a, b) {
     runBest: Math.max(a.runBest, b.runBest),
     blitzBest: Math.max(a.blitzBest, b.blitzBest),
     memories: [...new Set([...(a.memories ?? []), ...(b.memories ?? [])])],
+    looks: wornLooks(newer.looks),
     at: Math.max(a.at, b.at),
   };
 }
@@ -82,6 +87,7 @@ function writeDevice(p) {
   saveSetting("tacticaRunBest", p.runBest);
   saveSetting("tacticaBlitzBest", p.blitzBest);
   saveSetting("tacticaMemories", p.memories ?? []);
+  saveSetting("tacticaLooks", wornLooks(p.looks));
   saveSetting("tacticaAt", p.at);
 }
 

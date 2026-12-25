@@ -23,6 +23,14 @@ now ends the same way, in chips of the victim's own wood, and all of it (light,
 dust, chips) is drawn by `pieces/hitFx.js` in two draws. The timing of captures
 did not change.
 
+**Skins (2026-12-25):** beating a world's boss earns that world's pieces and
+board (`src/tactica/looks.js`), worn from Pieces on the front screen. Looks
+only. They are drawn in code (`pieces/skins.js`): a picture in place of the
+wood grain and a few numbers for the one character material, so a skin adds no
+draw, shape or shader. The team rings are paint and never change; only the
+player's own side wears a skin. After changing one, rerun
+`scripts/tactica-portraits.mjs` with `skin-<id>` for its picture in the picker.
+
 **Not done:** the abilities in Phase 3 (the owner picks them); none of the
 speed numbers come from a real iPhone.
 
