@@ -124,8 +124,6 @@ export default function HomePage({ onNavigate, onEnter, onPlay, onQuickPlay, has
             </span>
           )}
         </div>
-        {/* Chess.com asks everyone who uses its public data to say this. */}
-        <div className="mt-1">Not affiliated with Chess.com or Lichess.</div>
         <details className="homeMore">
           <summary>More pages</summary>
           <nav aria-label="All pages">
@@ -134,6 +132,9 @@ export default function HomePage({ onNavigate, onEnter, onPlay, onQuickPlay, has
               <a key={href} href={href} onClick={(e) => { if (e.button === 0 && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey && onNavigate) { e.preventDefault(); onNavigate(href); } }}>{label}</a>
             ))}
           </nav>
+          {/* Chess.com asks everyone who uses its public data to say this.
+              Game Review shows it unfolded, where that data is used. */}
+          <div className="mt-1">Not affiliated with Chess.com or Lichess.</div>
         </details>
       </footer>
     </div>
