@@ -95,7 +95,7 @@ export default function GameReview({ sceneRef, moves, ending = null, onDone, onQ
           </div>
         )}
       </div>
-      <div className="absolute inset-x-0 bottom-0 flex flex-col items-center gap-2 bg-gradient-to-t from-black/85 to-transparent px-3 pt-10 pb-[calc(0.9rem+env(safe-area-inset-bottom))]">
+      <div className="tc-hud-bottom absolute inset-x-0 bottom-0 flex flex-col items-center gap-2 bg-gradient-to-t from-black/85 to-transparent px-3 pt-10 pb-[calc(0.9rem+env(safe-area-inset-bottom))]">
         <div className="flex w-full items-center justify-between gap-2">
           <button type="button" className="tc-round" onClick={() => goTo(0)} disabled={idx === 0} aria-label="To the start">«</button>
           <button type="button" className="tc-round" onClick={() => goTo(idx - 1)} disabled={idx === 0} aria-label="Previous move">‹</button>

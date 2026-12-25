@@ -229,6 +229,8 @@ export default function RunMode({ pieceImgSrc, sweetheart, best, onBest, display
     setHealthState(next);
   };
   const [effect, setEffect] = useState(null);
+  /* Heal and Shield aren't offered again before this floor is cleared. */
+  const restRef = useRef(0);
   const [score, setScore] = useState(0);
   const [puzzle, setPuzzle] = useState(null);
   const [played, setPlayed] = useState([]);
@@ -620,6 +622,7 @@ export default function RunMode({ pieceImgSrc, sweetheart, best, onBest, display
        and keeps nothing. */
     runRef.current = { from: at ?? firstFloorOf(from), preview: at != null, wrong: 0, rushes: 0, cleared: 0, bosses: 0, solved: 0, undos: 0, bestStreak: 0, ideas: [], startedAt: Date.now() };
     setStreakTo(0);
+    restRef.current = 0;
     setGuided(guide && from === 0 && at == null);
     runRef.current.guided = guide && from === 0 && at == null;
     setEnding(null);
@@ -910,7 +913,7 @@ export default function RunMode({ pieceImgSrc, sweetheart, best, onBest, display
     if (floor >= LAST_FLOOR) { if (!preview()) saveStory(beatStory(loadStory())); setStage("ending"); return; }
     const proceed = () => {
       if (!eff && effectFloors(floor) > 0) {
-        setChoices(offer(Math.random, hard));
+        setChoices(offer(Math.random, hard, floor < restRef.current));
         setStage("choice");
         return;
       }
@@ -921,7 +924,8 @@ export default function RunMode({ pieceImgSrc, sweetheart, best, onBest, display
   };
 
   const pick = (option, kind) => {
-    const res = choose(option, kind, floor);
+    const res = choose(option, kind, floor, Math.random, hard);
+    if (res.restUntil) restRef.current = res.restUntil;
     if (res.heal) setHealth((h) => Math.min(START_HEALTH, h + res.heal));
     setEffect(res.effect);
     setChoices(null);
@@ -1369,8 +1373,9 @@ export default function RunMode({ pieceImgSrc, sweetheart, best, onBest, display
     await sceneRef.current?.rush();
     if (run !== runIdRef.current) return;
     let left = healthRef.current;
-    if (effect?.id === "shield" && !effect.shieldUsed) {
-      setEffect({ ...effect, shieldUsed: true });
+    if (effect?.id === "shield") {
+      /* Spent: it's gone, so the next pick isn't blocked. */
+      setEffect(null);
       say("Your shield took the rush", "good");
     } else {
       runRef.current.rushes++;
@@ -1454,10 +1459,12 @@ export default function RunMode({ pieceImgSrc, sweetheart, best, onBest, display
     : "Tap a glowing square, or drag there";
   const low = timeLeft < 10000;
   const healthFill = health > 50 ? "linear-gradient(#ffd77a, #e2a33a)" : health > 25 ? "linear-gradient(#f2a35a, #c96a24)" : "linear-gradient(#ef6a5c, #b8322a)";
+  /* How long a pick made now would last. */
+  const lasts = effectFloors(floor) === 1 ? "1 floor" : `${effectFloors(floor)} floors`;
   const choiceText = "text-sm font-normal tracking-normal text-[var(--tc-cream-dim)]";
 
   return (
-    <div className="relative mx-auto w-full max-w-[480px] overflow-hidden" style={{ height: "calc(100dvh - var(--headerH))" }}>
+    <div className="tc-stage relative mx-auto w-full max-w-[480px] overflow-hidden" style={{ height: "calc(100dvh - var(--headerH))" }}>
       {/* Keys here are named ("canvas1", "hurt1", "burst1"): plain counters
           matched each other ("1" twice after a wrong move and a cleared floor),
           and with a duplicate key Preact can swap or drop the wrong element,
@@ -1481,7 +1488,7 @@ export default function RunMode({ pieceImgSrc, sweetheart, best, onBest, display
 
       {stage === "playing" && (
         <>
-          <div className="pointer-events-none absolute inset-x-0 top-0 flex flex-col gap-2.5 bg-gradient-to-b from-black/80 to-transparent p-3 pb-10">
+          <div className="tc-hud-corner pointer-events-none absolute inset-x-0 top-0 flex flex-col gap-2.5 bg-gradient-to-b from-black/80 to-transparent p-3 pb-10">
             <div className="flex items-center justify-between gap-3">
               <div className="flex items-center gap-2.5">
                 <MenuButton open={menuOpen} onClick={() => (menuOpen ? closePause() : openPause())} />
@@ -1502,10 +1509,9 @@ export default function RunMode({ pieceImgSrc, sweetheart, best, onBest, display
             <div className="flex items-start justify-between gap-2">
               <div className="flex flex-col items-start gap-2">
               {streak > 1 && <div key={"streak" + streak} data-tactica-hud className="tacticaNote tc-plate tc-streak text-sm">{streak} in a row</div>}
-              {/* A heal is over the moment it's taken: nothing to show. */}
-              {effect && effect.id !== "heal" && (
+              {effect && (
                 <div data-tactica-hud className="tc-panel px-3 py-1 text-xs">
-                  <span className="tc-display">{effect.kind === "challenge" ? "Challenge" : "Reward"}:</span> {effect.name}{effect.id === "shield" && effect.shieldUsed ? " (used)" : ""} · {effect.floorsLeft} floor{effect.floorsLeft === 1 ? "" : "s"} left
+                  <span className="tc-display">{effect.kind === "challenge" ? "Challenge" : "Reward"}:</span> {effect.name} · {effect.floorsLeft} floor{effect.floorsLeft === 1 ? "" : "s"} left
                 </div>
               )}
               </div>
@@ -1528,7 +1534,7 @@ export default function RunMode({ pieceImgSrc, sweetheart, best, onBest, display
             <p key={"banner" + banner.id} role="status" className={"tacticaNote fades tc-note pointer-events-none absolute inset-x-0 m-0 mx-auto w-max rounded-lg px-4 py-1.5 text-center text-sm " + (banner.sub ? "top-[208px] max-w-[88%] " : "top-48 whitespace-nowrap ") + (banner.kind === "bad" ? "tc-bad" : banner.kind === "good" ? "tc-good" : "tc-info")}>{banner.sub ? <><span className="block text-base">{banner.text}</span><span className="block font-normal">{banner.sub}</span></> : banner.text}</p>
           )}
 
-          <div className="absolute inset-x-0 bottom-0 flex items-center justify-between gap-2 bg-gradient-to-t from-black/80 to-transparent px-3 pt-10 pb-[calc(0.9rem+env(safe-area-inset-bottom))]">
+          <div className="tc-hud-bottom absolute inset-x-0 bottom-0 flex items-center justify-between gap-2 bg-gradient-to-t from-black/80 to-transparent px-3 pt-10 pb-[calc(0.9rem+env(safe-area-inset-bottom))]">
             <button type="button" className="tc-round tc-cycle" onClick={() => cycle(-1)} disabled={busy} aria-label="Previous character">‹</button>
             <div className="flex min-w-0 flex-1 flex-col items-center gap-0.5 text-center">
               <span className="tc-display truncate text-[15px]">{selected != null && view === "close" && !busy ? pieceName(selected) : `Score ${score}`}</span>
@@ -1568,7 +1574,7 @@ export default function RunMode({ pieceImgSrc, sweetheart, best, onBest, display
           {!firstRun && <ul className="tc-panel m-0 max-w-[34ch] list-none space-y-2 p-4 text-left text-sm">
             <li>A wrong move gets punished and costs a quarter of your health, a third in the later worlds.</li>
             <li>If the timer runs out, the enemy rushes you for 50%.</li>
-            <li>Between floors, pick a reward, or take a challenge for double score.</li>
+            <li>{hard ? "Between floors, you have to take a challenge." : "Between floors, pick a reward, or take a challenge for double score."}</li>
             <li>Every world gets harder halfway, and ends on a boss.</li>
           </ul>}
           {hard && <p className="tc-label m-0" style={{ color: "var(--tc-danger)" }}>Hard mode · harder puzzles, no rewards</p>}
@@ -1637,7 +1643,7 @@ export default function RunMode({ pieceImgSrc, sweetheart, best, onBest, display
       {stage === "choice" && choices && (
         <div className="tc-scrim absolute inset-0 flex flex-col justify-center gap-3 overflow-y-auto p-5">
           <h2 className="tc-title m-0 text-center text-[26px]">Floor {floor} cleared</h2>
-          <p className="m-0 text-center text-base text-[var(--tc-cream-dim)]">{hard ? "Pick a challenge" : "Pick one"}. It lasts {effectFloors(floor)} floor{effectFloors(floor) === 1 ? "" : "s"}. Health {health}%.</p>
+          <p className="m-0 text-center text-base text-[var(--tc-cream-dim)]">{hard ? "Pick a challenge" : "Pick one"}. Health {health}%.</p>
           {!isBonusAfter(floor) && runRef.current.floorIdeas?.length > 0 && (
             <div className="tc-panel flex flex-col gap-1.5 px-4 py-3">
               <span className="tc-label">You won it with</span>
@@ -1648,10 +1654,10 @@ export default function RunMode({ pieceImgSrc, sweetheart, best, onBest, display
           {choices.rewards.map((r) => (
             <button key={r.id} type="button" className="tc-plank tc-stack" onClick={() => pick(r, "reward")}>
               <span>{r.name}</span>
-              <span className={choiceText} style={{ fontFamily: "var(--tc-font-body)" }}>{r.text}</span>
+              <span className={choiceText} style={{ fontFamily: "var(--tc-font-body)" }}>{r.id === "time" ? `${r.text.slice(0, -1)} for ${lasts}.` : r.id === "shield" ? `Blocks one enemy rush in the next ${lasts}.` : r.text}</span>
             </button>
           ))}
-          <p className="tc-label m-0 mt-2">Challenges · double score</p>
+          <p className="tc-label m-0 mt-2">{hard ? "Challenges" : "Challenges · double score"} · {lasts}</p>
           {choices.challenges.map((c) => (
             <button key={c.id} type="button" className="tc-plank tc-stack tc-risk" onClick={() => pick(c, "challenge")}>
               <span>{c.name}</span>
