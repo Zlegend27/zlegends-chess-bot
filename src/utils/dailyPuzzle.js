@@ -1,6 +1,7 @@
 /* Deterministic "same puzzle for everyone today" -- purely a function of
    the UTC date and the puzzle pool, no server/schedule needed. */
 import { utcDay } from "./dailyStreak";
+import { dailyPick } from "./dailyPick";
 
 export function todayKey() {
   const d = new Date();
@@ -8,8 +9,7 @@ export function todayKey() {
 }
 
 export function dailyPuzzle(allPuzzles) {
-  if (!allPuzzles.length) return null;
-  return allPuzzles[utcDay() % allPuzzles.length];
+  return dailyPick(allPuzzles, utcDay());
 }
 
 /* The next few months of daily picks, written before each build by

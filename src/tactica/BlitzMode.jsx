@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import { createEngine, mFrom, mPromo, mTo, M120TO64, EMPTY } from "../engine/chessEngine";
-import { pickPuzzle as pickFrom, rememberSeen } from "./binRun";
 import { loadSetting, saveSetting } from "../utils/storage";
-import { PUZZLES } from "../utils/puzzles";
+import { createRushFeed, warmRush } from "../utils/rushFeed";
+import { addMiss, clearMiss } from "../utils/missedPuzzles";
+import RushTiles from "../components/RushTiles";
+import PuzzleReplay from "./PuzzleReplay";
 import { judgePuzzleMove } from "../utils/puzzleSession";
 import { TacticaScene, SET_BOARD } from "./scene";
 import { dressSpaceRush } from "./sets/spaceRush";
@@ -11,7 +13,6 @@ import { play as playSound, playMusic, stopMusic, preloadMusic } from "./sound";
 import { track } from "../utils/track";
 import { submitRushScore, TACTICA_RUSH_SECONDS } from "../utils/leaderboard";
 import { levelsOf, recordMove, levelUpText, applyStory } from "./bonds";
-import { poolNear, expandPuzzle, warmPool } from "./puzzlePool";
 
 /* How many rush tracks there are to take turns (rush-1.mp3 ...). */
 const RUSH_TRACKS = 4;
@@ -21,7 +22,9 @@ const RUSH_TRACKS = 4;
 const HOLD_GRACE_MS = 500;
 
 /* Puzzle Rush Tactica: three minutes to solve as many puzzles as you can.
-   Puzzles start easy and climb. A wrong move costs time and ends the combo;
+   Puzzles start easy and climb with every solve (utils/rushFeed.js, the same
+   climb as the site's Puzzle Rush). A wrong move costs time and ends the
+   combo; the right one is shown, and it's on to the next puzzle;
    every few in a row gives a little time back. The board is seen whole;
    moves are quick slides and captures play each piece's attack at triple
    speed, so the show stays without slowing
@@ -30,42 +33,28 @@ const HOLD_GRACE_MS = 500;
 export const BLITZ_SECONDS = TACTICA_RUSH_SECONDS;
 const WRONG_PENALTY_S = 10;
 const COMBO_EVERY = 5, COMBO_BONUS_S = 3;
-const START_RATING = 650, RATING_STEP = 45;
-const REPLY_DELAY_MS = 120, NEXT_PUZZLE_MS = 250;
+const REPLY_DELAY_MS = 120, NEXT_PUZZLE_MS = 250, SHOWN_MS = 550;
 const KNIGHT = 2, QUEEN = 5;
 
 const sqOf = (sq120) => M120TO64[sq120];
-
-/** A puzzle near `rating` not used this game, preferring ones not seen in
- *  recent games (remembered on this device), so games don't repeat. It comes
- *  from the big pool, or from the small set bundled with the site if that
- *  can't be fetched. */
-async function pickPuzzle(rating, used) {
-  const saved = loadSetting("tacticaBlitzSeen", []);
-  const seen = Array.isArray(saved) ? saved : [];
-  const big = await poolNear(rating);
-  let p = null;
-  for (let tries = 0; big.length && !p && tries < 4; tries++) {
-    const row = pickFrom(big, rating, used, null, Math.random, { seen });
-    p = expandPuzzle(row);
-    if (!p) used.add(row.id);
-  }
-  p ??= pickFrom(PUZZLES, rating, used, null, Math.random, { seen });
-  saveSetting("tacticaBlitzSeen", rememberSeen(seen, [p.id]));
-  return p;
-}
 
 const clock = (ms) => {
   const s = Math.max(0, Math.ceil(ms / 1000));
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 };
 
-export default function BlitzMode({ sweetheart, best, onBest, displayName, onExit, exitLabel = "Back to the menu" }) {
+export default function BlitzMode({ sweetheart, best, onBest, displayName, pieceImgSrc, onExit, exitLabel = "Back to the menu" }) {
   const canvasRef = useRef(null);
   const sceneRef = useRef(null);
+  /* Zlegend2700, watching: he reacts to how the run goes (sets/zlegend.js). */
+  const zlegendRef = useRef(null);
   const engRef = useRef(createEngine());
   const eng = engRef.current;
-  const usedRef = useRef(new Set());
+  const feedRef = useRef(null); // this run's puzzles
+  /* The run so far, for the results: { puzzle, ok, seconds } each. */
+  const [log, setLog] = useState([]);
+  const puzzleAtRef = useRef(0); // clock left when the puzzle came up
+  const [looking, setLooking] = useState(null); // a puzzle opened from the results
   const deadlineRef = useRef(0);
   const busyRef = useRef(false);
   /* Bumped when a game starts or is ended early, so a move still playing
@@ -89,9 +78,6 @@ export default function BlitzMode({ sweetheart, best, onBest, displayName, onExi
   /* A tap or drop on a square while a move was still animating: played as
      soon as it's over, instead of being ignored (that felt sticky). */
   const pendingRef = useRef(null);
-  /* The next puzzle, picked while this one is being solved. */
-  const nextPickRef = useRef(null);
-
   const [phase, setPhase] = useState("ready"); // ready | playing | done
   const [settingsOpen, setSettingsOpen] = useState(false);
   /* During a rush, Back (a stray edge swipe) does nothing rather than end
@@ -142,7 +128,7 @@ export default function BlitzMode({ sweetheart, best, onBest, displayName, onExi
   };
 
   /* The first puzzles start loading as soon as the mode opens. */
-  useEffect(() => { warmPool(START_RATING); }, []);
+  useEffect(() => { warmRush(); }, []);
 
   /* The scene: the board floating in space, Zlegend2700 watching (sets/spaceRush.js), seen whole. */
   /* If the phone drops the 3D, rebuild on a fresh canvas (useLostRebuild). */
@@ -164,29 +150,24 @@ export default function BlitzMode({ sweetheart, best, onBest, displayName, onExi
     sceneRef.current = scene;
     applyStory(scene);
     const space = dressSpaceRush(scene);
+    zlegendRef.current = space.zlegend;
     scene.everyFrame.push((dt) => space.update(dt));
     /* A rebuild mid-run puts the puzzle back as it was. */
     if (epoch > 0 && puzzle) { scene.setFlipped(puzzle.fen.split(" ")[1] === "b"); scene.setPieces(piecesNow()); }
     else scene.setPieces([]);
     scene.showBoard();
-    return () => { space.dispose(); scene.dispose(); sceneRef.current = null; };
+    return () => { space.dispose(); scene.dispose(); sceneRef.current = null; zlegendRef.current = null; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sweetheart, epoch]);
 
-  /** Sets up the next puzzle, about RATING_STEP harder than the last. The
-   *  enemy's opening move isn't shown here: this mode is against the clock. */
+  /** Sets up the next puzzle, harder with each one solved. The enemy's
+   *  opening move isn't shown here: this mode is against the clock. */
   const loadNext = async (solvedCount) => {
     const game = gameIdRef.current;
-    const rating = START_RATING + solvedCount * RATING_STEP;
-    const ready = nextPickRef.current?.rating === rating && nextPickRef.current.game === game ? nextPickRef.current.promise : null;
-    nextPickRef.current = null;
-    let next = ready ? await ready : null;
-    if (!next || usedRef.current.has(next.id)) next = await pickPuzzle(rating, usedRef.current);
-    if (game !== gameIdRef.current) return;
-    usedRef.current.add(next.id);
-    /* Pick the one after this now, so solving it goes straight on. */
-    const after = rating + RATING_STEP;
-    nextPickRef.current = { rating: after, game, promise: pickPuzzle(after, new Set([...usedRef.current])).catch(() => null) };
+    const next = await feedRef.current.next(solvedCount);
+    if (game !== gameIdRef.current || !next) return;
+    puzzleAtRef.current = timeLeftNow();
+    pendingRef.current = null;
     eng.loadFen(next.fen);
     setPuzzle(next);
     setPlayed([]);
@@ -199,22 +180,26 @@ export default function BlitzMode({ sweetheart, best, onBest, displayName, onExi
     }
   };
 
-  const start = () => {
-    gameIdRef.current++;
+  const start = async () => {
+    const game = ++gameIdRef.current;
     busyRef.current = false;
-    usedRef.current = new Set();
+    feedRef.current = createRushFeed();
+    setLog([]);
+    setLooking(null);
     setScore(0); setCombo(0); setBestCombo(0);
     deadlineRef.current = performance.now() + BLITZ_SECONDS * 1000;
     holdRef.current = null;
     pendingRef.current = null;
-    nextPickRef.current = null;
     tickRef.current = null;
     endedRef.current = false;
     setNewBest(false);
     setPromoting(null);
     setTimeLeft(BLITZ_SECONDS * 1000);
     setPhase("playing");
-    loadNext(0);
+    zlegendRef.current?.react("start");
+    /* The clock stands still until the first puzzle is on the board. */
+    holdRef.current = performance.now();
+    try { await loadNext(0); } finally { if (game === gameIdRef.current) { release(); puzzleAtRef.current = timeLeftNow(); } }
   };
 
   /* The clock. */
@@ -251,6 +236,7 @@ export default function BlitzMode({ sweetheart, best, onBest, displayName, onExi
     setSelected(null);
     track("tactica_blitz_end", { score });
     if (score > 0) submitRushScore({ duration: BLITZ_SECONDS, solved: score, displayName, mode: "tactica" });
+    zlegendRef.current?.react(score > (best || 0) ? "beaten" : "won");
     if (score > (best || 0)) { setNewBest(true); onBest(score); }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [phase, score]);
@@ -260,6 +246,14 @@ export default function BlitzMode({ sweetheart, best, onBest, displayName, onExi
     sceneRef.current?.setMarks(phase === "playing" && selected != null ? { selected, held: true, targets, captures } : {});
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selected, puzzle, played, phase]);
+
+  /** Notes how the puzzle went, for the results and for tuning the climb. */
+  const note = (ok) => {
+    const seconds = Math.round(Math.max(0, puzzleAtRef.current - timeLeftNow()) / 100) / 10;
+    setLog((l) => [...l, { puzzle, ok, seconds }]);
+    if (ok) clearMiss(puzzle.id); else addMiss(puzzle);
+    track("puzzle", { kind: "tactica", solved: ok, rating: puzzle.rating, seconds, n: log.length + 1 });
+  };
 
   const say = (kind, text) => setFlash({ kind, text, id: Math.random() });
   useEffect(() => {
@@ -296,11 +290,26 @@ export default function BlitzMode({ sweetheart, best, onBest, displayName, onExi
     const verdict = judgePuzzleMove(eng, puzzle, played, move);
     setSelected(null);
     if (!verdict.ok) {
+      note(false);
       deadlineRef.current -= WRONG_PENALTY_S * 1000;
       playSound("error", { volume: 0.6 });
       setCombo(0);
       say("bad", `−${WRONG_PENALTY_S}s`);
+      zlegendRef.current?.react("wrong");
       sceneRef.current?.syncPieces(piecesNow());
+      if (timeLeftNow() <= 0) return;
+      /* The right move, then on to the next puzzle. */
+      busyRef.current = true;
+      hold();
+      const run = gameIdRef.current;
+      try {
+        const right = eng.legalMoves().find((m) => eng.sanOf(m) === puzzle.moves[played.length]);
+        if (right && !(await moveQuick(right))) return;
+        await new Promise((r) => setTimeout(r, SHOWN_MS));
+        if (run === gameIdRef.current && timeLeftNow() > 0) await loadNext(score);
+      } finally {
+        if (run === gameIdRef.current) { busyRef.current = false; release(); setTick((t) => t + 1); }
+      }
       return;
     }
     busyRef.current = true;
@@ -314,11 +323,13 @@ export default function BlitzMode({ sweetheart, best, onBest, displayName, onExi
       if (!(await moveQuick(move))) return;
       const afterMine = [...played, verdict.san];
       if (verdict.solved) {
+        note(true);
         const newScore = score + 1, newCombo = combo + 1;
         setScore(newScore);
         setCombo(newCombo);
         setBestCombo((b) => Math.max(b, newCombo));
         playSound("confirm", { volume: 0.6 });
+        zlegendRef.current?.react(newCombo % COMBO_EVERY === 0 ? "combo" : "solved");
         if (newCombo % COMBO_EVERY === 0) {
           playSound("coins", { volume: 0.8 });
           deadlineRef.current += COMBO_BONUS_S * 1000;
@@ -376,7 +387,7 @@ export default function BlitzMode({ sweetheart, best, onBest, displayName, onExi
     if (selected != null && targets.includes(sq)) play(sq);
   });
 
-  if (import.meta.env.DEV) window.__blitz = { eng, phase, puzzle, played, busy: busyRef.current, timeLeft: () => timeLeftNow(), tap: (sq) => tapRef.current(sq), start, scene: () => sceneRef.current };
+  if (import.meta.env.DEV) window.__blitz = { zlegend: zlegendRef.current, eng, phase, puzzle, played, busy: busyRef.current, timeLeft: () => timeLeftNow(), tap: (sq) => tapRef.current(sq), start, scene: () => sceneRef.current };
   const low = timeLeft < 30000;
   const toMove = side === 1 ? "White" : "Black";
   return (
@@ -413,14 +424,16 @@ export default function BlitzMode({ sweetheart, best, onBest, displayName, onExi
         </div>
       )}
 
+      {looking && phase === "done" && <PuzzleReplay key={looking.id} puzzle={looking} pieceImgSrc={pieceImgSrc} onClose={() => setLooking(null)} />}
+
       {settingsOpen && <SettingsOverlay onClose={() => setSettingsOpen(false)} note={phase === "playing" ? "The clock keeps running." : null} />}
 
-      {phase !== "playing" && (
+      {phase !== "playing" && !(looking && phase === "done") && (
         <div className="tc-scrim absolute inset-0 flex flex-col items-center justify-center gap-4 p-6 text-center">
           {phase === "ready" ? (
             <>
               <h2 className="tc-title m-0 text-[28px]">Puzzle Rush Tactica</h2>
-              <p className="m-0 max-w-[30ch] text-base text-[var(--tc-cream-dim)]">Three minutes. Puzzles get harder as you go. A wrong move costs {WRONG_PENALTY_S} seconds; every {COMBO_EVERY} in a row gives {COMBO_BONUS_S} back.</p>
+              <p className="m-0 max-w-[30ch] text-base text-[var(--tc-cream-dim)]">Three minutes. Puzzles start easy and get harder with every solve. A wrong move costs {WRONG_PENALTY_S} seconds; every {COMBO_EVERY} in a row gives {COMBO_BONUS_S} back.</p>
               {best ? <p className="tc-label m-0">Your best · {best}</p> : null}
             </>
           ) : (
@@ -428,6 +441,7 @@ export default function BlitzMode({ sweetheart, best, onBest, displayName, onExi
               <h2 className="tc-title m-0 text-[28px]">{newBest ? "New best!" : timeLeft > 0 ? "Run over" : "Time!"}</h2>
               <p className="tc-title m-0 text-6xl">{score}</p>
               <p className="m-0 text-base text-[var(--tc-cream-dim)]">solved · best combo {bestCombo} · your best {Math.max(best || 0, score)}</p>
+              {log.length > 0 && <div className="tc-rushTiles w-full max-w-sm"><RushTiles log={log} onOpen={(entry) => setLooking(entry.puzzle)} /></div>}
             </>
           )}
           <BrassButton onClick={start}>{phase === "ready" ? "Start" : "Play again"}</BrassButton>

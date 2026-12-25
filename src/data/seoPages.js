@@ -92,11 +92,11 @@ export const SEO_PAGES = [
   {
     path: "/ranked",
     title: "Puzzle Rank: rated chess puzzles that find your level",
-    description: "Free rated chess puzzles. Start easy, get a puzzle rating, and climb: every puzzle is picked at your level, and fast solves earn the most.",
+    description: "Free rated chess puzzles. Start easy, get a puzzle rating, and climb: every solve in a row makes the next puzzle harder.",
     heading: "Puzzle Rank",
     intro: [
-      "Rated chess puzzles, free and in your browser. You start with easy puzzles and a puzzle rating; solve one to gain rating, miss it and you lose some, and the next puzzle is picked at your new level.",
-      "Time counts too: a quick solve earns the most, a slow one less. Your first puzzles move your rating a lot, so you reach your real level fast. Over 15,000 real puzzles from beginner to master.",
+      "Rated chess puzzles, free and in your browser. You start with easy puzzles and a puzzle rating; solve one to gain rating, miss it and you lose some, and every solve in a row makes the next one harder.",
+      "Take your time: only right or wrong counts. Your first puzzles move your rating a lot, so you reach your real level fast. Over 47,000 real puzzles from beginner to master.",
     ],
     links: ["/puzzles", "/rush"],
   },

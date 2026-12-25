@@ -150,7 +150,7 @@ function TacticaPageInner({ pieceImgSrc, sweetheart, player, start = null, onExi
   else if (screen === "bot") page = <BotMode pieceImgSrc={pieceImgSrc} sweetheart={sweetheart} onExit={toMenu} />;
   else if (screen === "self") page = <BotMode key="self" self pieceImgSrc={pieceImgSrc} sweetheart={sweetheart} onExit={leave("self")} />;
   else if (screen === "versus") page = <VersusMode {...player} pieceImgSrc={pieceImgSrc} sweetheart={sweetheart} onExit={toMenu} />;
-  else if (screen === "blitz") page = <BlitzMode sweetheart={sweetheart} best={blitzBest} displayName={player?.displayName} onBest={recordBest} onExit={leave("blitz")} exitLabel={start === "blitz" ? "Back to Puzzles" : undefined} />;
+  else if (screen === "blitz") page = <BlitzMode pieceImgSrc={pieceImgSrc} sweetheart={sweetheart} best={blitzBest} displayName={player?.displayName} onBest={recordBest} onExit={leave("blitz")} exitLabel={start === "blitz" ? "Back to Puzzles" : undefined} />;
   else page = <MenuScreen onPick={goTo} onOpening={() => { firstVisit.current = false; goTo("opening"); }} onExit={onExit} blitzBest={blitzBest} sweetheart={sweetheart} />;
   /* The loading screen covers each mode while its 3D world builds (the
      opening film is drawn flat, so it needs none). */

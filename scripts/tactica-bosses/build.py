@@ -1,7 +1,9 @@
-"""The four Chess Tactica bosses, sculpted and painted in Blender.
+"""The four Chess Tactica bosses, and Zlegend2700 and the cats of Puzzle Rush (zlegend.py, cat.py),
+sculpted and painted in Blender.
 
   blender -b --factory-startup -P scripts/tactica-bosses/build.py -- pizza out.glb
   npx @gltf-transform/cli meshopt out.glb public/tactica/bosses/pizza.glb
+(the cat goes to public/tactica/worlds/space/cat.glb)
 
 Add --look <file> to draw the sculpt instead (a quick check, no game file).
 Made with Blender 5.2.6; about 15 seconds each. pizza.py, bear.py, dragon.py

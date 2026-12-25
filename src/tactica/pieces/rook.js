@@ -249,15 +249,17 @@ export function rookClips([dx, dz] = [0, 3.6]) {
   return { idle, attack, return: ret };
 }
 
+/* When the target, flung off the spear, goes to pieces in the air. */
+export const FLUNG = CHARGE.flick + 0.24;
 /* The target, facing the rook: run through, shaking on the spear, then
-   flung up and away when he flicks it; back for the preview at the end. */
+   flung up and away when he flicks it, where it breaks; back for the preview at the end. */
 export function skeweredClip() {
   const C = CHARGE;
   const p = C.pierce, f = C.flick, len = C.end + 0.75;
-  const t = [0, p - 0.02, p + 0.03, p + 0.12, p + 0.24, p + 0.35, f, f + 0.15, f + 0.35, len - 0.15, len];
+  const t = [0, p - 0.02, p + 0.03, p + 0.12, p + 0.24, p + 0.35, f, FLUNG - 0.01, FLUNG, len - 0.15, len];
   return new THREE.AnimationClip("skewered", len, [
-    vTrack("body", "position", t, [[0, 0, 0], [0, 0, 0], [0, 0.02, -0.1], [0, 0.04, -0.1], [0, 0.04, -0.1], [0, 0.06, -0.1], [0, 0.1, -0.12], [0, 1.0, -1.1], [0, 0.6, -2.0], [0, 0, 0], [0, 0, 0]]),
-    qTrack("body", t, [[0, 0, 0], [0, 0, 0], [-0.3, 0, 0], [-0.28, 0, 0.07], [-0.28, 0, -0.07], [-0.3, 0, 0], [-0.4, 0, 0], [-2.2, 0, 0.6], [-3.6, 0, 1.2], [0, 0, 0], [0, 0, 0]]),
-    vTrack("body", "scale", t, [[1, 1, 1], [1, 1, 1], [0.92, 1.06, 0.92], [1, 1, 1], [1, 1, 1], [1, 1, 1], [1, 1, 1], [0.7, 0.7, 0.7], [0.001, 0.001, 0.001], [0.001, 0.001, 0.001], [1, 1, 1]]),
+    vTrack("body", "position", t, [[0, 0, 0], [0, 0, 0], [0, 0.02, -0.1], [0, 0.04, -0.1], [0, 0.04, -0.1], [0, 0.06, -0.1], [0, 0.1, -0.12], [0, 1.0, -1.2], [0, 1.0, -1.2], [0, 0, 0], [0, 0, 0]]),
+    qTrack("body", t, [[0, 0, 0], [0, 0, 0], [-0.3, 0, 0], [-0.28, 0, 0.07], [-0.28, 0, -0.07], [-0.3, 0, 0], [-0.4, 0, 0], [-2.4, 0, 0.6], [-2.4, 0, 0.6], [0, 0, 0], [0, 0, 0]]),
+    vTrack("body", "scale", t, [[1, 1, 1], [1, 1, 1], [0.92, 1.06, 0.92], [1, 1, 1], [1, 1, 1], [1, 1, 1], [1, 1, 1], [0.95, 0.95, 0.95], [0.001, 0.001, 0.001], [0.001, 0.001, 0.001], [1, 1, 1]]),
   ]);
 }

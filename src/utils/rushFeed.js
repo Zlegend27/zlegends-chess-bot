@@ -1,0 +1,67 @@
+/* Which puzzle comes next in a Puzzle Rush, the same for the site's and
+   Tactica's: a smooth climb from very easy puzzles, a little harder with
+   every solve. A miss doesn't make it harder or easier. Puzzles come from
+   the big pool (tactica/puzzlePool.js), and ones seen in recent runs are
+   kept for last, so runs don't repeat. */
+import { poolNear, expandPuzzle } from "../tactica/puzzlePool";
+import { loadSetting, saveSetting } from "./storage";
+
+const START = 400, STEP = 40;
+/* From here on, solves are coming easily: climb a little faster. */
+const STEEPER_AT = 20, STEEP_STEP = 55, TOP = 2750;
+const SEEN_KEY = "rushSeen", SEEN_KEEP = 1200;
+
+/** The rating to aim for after `solved` solves this run. */
+export const rushRating = (solved) =>
+  Math.min(TOP, START + STEP * Math.min(solved, STEEPER_AT) + STEEP_STEP * Math.max(0, solved - STEEPER_AT));
+
+/** The longest puzzle to serve, in half-moves: one or two moves early on,
+ *  so the first ones go quickly. */
+export const rushMaxPlies = (solved) => (solved < 10 ? 3 : solved < 25 ? 5 : Infinity);
+
+const pliesOf = (p) => p.plies ?? p.moves.length;
+
+/** A puzzle for this point in the run: near the rating, short enough, not
+ *  used this run, and unseen lately if there is one. Null for no puzzles. */
+export function pickRush(pool, solved, used, seen, random = Math.random) {
+  const rating = rushRating(solved), longest = rushMaxPlies(solved);
+  let stale = null;
+  for (const reach of [20, 50, 100, 200, 400, Infinity]) {
+    const near = pool.filter((p) => !used.has(p.id) && Math.abs(p.rating - rating) <= reach && (reach === Infinity || pliesOf(p) <= longest));
+    const fresh = near.filter((p) => !seen.has(p.id));
+    if (fresh.length) return fresh[Math.floor(random() * fresh.length)];
+    if (!stale && near.length) stale = near;
+    if (reach >= 200 && stale) break;
+  }
+  return stale ? stale[Math.floor(random() * stale.length)] : null;
+}
+
+/** One run's puzzles. `next(solved)` resolves to the next full puzzle, and
+ *  starts fetching what comes later. If the pool can't be fetched it falls
+ *  back to the set bundled with the site. */
+export function createRushFeed() {
+  const used = new Set();
+  const saved = loadSetting(SEEN_KEY, []);
+  let recent = Array.isArray(saved) ? saved : [];
+  const next = async (solved) => {
+    let pool = await poolNear(rushRating(solved), 100);
+    if (!pool.length) pool = (await import("./puzzles")).PUZZLES;
+    poolNear(rushRating(solved + 8), 100);
+    const seen = new Set(recent);
+    for (let tries = 0; tries < 4; tries++) {
+      const row = pickRush(pool, solved, used, seen);
+      if (!row) break;
+      used.add(row.id);
+      const puzzle = expandPuzzle(row);
+      if (!puzzle) continue;
+      recent = [...recent.filter((id) => id !== puzzle.id), puzzle.id].slice(-SEEN_KEEP);
+      saveSetting(SEEN_KEY, recent);
+      return puzzle;
+    }
+    return null;
+  };
+  return { next };
+}
+
+/** Starts fetching a run's first puzzles without waiting for them. */
+export const warmRush = () => { poolNear(START, 100); };

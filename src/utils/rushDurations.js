@@ -11,3 +11,5 @@ export const RUSH_DURATIONS = [
   { seconds: 300, label: "5 min" },
   { seconds: null, label: "No clock" },
 ];
+/** The one picked for a new player: long enough for the climb to show. */
+export const DEFAULT_RUSH_SECONDS = 180;

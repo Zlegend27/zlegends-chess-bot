@@ -1,7 +1,9 @@
-/* Chess Tactica's puzzle pool: about 16,000 Lichess puzzles in files of 300
-   rating points each (public/tactica-puzzles/, built by
-   scripts/import-tactica-puzzles.mjs), fetched only when a floor needs
-   them and kept for the rest of the visit.
+/* The big puzzle pool behind Puzzle Rush, Puzzle Rank and Chess Tactica:
+   about 50,000 Lichess puzzles in files of 300 rating points each
+   (public/tactica-puzzles/, built by scripts/import-tactica-puzzles.mjs),
+   fetched only when something needs them and kept for the rest of the visit.
+   Each rating's puzzles are split into three sets alike; a visit uses one
+   of the sets, picked at random, so the puzzles vary for the same download.
 
    A row from a file is light: enough to choose by (id, rating, side,
    length). expandPuzzle turns the chosen one into a full puzzle, with the
@@ -18,6 +20,10 @@ const WIDTH = 300, LOWEST = 400, HIGHEST = 2500;
 /** Each file's lowest rating: 400 (everything under 700), 700, 1000 ... 2500 (and up). */
 export const BUCKETS = Array.from({ length: (HIGHEST - LOWEST) / WIDTH + 1 }, (_, i) => LOWEST + i * WIDTH);
 
+/** The three sets' file-name endings: 400.json, 400b.json, 400c.json. */
+export const SETS = ["", "b", "c"];
+const mySet = SETS[Math.floor(Math.random() * SETS.length)];
+
 export const bucketOf = (rating) => Math.min(HIGHEST, Math.max(LOWEST, LOWEST + Math.floor((rating - LOWEST) / WIDTH) * WIDTH));
 
 /** The files that hold puzzles within `reach` of a rating. */
@@ -29,14 +35,14 @@ export function bucketsNear(rating, reach = 150) {
 
 /** A file's row as a light puzzle. The solver is the side NOT to move in
  *  the stored position (the opponent moves first). */
-export const lightRow = ([id, rating, before, uci]) => ({
-  id, rating, before, uci,
+export const lightRow = ([id, rating, before, uci, themes = ""]) => ({
+  id, rating, before, uci, themes,
   side: before.split(" ")[1] === "w" ? -1 : 1,
   plies: uci.split(" ").length - 1,
 });
 
 const engine = createEngine();
-/** The full puzzle for a light row: { id, rating, fen, moves, before, lead }.
+/** The full puzzle for a light row: { id, rating, fen, moves, before, lead, themes }.
  *  A puzzle that is already full (the bundled set) comes back unchanged.
  *  Returns null if the row doesn't replay, which the import rules out. */
 export function expandPuzzle(row) {
@@ -55,7 +61,7 @@ export function expandPuzzle(row) {
       moves.push(engine.sanOf(m));
       engine.make(m);
     }
-    return { id: row.id, rating: row.rating, fen, moves, before: row.before, lead };
+    return { id: row.id, rating: row.rating, fen, moves, before: row.before, lead, themes: row.themes };
   } catch {
     return null;
   }
@@ -78,7 +84,7 @@ export function showyRows(rows, count = 12, random = Math.random) {
 const files = new Map(); // bucket -> Promise of light rows ([] if it couldn't be fetched)
 function loadBucket(bucket) {
   if (!files.has(bucket)) {
-    files.set(bucket, fetchInTime(`/tactica-puzzles/${bucket}.json`)
+    files.set(bucket, fetchInTime(`/tactica-puzzles/${bucket}${mySet}.json`)
       .then((res) => (res.ok ? res.json() : Promise.reject(new Error(String(res.status)))))
       .then((rows) => rows.map(lightRow))
       .catch(() => { files.delete(bucket); return []; }));

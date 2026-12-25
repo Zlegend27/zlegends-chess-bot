@@ -10,5 +10,6 @@ scripts/fetch-tactica-art.mjs; textures shrunk to 512 px:
   gothic_statue, bull_head, antique_estoc, antique_katana_01,
   wooden_handle_saber, wooden_axe_02, hatchet   (the demon's realm)
 
-The four bosses (public/tactica/bosses) and the characters are made for this
-game in Blender: scripts/tactica-bosses and scripts/tactica-pieces.py.
+The four bosses, Zlegend2700 (public/tactica/bosses), the Puzzle Rush world and
+its cats, and the characters are made for this game in Blender:
+scripts/tactica-bosses, scripts/tactica-worlds.py and scripts/tactica-pieces.py.
