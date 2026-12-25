@@ -6,6 +6,7 @@ import AccuracyChart from "./AccuracyChart";
 import ConnectChessCom from "./ConnectChessCom";
 import VerifiedMark from "./VerifiedMark";
 import { getUiTheme } from "../utils/uiTheme";
+import { BAD_NAME, nameIsClean } from "../utils/cleanName";
 import { fetchAccountStats } from "../utils/gameImport";
 import { isSameName, provenPictures, removeProof } from "../utils/chesscomLink";
 import { fetchSavedReviews, removeSavedReview, reviewSummary } from "../utils/savedReviews";
@@ -33,7 +34,8 @@ export default function ProfilePage({
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState("");
   const editName = () => { setDraft(displayName); setEditing(true); };
-  const saveName = (e) => { e.preventDefault(); onSaveName(draft.trim()); setEditing(false); };
+  const badName = !nameIsClean(draft);
+  const saveName = (e) => { e.preventDefault(); if (badName) return; onSaveName(draft.trim()); setEditing(false); };
 
   /* Which picture is chosen, shown at once while the account catches up. */
   const [kind, setKind] = useState(avatar.kind);
@@ -141,8 +143,9 @@ export default function ProfilePage({
           <label htmlFor="profile-name" className={"text-xs " + T.dimText}>Other players see this name.</label>
           <div className="flex gap-2">
             <input id="profile-name" type="text" value={draft} maxLength={24} placeholder={name} autoFocus autoComplete="off" onChange={(e) => setDraft(e.target.value)} className="modalInput min-w-0 flex-1" />
-            <button type="submit" className="btn ghost" disabled={draft.trim() === displayName}>Save</button>
+            <button type="submit" className="btn ghost" disabled={badName || draft.trim() === displayName}>Save</button>
           </div>
+          {badName && <p className="m-0 text-sm" role="alert" style={{ color: "var(--magenta)" }}>{BAD_NAME}</p>}
         </form>
       )}
 

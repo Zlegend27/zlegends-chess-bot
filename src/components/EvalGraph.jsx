@@ -1,4 +1,5 @@
 import { GRADE_COLOR } from "../utils/grades";
+import { MATE } from "../engine/chessEngine";
 
 /* Clickable eval graph for the post-game report -- the same "story of
    the game" area chart chess.com/lichess center their review on. scores
@@ -6,11 +7,14 @@ import { GRADE_COLOR } from "../utils/grades";
    plus the final position); the light region is White's share of the
    game, squashed with the same atan the eval bar next to the board
    uses. Tap or drag anywhere to jump the review to that ply. */
-export default function EvalGraph({ scores, grades, current, onSeek }) {
+export default function EvalGraph({ scores, grades, current, onSeek, endsInMate = false }) {
   const n = scores.length - 1;
   if (n < 1) return null;
   const W = 100, H = 34;
-  const whiteCp = (k) => (k % 2 === 0 ? scores[k] : -scores[k]);
+  /* The engine has no score for a checkmated position (it reads as 0, dead
+     level), so there the side to move has simply lost. */
+  const scoreAt = (k) => (endsInMate && k === n ? -MATE : scores[k]);
+  const whiteCp = (k) => (k % 2 === 0 ? scoreAt(k) : -scoreAt(k));
   const y = (k) => (1 - Math.atan(whiteCp(k) / 300) / (Math.PI / 2)) * (H / 2);
   const x = (k) => (k / n) * W;
   let line = `M${x(0)},${y(0)}`;
