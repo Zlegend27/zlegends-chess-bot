@@ -150,7 +150,7 @@ export default function AnalysisPanel({ siteAccuracy, activePuzzle, missedAttemp
           )}
           {gradeDetail && (
             <div className="mb-2.5">
-              <EvalGraph scores={gradeDetail.scores} grades={moveGrades} current={reviewIndex} onSeek={setReviewIndex} />
+              <EvalGraph scores={gradeDetail.scores} grades={moveGrades} current={reviewIndex} onSeek={setReviewIndex} endsInMate={moveList[moveList.length - 1]?.endsWith("#")} />
             </div>
           )}
           <div className="grid grid-cols-2 gap-3">

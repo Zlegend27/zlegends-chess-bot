@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { BAD_NAME, nameIsClean } from "../utils/cleanName";
 import { useSwipeHint } from "../hooks/useSwipeHint";
 import { useNoZoom } from "../hooks/useNoZoom";
 import { WN, WB, WR, WQ, WK, mPromo } from "../engine/chessEngine";
@@ -778,15 +779,16 @@ export default function PlayView({ practiceMore = null, dailyStreak, rankMode, r
               Your Name
             </div>
             <div className="pv" style={{ fontSize: 12, opacity: 0.85 }}>
-              Shown on your "You" card and on the Puzzle Rush leaderboard.
+              Other players see this name.
             </div>
             <input
               type="text" value={nameDraft} maxLength={24} placeholder="Challenger"
               onChange={e => setNameDraft(e.target.value)}
-              onKeyDown={e => { if (e.key === "Enter") saveDisplayName(); }}
+              onKeyDown={e => { if (e.key === "Enter" && nameIsClean(nameDraft)) saveDisplayName(); }}
               className="modalInput"
             />
-            <button className="btn gold" onClick={saveDisplayName}>Save</button>
+            {!nameIsClean(nameDraft) && <p className="m-0 text-sm" role="alert" style={{ color: "var(--magenta)" }}>{BAD_NAME}</p>}
+            <button className="btn gold" disabled={!nameIsClean(nameDraft)} onClick={saveDisplayName}>Save</button>
       </Modal>
 
       <Modal open={!!shareLinkFallback} onClose={() => setShareLinkFallback(null)} closeLabel="Close" zIndex={51} maxWidth={400}>
