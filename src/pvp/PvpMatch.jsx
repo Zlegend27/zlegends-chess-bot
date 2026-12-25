@@ -12,7 +12,7 @@ import LessonBoard from "../components/LessonBoard";
 import PlayerSprite from "../components/PlayerSprite";
 import TakenPieces from "../components/TakenPieces";
 import { materialState } from "../utils/material";
-import { usePvpMatch } from "./usePvpMatch";
+import { usePvpMatch, calledOff } from "./usePvpMatch";
 import { getPieceSet } from "../utils/pieceSets";
 import Modal from "../components/Modal";
 import { track } from "../utils/track";
@@ -120,12 +120,12 @@ export default function PvpMatch({ supabase, me, match, pieceSetId, signedIn, on
         <div className="trainerActions" style={{ minHeight: 0, marginTop: 10 }}>
           {result ? (
             <>
-              {result.reason !== "Aborted" && (
+              {!calledOff(result) && (
                 <button className="btn gold" disabled={game.rematch === "sent"} onClick={game.offerRematch}>
                   {game.rematch === "sent" ? "Waiting for them…" : game.rematch === "received" ? "Accept rematch" : "Rematch"}
                 </button>
               )}
-              <button className={result.reason === "Aborted" ? "btn gold" : "btn ghost"} onClick={() => { game.forget(); onExit(); }}>Back to the lobby</button>
+              <button className={calledOff(result) ? "btn gold" : "btn ghost"} onClick={() => { game.forget(); onExit(); }}>Back to the lobby</button>
             </>
           ) : (
             <>

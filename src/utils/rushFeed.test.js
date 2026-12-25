@@ -11,6 +11,8 @@ describe("Puzzle Rush's climb", () => {
       expect(step).toBeGreaterThan(0);
       expect(step).toBeLessThanOrEqual(60);
     }
+    expect(rushRating(10)).toBe(1000);
+    expect(rushRating(20)).toBe(1600);
     expect(rushRating(500)).toBeLessThanOrEqual(2800);
   });
 

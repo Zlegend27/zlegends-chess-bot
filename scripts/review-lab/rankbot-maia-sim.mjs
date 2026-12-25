@@ -44,6 +44,7 @@ async function bundle(srcDir) {
   writeFileSync(entry, `export * from ${src("engine/shadowBot.js")}; export { newGameState } from ${src("utils/rankBotShadow.js")};
 export * from ${src("engine/chessEngine.js")}; export { uciOf } from ${src("utils/chessMoves.js")};
 export { tokensFor, moveChances } from ${src("utils/maiaEncoding.js")}; export { PTS } from ${src("utils/material.js")};
+export { hangingPieces } from ${src("utils/gradeGame.js")};
 export { warmMaia, isMaiaReady } from ${src("engine/maiaEngine.js")};`);
   const build = await rolldown({ input: entry, platform: "node" });
   const file = join(dir, "bot.mjs");
@@ -123,7 +124,8 @@ async function playGame(bot, predict, engineMove, player, state, botWhite) {
       const human = await predict({ fen, selfElo: Math.max(1000, player.elo + 200), oppoElo: player.elo, ucis: all });
       const { v, mode, phase, lead, after, rank, step, totalMs, cost, playerElo } = res.note;
       eng.make(eng.moveFromUci(uci));
-      notes.push({ ply, v, mode, phase, lead, after, rank, step, ms: totalMs, cost, playerElo, human: human[uci], top: Math.max(...Object.values(human)), legal: all.length,
+      const hung = Math.max(0, ...Object.values(bot.hangingPieces(eng)));
+      notes.push({ hung, ply, v, mode, phase, lead, after, rank, step, ms: totalMs, cost, playerElo, human: human[uci], top: Math.max(...Object.values(human)), legal: all.length,
         mat: material(botWhite ? -1 : 1) });
     } else {
       uci = player.engine ? await engineMove(fen, player.elo) : Math.random() < player.slip ? all[(Math.random() * all.length) | 0]

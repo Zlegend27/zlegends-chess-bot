@@ -42,7 +42,7 @@ function Privacy({ T }) {
         <p className="m-0">Connecting a Chess.com username keeps that username and the link to its public picture in your browser and, once you log in, on your account. Only you see them. If you prove the account is yours, our database reads its public Chess.com profile once to find the code we gave you; after that, other players can see that picture if you use it. Disconnect takes all of it away again.</p>
       </Section>
       <Section title="Playing other people" T={T}>
-        <p className="m-0">In the 1v1 lobbies, other players see the name you picked (or &quot;Anonymous&quot;), your look, your rating, and the game you&apos;re waiting for or playing. Your moves are sent to your opponent as you play, and the game is saved to your history. If you block or report a player, we keep which account it was and the reason you picked.</p>
+        <p className="m-0">In the 1v1 lobbies, other players see the name you picked (or &quot;Anonymous&quot;), your look, your rating, and the game you&apos;re waiting for or playing. Your moves are sent to your opponent as you play, and the game is saved to your history. Our database also keeps the moves and clocks of each game to decide the result, and deletes them after 30 days. If you block or report a player, we keep which account it was and the reason you picked.</p>
       </Section>
       <Section title="Voice in No-Look Chess" T={T}>
         <p className="m-0">No-Look Chess uses your browser&apos;s own speech recognition. Depending on the browser, your voice may be processed by the browser&apos;s maker (for example Google, in Chrome). We never receive or keep recordings, only the text described above.</p>
