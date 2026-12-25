@@ -19,13 +19,15 @@ export function track(promise) {
   promise.catch(() => {}).finally(() => inflight.delete(promise));
   return promise;
 }
-/** Resolves once nothing is loading (or after `ms`, whichever is first). */
+/** Resolves once nothing is loading (or after `ms`, whichever is first):
+ *  whether everything made it. */
 export async function artSettled(ms = 6000) {
   const end = performance.now() + ms;
   while (inflight.size && performance.now() < end) {
     await Promise.race([Promise.allSettled([...inflight]), new Promise((r) => setTimeout(r, Math.max(0, end - performance.now())))]);
     await new Promise((r) => setTimeout(r, 0));
   }
+  return !inflight.size;
 }
 const textures = new Map();
 
@@ -79,9 +81,14 @@ export function sky(ts, world, { background = false, intensity = 1, blur = 0 } =
   return track(fetchSky(world).then((hdr) => {
     if (!hdr || !ts.renderer) return;
     hdr.mapping = THREE.EquirectangularReflectionMapping;
-    const pmrem = new THREE.PMREMGenerator(ts.renderer);
-    ts.scene.environment = pmrem.fromEquirectangular(hdr).texture;
-    pmrem.dispose();
+    /* Its reflections, worked out once for each renderer. */
+    const { skies: ready } = ts.kit;
+    if (!ready.has(world)) {
+      const pmrem = new THREE.PMREMGenerator(ts.renderer);
+      ready.set(world, pmrem.fromEquirectangular(hdr).texture);
+      pmrem.dispose();
+    }
+    ts.scene.environment = ready.get(world);
     if (background) {
       ts.scene.background = hdr;
       ts.scene.backgroundIntensity = intensity;

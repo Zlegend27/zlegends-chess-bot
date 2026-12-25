@@ -228,7 +228,7 @@ export default function MemoryMode({ start = null, onExit }) {
   const doneMoves = Math.ceil(played.length / 2);
   return (
     <div className="tc-stage relative mx-auto w-full max-w-[480px] overflow-hidden" style={{ height: "calc(100dvh - var(--headerH))" }}>
-      <canvas key={"canvas" + epoch} ref={canvasRef} className="absolute inset-0 block size-full touch-none" />
+      <div key={"canvas" + epoch} ref={canvasRef} className="absolute inset-0 block size-full touch-none" />
 
       {settingsOpen && <SettingsOverlay onClose={() => setSettingsOpen(false)} />}
       {promoting != null && stage === "playing" && (

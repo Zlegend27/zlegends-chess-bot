@@ -111,7 +111,7 @@ export default function DuelLobby({ me, elo, lobby, found, sweetheart, onSignIn,
 
   return (
     <div ref={rootRef} className="tc-front tc-duel-lobby">
-      <canvas key={"canvas" + epoch} ref={canvasRef} className="pointer-events-none absolute inset-0 block size-full" aria-hidden="true" />
+      <div key={"canvas" + epoch} ref={canvasRef} className="pointer-events-none absolute inset-0 block size-full" aria-hidden="true" />
       <div className="tc-front-shade" aria-hidden="true" />
       <h1 ref={titleRef} className="tc-logo" aria-label="1v1"><span>Chess Tactica</span><b>1v1</b></h1>
 

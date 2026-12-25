@@ -6,7 +6,6 @@ import { PUZZLES } from "../utils/puzzles";
 import { judgePuzzleMove } from "../utils/puzzleSession";
 import { TacticaScene, SET_BOARD } from "./scene";
 import { dressTrashBin, placeEscapeProps } from "./sets/trashBin";
-import { artSettled } from "./sets/art";
 import { BrassButton, MapButton, MenuButton, useViewSource, LearnHints, useLostRebuild, useBackLayer, useHeldTap, SettingsPlank, InGameSettings, PromotionPicker, ConfirmMovesSetting, confirmMoves } from "./ui";
 import { play as playSound, buzz, setScore as setMusicMood, playMusic, stopMusic, preloadMusic, prepareMusic, duckMusic, muffleMusic, musicNow } from "./sound";
 import { track, flushEvents } from "../utils/track";
@@ -336,10 +335,12 @@ export default function RunMode({ pieceImgSrc, sweetheart, best, onBest, display
       },
       onTap: (sq) => tapRef.current(sq),
       onDoubleTap: (sq) => doubleTapRef.current(sq),
+      onPinch: (way, nearest) => pinchRef.current(way, nearest),
       onSwipe: (dir) => cycleRef.current(dir),
       onDragStart: (sq) => dragStartRef.current(sq),
       onDrop: (sq) => dropRef.current(sq),
       onView: (v) => viewSource.set(v),
+      later: true,
     });
     sceneRef.current = scene;
     applyStory(scene);
@@ -363,9 +364,8 @@ export default function RunMode({ pieceImgSrc, sweetheart, best, onBest, display
       /* Shown only once its art has arrived and every shader is built, under
          the "Entering..." veil: art landing mid-floor made the first floors
          of each world stutter. */
-      artSettled(5000).then(() => new Promise((r) => requestAnimationFrame(() => r()))).then(() => {
+      scene.open().then(() => {
         if (gone) return;
-        scene.warmAll();
         builtKindRef.current = setKind;
         setBuiltKind(setKind);
       });
@@ -1346,7 +1346,9 @@ export default function RunMode({ pieceImgSrc, sweetheart, best, onBest, display
       if (gone()) return;
       setPlayed([...afterMine, verdict.reply]);
       const stillHere = friendlySquares(eng, side).indexOf(sqOf(mTo(move)));
-      setSelectedIdx((i) => (stillHere >= 0 ? stillHere : Math.min(i, friendlySquares(eng, side).length - 1)));
+      setSelectedIdx(Math.max(0, stillHere));
+      /* Taken in the reply: the whole board, not a character it happens on. */
+      if (stillHere < 0 && !mapLocked) setView("board");
       resumeTimer();
     } finally {
       busyRef.current = false;
@@ -1444,7 +1446,19 @@ export default function RunMode({ pieceImgSrc, sweetheart, best, onBest, display
     if (sq != null && targets.includes(sq) && !busyRef.current) { play(sq); return true; }
     return false;
   };
-  const toggleView = () => { if (!busy && !mapLocked) setView((v) => (v === "board" ? "close" : "board")); };
+  /* A pinch (or the mouse wheel): out to the whole board, in to the character
+     nearest the fingers. During a move it waits for the move, like the map. */
+  const pinchRef = useRef(null);
+  pinchRef.current = (way, nearest) => {
+    if (stage !== "playing") return;
+    if (way === "out") { if (view !== "board" && !mapLocked) { setChosen(null); setView("board"); } return; }
+    const idx = view === "board" ? friends.indexOf(nearest(friends)) : -1;
+    if (idx < 0) return;
+    setChosen(null);
+    setSelectedIdx(idx);
+    setView("close");
+  };
+  const toggleView = () => { if (!mapLocked) setView((v) => (v === "board" ? "close" : "board")); };
   const squareName = (sq) => `${"abcdefgh"[sq % 8]}${((sq / 8) | 0) + 1}`;
   const pieceName = (sq) => ["", "Pawn", "Knight", "Bishop", "Rook", "Queen", "King"][escape ? escape.state.mine.get(sq) : Math.abs(eng.pieceAt(sq))] + ` on ${squareName(sq)}`;
   const isAttack = chosen != null && captures.includes(chosen);
@@ -1469,7 +1483,7 @@ export default function RunMode({ pieceImgSrc, sweetheart, best, onBest, display
           matched each other ("1" twice after a wrong move and a cleared floor),
           and with a duplicate key Preact can swap or drop the wrong element,
           up to the 3D canvas itself. */}
-      <canvas key={"canvas" + epoch} ref={canvasRef} className="absolute inset-0 block size-full touch-none" />
+      <div key={"canvas" + epoch} ref={canvasRef} className="absolute inset-0 block size-full touch-none" />
       {promoting != null && stage === "playing" && (
         <PromotionPicker onPick={(piece) => play(promoting, piece)} onCancel={() => setPromoting(null)} />
       )}

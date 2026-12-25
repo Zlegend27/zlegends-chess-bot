@@ -163,9 +163,8 @@ export function MapButton({ fen, pieceImgSrc, size = 96, flipped, view, selected
   }), [viewSource, size]);
 
   const down = (e) => {
-    /* On a touch screen the view turns with two fingers on the board instead
-       (hold the character, slide a second finger), so the map only switches
-       views there; a mouse can still drag it to turn. */
+    /* On a touch screen the view turns with two fingers on the board instead,
+       so the map only switches views there; a mouse can still drag it. */
     dragRef.current = { id: e.pointerId, x: e.clientX, moved: false, touch: e.pointerType === "touch" };
     try { e.currentTarget.setPointerCapture?.(e.pointerId); } catch { /* the pointer is already gone */ }
   };
@@ -176,13 +175,12 @@ export function MapButton({ fen, pieceImgSrc, size = 96, flipped, view, selected
     if (!drag.moved && Math.abs(dx) < MAP_DRAG_PX) return;
     drag.moved = true;
     drag.x = e.clientX;
-    if (view === "close") onSpin?.(dx * MAP_TURN_PER_PX);
+    onSpin?.(dx * MAP_TURN_PER_PX);
   };
   const up = () => { setTimeout(() => { dragRef.current = null; }, 0); };
   const click = () => {
     if (dragRef.current?.moved || locked) return;
     onToggle?.();
-    try { window.dispatchEvent(new CustomEvent("tactica-map")); } catch { /* no window */ }
   };
   /* The selected square on the diagram, the same way round as the board. */
   const ring = selected != null && view === "close" ? (() => {
@@ -226,12 +224,12 @@ export function MapButton({ fen, pieceImgSrc, size = 96, flipped, view, selected
    (counted on the device), shown only on phones. Each listens for its own
    event from the scene or the map:
      swipe  "tactica-swipe"  switching characters by swiping
-     map    "tactica-map"    tapping the map for the whole board
-     turn   "tactica-turn"   turning the view with a second finger
+     pinch  "tactica-pinch"  pinching out to the whole board and back in
+     turn   "tactica-turn"   turning the view with two fingers
    Only one shows at a time: the game passes `show` for the one that fits
    the moment (see LearnHints). */
 /* Touch glyphs drawn in the game's cream, not emoji: a fingertip with a
-   two-way arrow (swipe), a fingertip with a ripple (tap), and two
+   two-way arrow (swipe), two fingertips closing (pinch), and two
    fingertips with a turning arrow (turn). */
 const Glyph = ({ kind }) => (
   <svg width="26" height="20" viewBox="0 0 26 20" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
@@ -239,10 +237,10 @@ const Glyph = ({ kind }) => (
       <circle cx="13" cy="10" r="3.4" fill="currentColor" stroke="none" />
       <path d="M2 10h5M2 10l2.4-2.4M2 10l2.4 2.4M24 10h-5M24 10l-2.4-2.4M24 10l-2.4 2.4" />
     </>}
-    {kind === "map" && <>
-      <circle cx="13" cy="10" r="3.2" fill="currentColor" stroke="none" />
-      <circle cx="13" cy="10" r="6.6" opacity="0.6" />
-      <circle cx="13" cy="10" r="9.4" opacity="0.3" />
+    {kind === "pinch" && <>
+      <circle cx="4" cy="10" r="2.8" fill="currentColor" stroke="none" />
+      <circle cx="22" cy="10" r="2.8" fill="currentColor" stroke="none" />
+      <path d="M9 10h2.6M11.6 10l-2-2M11.6 10l-2 2M17 10h-2.6M14.4 10l2-2M14.4 10l2 2" />
     </>}
     {kind === "turn" && <>
       <circle cx="7" cy="13" r="2.8" fill="currentColor" stroke="none" />
@@ -253,8 +251,8 @@ const Glyph = ({ kind }) => (
 );
 const HINTS = {
   swipe: { key: "tacticaSwipesLearned", event: "tactica-swipe", needed: 3, text: "Swipe left or right to switch characters", hand: "tc-swipe-hand" },
-  map: { key: "tacticaMapLearned", event: "tactica-map", needed: 2, text: "Tap the map for the whole board", hand: "tc-tap-hand" },
-  turn: { key: "tacticaTurnLearned", event: "tactica-turn", needed: 1, text: "Hold one finger down, slide a 2nd to turn", hand: "tc-swipe-hand" },
+  pinch: { key: "tacticaPinchLearned", event: "tactica-pinch", needed: 2, text: "Pinch for the whole board", hand: "tc-tap-hand" },
+  turn: { key: "tacticaTurnLearned", event: "tactica-turn", needed: 1, text: "Slide two fingers to turn the view", hand: "tc-swipe-hand" },
 };
 const isTouch = () => typeof window !== "undefined" && !!window.matchMedia?.("(pointer: coarse)").matches;
 
@@ -271,18 +269,15 @@ function useLearned(id) {
 }
 
 /** The hints for a game screen, while up close on a character (`close`):
- *  swiping first, then the map, then turning the view. Phones only. */
+ *  swiping first, then the pinch, then turning the view. Phones only. */
 export function LearnHints({ close }) {
-  const swipe = useLearned("swipe"), map = useLearned("map"), turn = useLearned("turn");
+  const swipe = useLearned("swipe"), pinch = useLearned("pinch"), turn = useLearned("turn");
   if (!close || !isTouch()) return null;
-  const id = !swipe ? "swipe" : !map ? "map" : !turn ? "turn" : null;
+  const id = !swipe ? "swipe" : !pinch ? "pinch" : !turn ? "turn" : null;
   if (!id) return null;
   const h = HINTS[id];
-  /* The map hint sits under the map in the top corner; the others over the
-     bottom bar. */
-  const where = id === "map" ? "top-[118px] right-3" : "inset-x-0 bottom-24 mx-auto";
   return (
-    <div key={id} className={`tc-swipe-hint tc-panel pointer-events-none absolute ${where} flex w-max items-center gap-2 px-3 py-1.5 text-sm`} role="status">
+    <div key={id} className={`tc-swipe-hint tc-panel pointer-events-none absolute inset-x-0 bottom-24 mx-auto flex w-max items-center gap-2 px-3 py-1.5 text-sm`} role="status">
       <span className={`${h.hand} text-[var(--tc-gold-hi)]`} aria-hidden="true"><Glyph kind={id} /></span>
       {h.text}
     </div>
