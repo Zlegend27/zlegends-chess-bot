@@ -28,8 +28,11 @@ export const simplifierReady = MeshoptSimplifier.supported
   ? MeshoptSimplifier.ready.then(() => { simplifier = MeshoptSimplifier; }, () => {})
   : Promise.resolve();
 
-/* aFinish: roughness, metalness (or -1 for wood, which wears the grain),
-   varnish, and the varnish's own roughness. */
+/* aFinish: roughness, metalness (or -1 for wood, which wears the grain, and
+   -0.25 for a blade), varnish, and the varnish's own roughness. A blade is
+   half metal and gives off a little light of its own: lit from behind, as
+   the ones facing you are, it would be a black shape. */
+const BLADE = -0.25;
 const VERTEX = [
   ["#include <common>", "#include <common>\nattribute vec4 aFinish;\nvarying vec4 vFinish;"],
   ["#include <begin_vertex>", "#include <begin_vertex>\nvFinish = aFinish;"],
@@ -48,7 +51,8 @@ export class PieceMaterial extends THREE.MeshPhysicalMaterial {
     shader.fragmentShader = patch(shader.fragmentShader, [
       VARYING, GRAIN,
       ["#include <roughnessmap_fragment>", "float roughnessFactor = vFinish.x;"],
-      ["#include <metalnessmap_fragment>", "float metalnessFactor = max(vFinish.y, 0.0);"],
+      ["#include <metalnessmap_fragment>", "bool blade = vFinish.y < -0.1 && vFinish.y > -0.5;\nfloat metalnessFactor = blade ? 0.45 : max(vFinish.y, 0.0);"],
+      ["#include <emissivemap_fragment>", "if (blade) totalEmissiveRadiance += diffuseColor.rgb * 0.34;"],
       ["#include <lights_physical_fragment>", THREE.ShaderChunk.lights_physical_fragment
         .replace("material.clearcoat = clearcoat;", "material.clearcoat = vFinish.z;")
         .replace("material.clearcoatRoughness = clearcoatRoughness;", "material.clearcoatRoughness = vFinish.w;")],
@@ -86,7 +90,7 @@ export function canJoin(m, grain) {
 export function bakeFinish(geometry, m) {
   const n = geometry.attributes.position.count, old = m.vertexColors ? geometry.attributes.color : null;
   const colour = new Float32Array(n * 3), finish = new Int8Array(n * 4);
-  const f = [m.roughness, m.map ? -1 : m.metalness, m.clearcoat ?? 0, m.clearcoatRoughness ?? 0].map((v) => Math.round(v * 127));
+  const f = [m.roughness, m.map ? -1 : m.userData.blade ? BLADE : m.metalness, m.clearcoat ?? 0, m.clearcoatRoughness ?? 0].map((v) => Math.round(v * 127));
   for (let i = 0; i < n; i++) {
     colour[i * 3] = m.color.r * (old ? old.getX(i) : 1);
     colour[i * 3 + 1] = m.color.g * (old ? old.getY(i) : 1);

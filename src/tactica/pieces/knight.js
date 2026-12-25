@@ -216,7 +216,6 @@ export function buildKnight(colour = "white") {
     arm.hand.add(gauntlet);
     arm.hand.quaternion.fromArray(KREST_WRIST[side]).normalize();
   }
-  addShockwave(knight);
   return knight;
 }
 
@@ -229,7 +228,6 @@ const rawQTrack = (node, times, quats) =>
   new THREE.QuaternionKeyframeTrack(node + ".quaternion", times, quats.flat());
 const vTrack = (node, prop, times, vals) =>
   new THREE.VectorKeyframeTrack(node + "." + prop, times, vals.flat());
-const nTrack = (path, times, vals) => new THREE.NumberKeyframeTrack(path, times, vals);
 const add = (a, b) => a.map((v, i) => v + b[i]);
 
 /* Arm angles solved offline from where each fist should be and which way
@@ -238,22 +236,6 @@ const POSES = {"R":{"crouch":{"shoulder":[1.06,-0.4,-0.48],"elbow":-1.24,"wrist"
 
 /* Timing of the leap, in seconds. */
 export const LEAP = { turn: 0.25, crouch: 0.45, launch: 0.6, impact: 1.18, end: 1.9, height: 1.9 };
-
-/* Shockwave rings for the landing. They hang off the root (not the body)
-   so the body's squash does not flatten them. */
-export function addShockwave(knight) {
-  for (const [name, color, inner, outer] of [["shockwave", "#fff8e8", 0.34, 0.6], ["dust", "#b89a76", 0.3, 0.62]]) {
-    const ring = new THREE.Mesh(
-      new THREE.RingGeometry(inner, outer, 64),
-      new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide }),
-    );
-    ring.name = name;
-    ring.rotation.x = -Math.PI / 2;
-    ring.position.y = 0.02;
-    ring.scale.setScalar(0.001);
-    knight.add(ring);
-  }
-}
 
 /* idle, attack (leap onto the square at [dx, dz] and slam it) and return
    (hop back, for the preview). Target is in board units from the knight. */
@@ -305,25 +287,12 @@ export function knightClips([dx, dz] = [0, 2]) {
     ];
   };
 
-  /* Rings burst out from the landing spot. */
-  const wt = [0, L.impact - 0.01, L.impact, L.impact + 0.45, L.end];
-  const ringAt = [[tx * S, 0.02, tz * S], [tx * S, 0.02, tz * S], [tx * S, 0.02, tz * S], [tx * S, 0.02, tz * S], [tx * S, 0.02, tz * S]].map((p) => p.map((v) => v / S));
-  const rings = [
-    vTrack("shockwave", "position", wt, ringAt),
-    vTrack("shockwave", "scale", wt, [[0.001, 0.001, 0.001], [0.001, 0.001, 0.001], [0.6, 0.6, 0.6], [3.4, 3.4, 3.4], [3.4, 3.4, 3.4]]),
-    nTrack("shockwave.material.opacity", wt, [0, 0, 1, 0, 0]),
-    vTrack("dust", "position", wt, ringAt),
-    vTrack("dust", "scale", wt, [[0.001, 0.001, 0.001], [0.001, 0.001, 0.001], [0.8, 0.8, 0.8], [2.2, 2.2, 2.2], [2.2, 2.2, 2.2]]),
-    nTrack("dust.material.opacity", wt, [0, 0, 0.7, 0, 0]),
-  ];
-
   const attack = new THREE.AnimationClip("attack", L.end, [
     vTrack("body", "position", times, pos),
     qTrack("body", times, rot),
     vTrack("body", "scale", times, scl),
     ...arm("R", SR, ER),
     ...arm("L", SL, EL),
-    ...rings,
   ]);
 
   /* Preview only: hop back to the start square. */
