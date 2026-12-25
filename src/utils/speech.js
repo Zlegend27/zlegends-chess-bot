@@ -112,9 +112,8 @@ export function createSpeaker() {
     try { synth.speak(u); } catch { resolve(); }
   });
 
-  const speakOne = async (text) => {
-    if (!synth || !enabled) return;
-    const myToken = cancelToken;
+  const speakOne = async (text, myToken) => {
+    if (!synth || !enabled || myToken !== cancelToken) return;
     for (const chunk of chunkForSpeech(text)) {
       if (myToken !== cancelToken) return;
       await speakChunk(chunk);
@@ -129,7 +128,11 @@ export function createSpeaker() {
       /* .catch keeps one failed utterance from wedging every later one:
          without it, a rejected link in the chain makes every subsequent
          .then(() => speakOne(...)) silently skip forever. */
-      queue = queue.then(() => speakOne(text)).catch(() => {});
+      /* The token is taken now, not when its turn comes: a sentence still
+         waiting when the player cancels must not start up afterwards and
+         talk into the open microphone. */
+      const token = cancelToken;
+      queue = queue.then(() => speakOne(text, token)).catch(() => {});
       return queue;
     },
     cancel() {
@@ -154,59 +157,154 @@ export function createSpeaker() {
   };
 }
 
+/* How long to wait after the last word. "knight to…" gets time to finish;
+   words that already name a move don't. */
+const PAUSE_DONE = 900;
+const PAUSE_MORE = 2600;
+/* After asking the browser for its final answer, before using the words
+   it had so far. */
+const FINAL_WAIT = 900;
+/* No listen lasts longer than this. iPhones can otherwise stay on. */
+const LONGEST_LISTEN = 15000;
+
+/** All the results so far as one phrase, with the browser's other guesses
+ *  for the last part. Chrome on Android repeats the whole phrase in each
+ *  new result ("knight", "knight to f3"), so a repeat replaces the one
+ *  before it instead of being added on. */
+export function readResults(results) {
+  let before = "";
+  let last = "";
+  for (let i = 0; i < results.length; i++) {
+    const t = (results[i][0]?.transcript || "").trim();
+    if (!t) continue;
+    if (last && !t.toLowerCase().startsWith(last.toLowerCase())) before = `${before} ${last}`.trim();
+    last = t;
+  }
+  const lastResult = results[results.length - 1];
+  const guesses = [];
+  for (let i = 0; i < (lastResult?.length || 0); i++) {
+    const alt = lastResult[i];
+    const text = `${before} ${i === 0 ? last : (alt.transcript || "").trim()}`.trim();
+    if (text && !guesses.some((g) => g.text.toLowerCase() === text.toLowerCase())) guesses.push({ text, confidence: alt.confidence || 0 });
+  }
+  return guesses;
+}
+
 /** Speech recognition tuned for short move utterances: one phrase per
  *  session, caller restarts between turns (this is also what lets the
  *  conversation layer keep the mic off while TTS plays, so the bot
- *  doesn't hear itself). */
-export function createRecognizer({ onResult, onStart, onEnd, onError } = {}) {
+ *  doesn't hear itself).
+ *
+ *  onResult(text, confidence, guesses) fires once per listen, with every
+ *  guess the browser made; onInterim(text) as the words come in; isDone(text)
+ *  says the words so far are already a whole answer. */
+export function createRecognizer({ onResult, onInterim, onStart, onEnd, onError, isDone } = {}) {
   const Ctor = typeof window !== "undefined"
     ? (window.SpeechRecognition || window.webkitSpeechRecognition)
     : null;
   if (!Ctor) {
     return { supported: false, start() {}, stop() {}, get active() { return false; }, get blocked() { return false; } };
   }
-  const rec = new Ctor();
-  rec.lang = "en-US";
-  rec.continuous = false;
-  rec.interimResults = false;
-  rec.maxAlternatives = 1;
-
-  let active = false;
   /* Permission denials must stop the start/onend/restart loop dead —
      retrying a blocked mic spins forever and hides the problem. The
      caller is told once via onError and start() refuses until reset. */
   let blocked = false;
-  rec.onstart = () => { active = true; if (onStart) onStart(); };
-  rec.onresult = (e) => {
-    const alt = e.results[e.results.length - 1][0];
-    if (onResult) onResult(alt.transcript, alt.confidence);
-  };
-  rec.onend = () => { active = false; if (onEnd) onEnd(); };
-  rec.onerror = (e) => {
-    active = false;
-    if (e.error === "not-allowed" || e.error === "service-not-allowed") blocked = true;
-    /* "aborted" fires on every intentional stop()/abort() call -- pure
-       noise. "no-speech" (mic timed out hearing nothing) is passed
-       through instead of swallowed: silently doing nothing there is
-       exactly what makes a flaky mobile mic feel "wonky" -- the caller
-       can now tell the player to just try again. */
-    if (onError && e.error !== "aborted") onError(e.error);
+  let session = null;
+
+  /* Each listen gets its own recognizer. Reusing one meant a tap while the
+     last listen was still closing down threw an error, and nothing
+     happened. Events from an old listen are ignored. */
+  const begin = () => {
+    const rec = new Ctor();
+    rec.lang = "en-US";
+    rec.continuous = false;
+    rec.interimResults = true;
+    rec.maxAlternatives = 5;
+    const me = { rec, guesses: [], delivered: false, failed: false, timers: {} };
+    session = me;
+    const current = () => session === me;
+    const clear = () => { for (const t of Object.values(me.timers)) clearTimeout(t); me.timers = {}; };
+    const after = (name, ms, fn) => { clearTimeout(me.timers[name]); me.timers[name] = setTimeout(() => { if (current()) fn(); }, ms); };
+    const close = () => {
+      clear();
+      if (!current()) return;
+      session = null;
+      try { rec.abort(); } catch { /* already closed */ }
+      if (onEnd) onEnd();
+    };
+    const deliver = () => {
+      if (me.delivered || !me.guesses.length) return;
+      me.delivered = true;
+      const { guesses } = me;
+      close();
+      if (onResult) onResult(guesses[0].text, guesses[0].confidence, guesses);
+    };
+    /* Ask for the final answer (it comes with better guesses), and use
+       what's there if none comes: iPhones often never send one. */
+    const settle = () => {
+      try { rec.stop(); } catch { /* already stopping */ }
+      after("final", FINAL_WAIT, deliver);
+    };
+    rec.onstart = () => { if (current() && onStart) onStart(); };
+    rec.onresult = (e) => {
+      if (!current() || me.delivered) return;
+      const guesses = readResults(e.results);
+      if (!guesses.length) return;
+      me.guesses = guesses;
+      const last = e.results[e.results.length - 1];
+      /* Chrome on Android marks half-finished words final, with no score. */
+      if (last.isFinal && guesses[0].confidence > 0) { deliver(); return; }
+      if (onInterim) onInterim(guesses[0].text);
+      after("pause", last.isFinal || isDone?.(guesses[0].text) ? PAUSE_DONE : PAUSE_MORE, settle);
+    };
+    rec.onend = () => {
+      if (!current()) return;
+      if (me.guesses.length) { deliver(); return; }
+      close();
+      /* Ended without a word and without saying why. */
+      if (!me.failed && onError) onError("no-speech");
+    };
+    rec.onerror = (e) => {
+      if (!current() || e.error === "aborted") return;
+      /* The words so far still count if the browser gave up after them. */
+      if (e.error === "no-speech" && me.guesses.length) { deliver(); return; }
+      if (e.error === "not-allowed" || e.error === "service-not-allowed") blocked = true;
+      me.failed = true;
+      close();
+      if (onError) onError(e.error);
+    };
+    after("longest", LONGEST_LISTEN, () => (me.guesses.length ? settle() : (close(), onError?.("no-speech"))));
+    try { rec.start(); } catch { close(); if (onError) onError("start-failed"); }
   };
 
   return {
     supported: true,
     start() {
-      if (active || blocked) return;
-      try { rec.start(); } catch { /* already started */ }
+      if (session || blocked) return;
+      begin();
     },
+    /** Stops at once and forgets what was heard. */
     stop() {
-      try { rec.abort(); } catch { /* not running */ }
-      active = false;
+      const old = session;
+      if (!old) return;
+      session = null;
+      for (const t of Object.values(old.timers)) clearTimeout(t);
+      try { old.rec.abort(); } catch { /* not running */ }
+      if (onEnd) onEnd();
+    },
+    /** Done talking: use what was heard so far. */
+    finish() {
+      const now = session;
+      if (!now) return;
+      if (!now.guesses.length) { this.stop(); return; }
+      now.rec.stop?.();
+      clearTimeout(now.timers.pause);
+      now.timers.pause = setTimeout(() => { if (session === now) now.rec.onend?.(); }, FINAL_WAIT);
     },
     /** Clears a remembered permission block (e.g. after the user grants
      *  mic access and toggles the mic back on). */
     resetBlock() { blocked = false; },
-    get active() { return active; },
+    get active() { return !!session; },
     get blocked() { return blocked; },
   };
 }
