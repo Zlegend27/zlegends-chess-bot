@@ -7,6 +7,7 @@
    Runs before every build and dev server (see package.json), so each
    deploy carries a fresh calendar. The output is generated, not committed. */
 import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
+import { dailyPick } from "../src/utils/dailyPick.js";
 
 const DAYS = 120;
 const { puzzles } = JSON.parse(readFileSync(new URL("../src/utils/puzzles-lichess.json", import.meta.url), "utf8"));
@@ -14,7 +15,7 @@ const now = new Date();
 const today = Math.floor(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()) / 86400000);
 /* Start a day early so a visitor a few hours behind UTC midnight is covered. */
 const firstDay = today - 1;
-const days = Array.from({ length: DAYS }, (_, i) => puzzles[(firstDay + i) % puzzles.length]);
+const days = Array.from({ length: DAYS }, (_, i) => dailyPick(puzzles, firstDay + i));
 
 mkdirSync(new URL("../src/data/", import.meta.url), { recursive: true });
 writeFileSync(new URL("../src/data/dailyCalendar.json", import.meta.url), JSON.stringify({ firstDay, poolSize: puzzles.length, days }));

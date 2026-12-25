@@ -1,6 +1,6 @@
 import { describe, test, expect } from "vitest";
 import { existsSync, readFileSync } from "node:fs";
-import { BUCKETS, bucketOf, bucketsNear, lightRow, expandPuzzle } from "./puzzlePool";
+import { BUCKETS, SETS, bucketOf, bucketsNear, lightRow, expandPuzzle } from "./puzzlePool";
 import { maxPliesFor, phasesForFloor, ratingFor } from "./binRun";
 import { createEngine } from "../engine/chessEngine";
 import { judgePuzzleMove } from "../utils/puzzleSession";
@@ -44,26 +44,37 @@ describe("a puzzle from the pool", () => {
 /* The real files, once the import has been run. */
 const dir = new URL("../../public/tactica-puzzles/", import.meta.url);
 describe.runIf(existsSync(new URL("400.json", dir)))("the imported files", () => {
-  const load = (bucket) => JSON.parse(readFileSync(new URL(`${bucket}.json`, dir), "utf8"));
+  const load = (bucket, set = "") => JSON.parse(readFileSync(new URL(`${bucket}${set}.json`, dir), "utf8"));
 
   test("every file is full, in its rating range, with both colours and long puzzles", () => {
-    for (const bucket of BUCKETS) {
-      const rows = load(bucket).map(lightRow);
+    for (const bucket of BUCKETS) for (const set of SETS) {
+      const rows = load(bucket, set).map(lightRow);
       expect(rows.length).toBeGreaterThanOrEqual(1200);
       expect(rows.every((r) => bucketOf(r.rating) === bucket)).toBe(true);
-      expect(new Set(rows.map((r) => r.id)).size).toBe(rows.length);
       for (const side of [1, -1]) {
         expect(rows.filter((r) => r.side === side).length).toBeGreaterThan(500);
-        /* Long puzzles barely exist under 700; boss floors start at 950. */
-        if (bucket >= 700) expect(rows.filter((r) => r.side === side && r.plies >= 7).length).toBeGreaterThan(200);
+        /* Long puzzles barely exist under 800; boss floors start at 950. */
+        if (bucket >= 700) expect(rows.filter((r) => r.side === side && r.plies >= 7).length).toBeGreaterThan(bucket === 700 ? 120 : 200);
       }
+    }
+  });
+
+  test("no puzzle is in two files, and nearly every one has a theme", () => {
+    const all = BUCKETS.flatMap((b) => SETS.flatMap((set) => load(b, set)));
+    expect(new Set(all.map((r) => r[0])).size).toBe(all.length);
+    expect(all.filter((r) => r[4]).length / all.length).toBeGreaterThan(0.8);
+  });
+
+  test("there are plenty of very easy ones, for Puzzle Rush's start", () => {
+    for (const set of SETS) for (const low of [400, 500, 600]) {
+      expect(load(400, set).filter((r) => r[1] >= low && r[1] < low + 100).length).toBeGreaterThan(200);
     }
   });
 
   /* What a floor really serves: pickPuzzle takes any short enough puzzle
      within 150 of the target, and the pool thins out towards 400. */
   test("floor 1 serves easy puzzles, enough for both colours, and floors 2 to 5 climb gently", () => {
-    const rows = [400, 700].flatMap(load).map(lightRow);
+    const rows = [400, 700].flatMap((b) => load(b)).map(lightRow);
     const served = (floor, phase) => rows.filter((r) => r.plies <= maxPliesFor(floor) && Math.abs(r.rating - ratingFor(floor, phase)) <= 150);
     const average = (floor) => {
       const phases = Array.from({ length: phasesForFloor(floor) }, (_, phase) => served(floor, phase));
@@ -80,8 +91,8 @@ describe.runIf(existsSync(new URL("400.json", dir)))("the imported files", () =>
 
   test("a sample of every file plays through as a real puzzle", () => {
     const eng = createEngine();
-    for (const bucket of BUCKETS) {
-      const rows = load(bucket);
+    for (const bucket of BUCKETS) for (const set of SETS) {
+      const rows = load(bucket, set);
       for (let i = 0; i < rows.length; i += 25) {
         const p = expandPuzzle(lightRow(rows[i]));
         expect(p, rows[i][0]).not.toBeNull();

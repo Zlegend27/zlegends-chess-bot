@@ -2,8 +2,8 @@ import { useEffect, useState } from "react";
 import PageGuide from "./PageGuide";
 import StarField from "./StarField";
 import BackLink from "./BackLink";
-import { fetchLeaderboard, fetchRunLeaderboard, LOAD_FAILED, TACTICA_RUSH_SECONDS } from "../utils/leaderboard";
-import { RUSH_DURATIONS } from "../utils/rushDurations";
+import { PERIODS, periodStart, fetchLeaderboard, fetchRunLeaderboard, LOAD_FAILED, TACTICA_RUSH_SECONDS } from "../utils/leaderboard";
+import { DEFAULT_RUSH_SECONDS, RUSH_DURATIONS } from "../utils/rushDurations";
 import { getUiTheme } from "../utils/uiTheme";
 import { overlayOpen } from "../utils/routes";
 
@@ -30,9 +30,10 @@ const BOARDS = [
  *  AppNav.jsx) instead of the raw inline `style={{...}}` this page
  *  started with -- .rows/.btn/.pv are the older hand-CSS pattern used
  *  elsewhere for modals, which this page isn't. */
-export default function LeaderboardPage({ initialDuration = 60, initialBoard = "rush", onBack, sweetheart }) {
+export default function LeaderboardPage({ initialDuration = DEFAULT_RUSH_SECONDS, initialBoard = "rush", onBack, sweetheart }) {
   const [board, setBoard] = useState(initialBoard);
   const [duration, setDuration] = useState(initialDuration);
+  const [period, setPeriod] = useState("all");
   const [rows, setRows] = useState(null);
   /* Bumped by "Try again" to fetch the same board once more. */
   const [attempt, setAttempt] = useState(0);
@@ -42,9 +43,9 @@ export default function LeaderboardPage({ initialDuration = 60, initialBoard = "
   useEffect(() => {
     setRows(null);
     let current = true;
-    (board === "run" ? fetchRunLeaderboard(10) : fetchLeaderboard(board === "tactica" ? TACTICA_RUSH_SECONDS : duration, 10, board)).then((r) => { if (current) setRows(r); });
+    (board === "run" ? fetchRunLeaderboard(10, periodStart(period)) : fetchLeaderboard(board === "tactica" ? TACTICA_RUSH_SECONDS : duration, 10, board, periodStart(period))).then((r) => { if (current) setRows(r); });
     return () => { current = false; };
-  }, [duration, board, attempt]);
+  }, [duration, board, period, attempt]);
 
   useEffect(() => {
     const onKeyDown = (e) => { if (e.key === "Escape" && !overlayOpen()) onBack(); };
@@ -81,6 +82,12 @@ export default function LeaderboardPage({ initialDuration = 60, initialBoard = "
         ))}
       </div>}
 
+      <div className="speedPick mt-3 w-full max-w-md" role="radiogroup" aria-label="Scores from">
+        {PERIODS.map((p) => (
+          <button key={p.id} type="button" role="radio" aria-checked={period === p.id} className={"speedOption" + (period === p.id ? " on" : "")} onClick={() => setPeriod(p.id)}>{p.label}</button>
+        ))}
+      </div>
+
       <div className={`mt-4 w-full max-w-md overflow-hidden rounded-2xl border ${T.cardBorder} ${T.panelBg} backdrop-blur-sm`}>
         {rows === null ? (
           <div className={"px-4 py-6 text-center text-sm " + T.dimText}>Loading…</div>
@@ -97,7 +104,7 @@ export default function LeaderboardPage({ initialDuration = 60, initialBoard = "
             <svg width="34" height="34" viewBox="0 0 24 24" fill="currentColor" className={T.mutedIcon} aria-hidden="true">
               <path d="M7 4V2h10v2h4v3c0 2.21-1.79 4-4 4h-.08A6.007 6.007 0 0 1 13 15.92V18h3v2H8v-2h3v-2.08A6.007 6.007 0 0 1 7.08 9H7c-2.21 0-4-1.79-4-4V4h4zm-2 2v1c0 1.1.9 2 2 2V6H5zm12 0v3c1.1 0 2-.9 2-2V6h-2z" />
             </svg>
-            <p className={"text-sm " + T.dimText}>No scores yet here. Be the first!</p>
+            <p className={"text-sm " + T.dimText}>{period === "day" ? "No scores yet today. Be the first!" : period === "week" ? "No scores yet this week. Be the first!" : "No scores yet here. Be the first!"}</p>
           </div>
         ) : (
           <div className={"divide-y " + T.divide}>

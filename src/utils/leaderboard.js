@@ -6,6 +6,17 @@ import { cleanName } from "./cleanName";
    Puzzle Rush, "tactica" is Puzzle Rush Tactica (always three minutes). */
 export const TACTICA_RUSH_SECONDS = 180;
 
+/** The leaderboards' time spans. */
+export const PERIODS = [{ id: "day", label: "Today" }, { id: "week", label: "This week" }, { id: "all", label: "All time" }];
+
+/** When a span began, as an ISO date: today from the player's own midnight,
+ *  this week from their Monday. Null for all time. */
+export function periodStart(period, now = new Date()) {
+  if (period !== "day" && period !== "week") return null;
+  const back = period === "week" ? (now.getDay() + 6) % 7 : 0;
+  return new Date(now.getFullYear(), now.getMonth(), now.getDate() - back).toISOString();
+}
+
 /** Best-effort submit, mirroring gameHistory.js's saveGame -- never
  *  throws, never blocks the "rush over" screen from showing immediately.
  *  One row per completed run rather than "best score only" so the table
@@ -29,7 +40,7 @@ export async function submitRushScore({ duration, solved, displayName, mode = "r
   }
 }
 
-/** Top N players for one Rush duration, best solved count first (earliest
+/** Top N players for one Rush duration (`since`: only scores from then on), best solved count first (earliest
  *  achiever breaks ties). Every run is stored as its own row, so this
  *  fetches a deeper slice and keeps only each player's best run --
  *  otherwise one person's ten attempts could fill the whole board.
@@ -43,15 +54,16 @@ export async function submitRushScore({ duration, solved, displayName, mode = "r
  *  say so instead of "no scores yet". The library's own retries are off:
  *  they kept "Loading…" up for over 20 seconds before the Try again button. */
 export const LOAD_FAILED = "failed";
-export async function fetchLeaderboard(duration, limit = 10, mode = "rush") {
+export async function fetchLeaderboard(duration, limit = 10, mode = "rush", since = null) {
   const supabase = await getSupabase();
   if (!supabase) return [];
   try {
     const top = (table, key, byMode) => {
-      const q = supabase
+      let q = supabase
         .from(table)
         .select(key + ", display_name, solved, created_at")
         .eq("duration_seconds", duration);
+      if (since) q = q.gte("created_at", since);
       return (byMode ? q.eq("mode", mode) : q)
         .order("solved", { ascending: false })
         .order("created_at", { ascending: true })
@@ -102,13 +114,15 @@ export async function submitRunScore({ score, floor, won = false, hard = false, 
 /** The top Chess Run players: best score first, then the furthest
  *  floor, then whoever got there first; one row per player (their best).
  *  LOAD_FAILED when it couldn't be fetched (or before 010 has been run). */
-export async function fetchRunLeaderboard(limit = 10) {
+export async function fetchRunLeaderboard(limit = 10, since = null) {
   const supabase = await getSupabase();
   if (!supabase) return [];
   try {
-    const { data, error } = await supabase
+    let query = supabase
       .from("run_leaderboard")
-      .select("player_key, display_name, score, floor, won, hard, created_at")
+      .select("player_key, display_name, score, floor, won, hard, created_at");
+    if (since) query = query.gte("created_at", since);
+    const { data, error } = await query
       .order("score", { ascending: false })
       .order("floor", { ascending: false })
       .order("created_at", { ascending: true })

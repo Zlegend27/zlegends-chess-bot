@@ -3,9 +3,11 @@ import SubPage from "./SubPage";
 import OpeningTabs from "./openings/OpeningTabs";
 
 import { DIFFICULTIES, LEVELS_BY_STRENGTH } from "../utils/difficulties";
-import { RUSH_DURATIONS } from "../utils/rushDurations";
+import { DEFAULT_RUSH_SECONDS, RUSH_DURATIONS } from "../utils/rushDurations";
 import { OPENINGS } from "../utils/openings";
 import { loadSetting, saveSetting } from "../utils/storage";
+import { weakThemes } from "../utils/puzzleRank";
+import { themeName } from "../utils/puzzleThemes";
 import { checkFen } from "../utils/fenCheck";
 
 /* The "Starting position" choice that shows the FEN box. */
@@ -14,7 +16,7 @@ const PASTE = "__paste";
 /* The feature pages one level below a section: Openings, Watch Bots, Ranked
    and Puzzle Rush. Loaded only when one of them is showing (see App.jsx).
    Everything they read or do comes in as a prop. */
-export default function ModePages({ rank, rankLoading, startRankPuzzle, siteView, openLeaderboard, rushBestMap, spectateFen = "", setSpectateFen, spectateSpeed = "normal", setSpectateSpeed, setSiteView, setSpectateBlackIdx, setSpectateOpeningId, setSpectateWhiteIdx, spectateBlackIdx, spectateOpeningId, spectateWhiteIdx, startOpening, startRush, startSpectate, onCourses, sweetheart, onResumeGame = null }) {
+export default function ModePages({ rushLoading = false, rank, rankLoading, startRankPuzzle, siteView, openLeaderboard, rushBestMap, spectateFen = "", setSpectateFen, spectateSpeed = "normal", setSpectateSpeed, setSiteView, setSpectateBlackIdx, setSpectateOpeningId, setSpectateWhiteIdx, spectateBlackIdx, spectateOpeningId, spectateWhiteIdx, startOpening, startRush, startSpectate, onCourses, sweetheart, onResumeGame = null }) {
   /* Watch Bots: a pasted position's error, shown under the box. */
   const [fenError, setFenError] = useState(null);
   if (siteView === "openings") {
@@ -101,7 +103,7 @@ export default function ModePages({ rank, rankLoading, startRankPuzzle, siteView
 
   if (siteView === "ranked") return <PuzzleRankStart {...{ setSiteView, rank, rankLoading, startRankPuzzle, sweetheart, onResumeGame }} />;
 
-  if (siteView === "rush") return <RushStart {...{ setSiteView, startRush, openLeaderboard, rushBestMap, sweetheart, onResumeGame }} />;
+  if (siteView === "rush") return <RushStart {...{ rushLoading, setSiteView, startRush, openLeaderboard, rushBestMap, sweetheart, onResumeGame }} />;
   return null;
 }
 
@@ -109,6 +111,7 @@ export default function ModePages({ rank, rankLoading, startRankPuzzle, siteView
    and Start. The Puzzles tab starts a puzzle straight away; this is where
    a link or a search result lands. */
 function PuzzleRankStart({ setSiteView, rank, rankLoading, startRankPuzzle, sweetheart, onResumeGame = null }) {
+  const weak = weakThemes(rank);
   const recent = rank.history.slice(-12);
   const pct = rank.played ? Math.round((100 * rank.solved) / rank.played) : 0;
   return (
@@ -124,7 +127,8 @@ function PuzzleRankStart({ setSiteView, rank, rankLoading, startRankPuzzle, swee
           {recent.map((h, i) => <span key={i} className={h.ok ? "ok" : "miss"} title={`${h.ok ? "Solved" : "Missed"} · ${h.d >= 0 ? "+" : ""}${h.d}`}>{h.d >= 0 ? "+" : "−"}{Math.abs(h.d)}</span>)}
         </div>
       )}
-      <p className="rushIntro">Puzzles picked at your level. You get one try: solve it to gain rating, miss (or leave before answering) and you lose some. Quick solves earn the most; a slow solve earns less. It starts easy and moves fast at first, so you climb to your real level in a few dozen puzzles.</p>
+      {weak.length > 0 && <p className="rushIntro">You miss these most: {weak.map((t) => `${themeName(t.code)} (${t.solved} of ${t.tried} solved)`).join(", ")}.</p>}
+      <p className="rushIntro">You get one try at each puzzle: solve it to gain rating, miss (or leave before answering) and you lose some. Every solve in a row makes the next one harder. Take your time: only right or wrong counts.</p>
       <button type="button" className="btn gold" style={{ width: "100%" }} onClick={startRankPuzzle} disabled={rankLoading}>{rankLoading ? "Finding a puzzle…" : rank.played ? "Keep climbing" : "Start"}</button>
     </SubPage>
   );
@@ -133,16 +137,16 @@ function PuzzleRankStart({ setSiteView, rank, rankLoading, startRankPuzzle, swee
 /* Puzzle Rush's start: pick a time (each shows your best), then Start.
    The leaderboard is a quiet link. Same look as the rest of the site
    (2026-11-24 redesign: the shattered-heart theme is gone). */
-function RushStart({ setSiteView, startRush, openLeaderboard, rushBestMap = {}, sweetheart, onResumeGame = null }) {
+function RushStart({ rushLoading, setSiteView, startRush, openLeaderboard, rushBestMap = {}, sweetheart, onResumeGame = null }) {
   const [pick, setPick] = useState(() => {
-    const saved = loadSetting("rushLastDuration", 60);
-    return RUSH_DURATIONS.some((d) => d.seconds === saved) ? saved : 60;
+    const saved = loadSetting("rushLastDuration", DEFAULT_RUSH_SECONDS);
+    return RUSH_DURATIONS.some((d) => d.seconds === saved) ? saved : DEFAULT_RUSH_SECONDS;
   });
   const choose = (seconds) => { setPick(seconds); saveSetting("rushLastDuration", seconds); };
   return (
     <SubPage onBack={() => setSiteView("puzzlesHome")} sweetheart={sweetheart} liveGame={onResumeGame}>
       <h1 className="pageTitle">Puzzle Rush</h1>
-      <p className="rushIntro">Solve as many puzzles as you can before the clock runs out. They get harder as you go, and three misses end the run.</p>
+      <p className="rushIntro">Solve as many puzzles as you can before the clock runs out. They start easy and get harder with every solve. Three misses end the run.</p>
       <div className="rushPick" role="radiogroup" aria-label="Time">
         {RUSH_DURATIONS.map((d) => {
           const best = rushBestMap[d.seconds == null ? "none" : String(d.seconds)] || 0;
@@ -155,8 +159,8 @@ function RushStart({ setSiteView, startRush, openLeaderboard, rushBestMap = {}, 
           );
         })}
       </div>
-      <button type="button" className="btn gold" style={{ width: "100%" }} onClick={() => startRush(pick)}>Start</button>
-      <button type="button" className="rushTextLink" onClick={() => openLeaderboard(pick ?? 60)}>See the leaderboard</button>
+      <button type="button" className="btn gold" style={{ width: "100%" }} onClick={() => startRush(pick)} disabled={rushLoading}>{rushLoading ? "Getting puzzles…" : "Start"}</button>
+      <button type="button" className="rushTextLink" onClick={() => openLeaderboard(pick ?? DEFAULT_RUSH_SECONDS)}>See the leaderboard</button>
     </SubPage>
   );
 }
