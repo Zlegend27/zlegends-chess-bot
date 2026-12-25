@@ -143,7 +143,7 @@ export default function MenuScreen({ onPick, onExit, onOpening, blitzBest, sweet
 
   return (
     <div ref={rootRef} className="tc-front" data-page={page}>
-      <canvas key={"canvas" + epoch} ref={canvasRef} className="pointer-events-none absolute inset-0 block size-full" aria-hidden="true" />
+      <div key={"canvas" + epoch} ref={canvasRef} className="pointer-events-none absolute inset-0 block size-full" aria-hidden="true" />
       <div className="tc-front-shade" aria-hidden="true" />
       <h1 ref={titleRef} className="tc-logo" aria-label="Chess Tactica"><span>Chess</span><b>Tactica</b></h1>
       {page !== "modes" && (

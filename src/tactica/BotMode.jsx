@@ -147,6 +147,8 @@ export default function BotMode({ pieceImgSrc, sweetheart, onExit, self = false 
   const myTurn = stage === "playing" && eng.getSide() === mover && !thinking;
   const friends = stage === "playing" ? friendlySquares(eng, mover) : [];
   const selected = friends[Math.min(selectedIdx, friends.length - 1)];
+  const selectedRef = useRef(null);
+  selectedRef.current = selected;
   const legal = myTurn ? eng.legalMoves() : [];
   const movesFrom = legal.filter((m) => sqOf(mFrom(m)) === selected);
   const targets = [...new Set(movesFrom.map((m) => sqOf(mTo(m))))];
@@ -188,6 +190,7 @@ export default function BotMode({ pieceImgSrc, sweetheart, onExit, self = false 
       },
       onTap: (sq) => tapRef.current(sq),
       onDoubleTap: (sq) => doubleTapRef.current(sq),
+      onPinch: (way, nearest) => pinchRef.current(way, nearest),
       onSwipe: (dir) => cycleRef.current(dir),
       onDragStart: (sq) => dragStartRef.current(sq),
       onDrop: (sq) => dropRef.current(sq),
@@ -280,9 +283,16 @@ export default function BotMode({ pieceImgSrc, sweetheart, onExit, self = false 
     if (!move) { setThinking(false); return; }
     busyRef.current = true;
     setBusy(true);
+    /* The character you were on stays the one you're on (they are counted
+       across the board, so losing another one moved the view to a stranger).
+       If it was the one taken, the whole board is shown. */
+    const mine = selectedRef.current;
     try {
       const san = await animate(move, true);
       if (game !== gameIdRef.current) return;
+      const still = friendlySquares(eng, eng.getSide()).indexOf(mine);
+      setSelectedIdx(Math.max(0, still));
+      if (still < 0) setView("board");
       const next = [...list, san];
       setMoveList(next);
       if (!checkOver()) remember(next);
@@ -520,7 +530,19 @@ export default function BotMode({ pieceImgSrc, sweetheart, onExit, self = false 
     if (sq != null && targets.includes(sq) && !busyRef.current) { play(sq); return true; }
     return false;
   };
-  const toggleView = () => { if (!busy) setView((v) => (v === "board" ? "close" : "board")); };
+  /* A pinch (or the mouse wheel): out to the whole board, in to the character
+     nearest the fingers. During a move it waits for the move, like the map. */
+  const pinchRef = useRef(null);
+  pinchRef.current = (way, nearest) => {
+    if (stage !== "playing") return;
+    if (way === "out") { if (view !== "board") { setChosen(null); setView("board"); } return; }
+    const idx = view === "board" ? friends.indexOf(nearest(friends)) : -1;
+    if (idx < 0) return;
+    setChosen(null);
+    setSelectedIdx(idx);
+    setView("close");
+  };
+  const toggleView = () => { setView((v) => (v === "board" ? "close" : "board")); };
   const squareName = (sq) => `${"abcdefgh"[sq % 8]}${((sq / 8) | 0) + 1}`;
   const pieceName = (sq) => ["", "Pawn", "Knight", "Bishop", "Rook", "Queen", "King"][Math.abs(eng.pieceAt(sq))] + ` on ${squareName(sq)}`;
   const isAttack = chosen != null && captures.includes(chosen);
@@ -535,7 +557,7 @@ export default function BotMode({ pieceImgSrc, sweetheart, onExit, self = false 
 
   return (
     <div className="tc-stage relative mx-auto w-full max-w-[480px] overflow-hidden" style={{ height: "calc(100dvh - var(--headerH))" }}>
-      <canvas key={"canvas" + epoch} ref={canvasRef} className="absolute inset-0 block size-full touch-none" />
+      <div key={"canvas" + epoch} ref={canvasRef} className="absolute inset-0 block size-full touch-none" />
       <LearnHints close={stage === "playing" && view === "close" && !busy && !thinking} />
 
       {stage === "playing" && (

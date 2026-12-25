@@ -18,6 +18,7 @@ import TacticaLoading, { useVeil } from "./TacticaLoading";
 import OpeningFilm from "./opening/OpeningFilm";
 import { loadStory, saveStory, afterOpening } from "./story";
 import { unlock, play, setFlies } from "./sound";
+import { dropRenderer } from "./stageRenderer";
 import "./tactica.css";
 
 /* Chess Tactica: a menu over the bin, and the modes it opens. Everything
@@ -101,7 +102,8 @@ function TacticaPageInner({ pieceImgSrc, sweetheart, player, start = null, onExi
   useEffect(() => { if (screen !== "menu") track("tactica_mode", { mode: screen }); }, [screen]);
   useEffect(() => {
     setFlies(true);
-    return () => setFlies(false);
+    /* The screen on show hands its 3D view back just after this. */
+    return () => { setFlies(false); setTimeout(dropRenderer, 0); };
   }, []);
 
   /* Every touch unlocks sound; buttons make their own sound as they sink. */
