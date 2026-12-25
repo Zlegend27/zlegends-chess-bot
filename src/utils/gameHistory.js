@@ -145,6 +145,7 @@ export function summarizeGame(row) {
     playerColor: row.player_color === -1 ? -1 : 1,
     outcome,
     reason: row.result_reason || "",
+    endedAt: when.getTime(),
     /* The year only when it isn't this one. */
     date: when.toLocaleDateString(undefined, when.getFullYear() === new Date().getFullYear() ? { day: "numeric", month: "short" } : { day: "numeric", month: "short", year: "numeric" }),
     pgn: row.pgn,

@@ -34,7 +34,7 @@ function Privacy({ T }) {
       </Section>
       <Section title="If you make an account" T={T}>
         <p className="m-0">You can log in with Google, Discord or an email code. We then keep your email address, the name and profile picture that Google or Discord share, the name and look you choose on your profile, your games, scores and ratings, and your Blind Chess Trainer and Chess Tactica progress. Anything you did on this browser before logging in is moved onto your account.</p>
-        <p className="m-0">Your account also keeps the reviews you save in Game Review (the game, its players&apos; names and every move&apos;s grade; the newest 300). Reviews of games from your own Chess.com account save by themselves. You can remove any of them on your profile.</p>
+        <p className="m-0">Your account also keeps the reviews you save in Game Review (the game, its players&apos; names and every move&apos;s grade; the newest 300). Reviews of games you play here and of games from your own Chess.com account save by themselves. You can remove any of them under Saved in Game Review.</p>
       </Section>
       <Section title="If you say which Chess.com player you are" T={T}>
         <p className="m-0">Connecting a Chess.com username keeps that username and the link to its public picture in your browser and, once you log in, on your account. Only you see them. If you prove the account is yours, our database reads its public Chess.com profile once to find the code we gave you; after that, other players can see that picture if you use it. Disconnect takes all of it away again.</p>

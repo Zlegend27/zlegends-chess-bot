@@ -26,6 +26,11 @@ describe("saved reviews", () => {
     expect(row({ playedAt: 1700000001000 }).game_key).not.toBe(row().game_key);
   });
 
+  test("a game played here is one saved game, from its own board or from Game History", () => {
+    const here = { site: "zlegend", opponent: "Rank Bot" };
+    expect(row({ ...here, playedAt: 1700000001000 }).game_key).toBe(row({ ...here, playedAt: 1700000009000 }).game_key);
+  });
+
   test("a saved review comes back as it was, even after a trip through JSON", () => {
     const back = restoreGrades(JSON.parse(JSON.stringify(row())), moves);
     expect(back.grades).toEqual(grades);
