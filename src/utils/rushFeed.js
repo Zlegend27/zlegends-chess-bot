@@ -6,18 +6,20 @@
 import { poolNear, rowById, expandPuzzle, mySet } from "../tactica/puzzlePool";
 import { loadSetting, saveSetting } from "./storage";
 
-const START = 400, STEP = 40;
-/* From here on, solves are coming easily: climb a little faster. */
-const STEEPER_AT = 20, STEEP_STEP = 55, TOP = 2750;
+/* Steeper since 2026-12-25 (owner's call: +40 a solve felt slow; a 21-solve
+   run only reached 1200). 1000 after 10 solves, 1600 after 20, 2200 after 30,
+   then gentler, since every step up there is a big one. */
+const START = 400, STEP = 60;
+const GENTLER_AT = 30, GENTLE_STEP = 40, TOP = 2750;
 const SEEN_KEY = "rushSeen", SEEN_KEEP = 1200;
 
 /** The rating to aim for after `solved` solves this run. */
 export const rushRating = (solved) =>
-  Math.min(TOP, START + STEP * Math.min(solved, STEEPER_AT) + STEEP_STEP * Math.max(0, solved - STEEPER_AT));
+  Math.min(TOP, START + STEP * Math.min(solved, GENTLER_AT) + GENTLE_STEP * Math.max(0, solved - GENTLER_AT));
 
 /** The longest puzzle to serve, in half-moves: one or two moves early on,
  *  so the first ones go quickly. */
-export const rushMaxPlies = (solved) => (solved < 10 ? 3 : solved < 25 ? 5 : Infinity);
+export const rushMaxPlies = (solved) => (solved < 7 ? 3 : solved < 17 ? 5 : Infinity);
 
 const pliesOf = (p) => p.plies ?? p.moves.length;
 
