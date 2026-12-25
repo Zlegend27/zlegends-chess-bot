@@ -17,7 +17,7 @@ const SHAPE_MS = 620, DROP_MS = 380, DROP_FROM = 3.2;
 /* One for every shape, kept (never disposed: see scene.setMarks). */
 const shade = new THREE.MeshStandardMaterial({ color: "#120a08", roughness: 0.55, metalness: 0.1 });
 
-export function duelStage(canvas, { sweetheart, onLost }) {
+export function duelStage(host, { sweetheart, onLost }) {
   let rivals = [], state = "empty", at = 0, timer = null;
   const still = !!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
 
@@ -45,7 +45,7 @@ export function duelStage(canvas, { sweetheart, onLost }) {
       });
     }
   };
-  const stage = menuStage(canvas, dressTrashBin, {
+  const stage = menuStage(host, dressTrashBin, {
     sweetheart, onLost, lineUp: CAST, size: { width: 2.45, height: 1.95, middle: 0.76 }, glances: false,
     onCast: (cast) => { rivals = cast.slice(1); apply(); },
   });

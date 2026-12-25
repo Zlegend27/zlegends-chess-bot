@@ -37,18 +37,16 @@ const MAX_PIXELS = 3e6;
  *  of its middle) stand another cast there instead: the 1v1 lobby's two
  *  champions (duelStage.js). `glances` off and they keep facing their way;
  *  `onCast(entries)` hears when they have stepped in. */
-export function menuStage(canvas, dressWorld, { sweetheart, onLost, lineUp = LINE_UP, size = { width: WIDTH, height: HEIGHT, middle: MIDDLE }, glances = true, onCast = null }) {
-  const scene = new TacticaScene(canvas, {
+export function menuStage(host, dressWorld, { sweetheart, onLost, lineUp = LINE_UP, size = { width: WIDTH, height: HEIGHT, middle: MIDDLE }, glances = true, onCast = null }) {
+  const scene = new TacticaScene(host, {
     onLost,
+    later: true,
     flipped: false,
     colors: {
       light: SET_BOARD.light, dark: SET_BOARD.dark, background: sweetheart ? "#FFF2F6" : "#060507",
       highlight: "#3EE7F5", target: "#F5D93E", attack: "#F05348", select: "#3EE7F5",
     },
   });
-  /* The loading screen lifts at the first picture with characters in it, so
-     they step in once the world's pictures have arrived (or after 2 s). */
-  clearTimeout(scene.frameTimer);
   const world = dressWorld(scene);
   scene.everyFrame.push((dt) => world.update(dt));
 
@@ -63,9 +61,9 @@ export function menuStage(canvas, dressWorld, { sweetheart, onLost, lineUp = LIN
   };
 
   /** Puts the line-up in the middle of `free` ({ left, top, right, bottom }
-   *  in page pixels inside the canvas): the part the menu leaves open. */
+   *  in page pixels inside the view): the part the menu leaves open. */
   const frame = (free) => {
-    const w = canvas.parentElement.clientWidth, h = canvas.parentElement.clientHeight;
+    const w = host.parentElement.clientWidth, h = host.parentElement.clientHeight;
     if (!w || !h || !live) return;
     const wide = free.left > 0;
     scene.fov = wide ? 40 : 54;
@@ -121,6 +119,8 @@ export function menuStage(canvas, dressWorld, { sweetheart, onLost, lineUp = LIN
       cast.push({ entry, x, home, goal: home, hold: 0, hop: 1 });
     }
     onCast?.(cast);
+    /* The loading screen lifts at the first picture, with them in it. */
+    scene.open({ quick: true });
   });
 
   return { scene, world, frame, dispose() { live = false; world.dispose?.(); scene.dispose(); } };

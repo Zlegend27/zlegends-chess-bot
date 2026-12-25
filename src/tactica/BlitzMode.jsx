@@ -151,6 +151,7 @@ export default function BlitzMode({ sweetheart, best, onBest, displayName, onExi
     const scene = new TacticaScene(canvasRef.current, {
       onLost,
       flipped: false,
+      turns: false,
       colors: {
         light: SET_BOARD.light, dark: SET_BOARD.dark, background: "#0E0620",
         highlight: "#3EE7F5", target: "#F5D93E", attack: "#F05348", select: "#3EE7F5",
@@ -380,7 +381,7 @@ export default function BlitzMode({ sweetheart, best, onBest, displayName, onExi
   const toMove = side === 1 ? "White" : "Black";
   return (
     <div className="tc-stage relative mx-auto w-full max-w-[480px] overflow-hidden" style={{ height: "calc(100dvh - var(--headerH))" }}>
-      <canvas key={"canvas" + epoch} ref={canvasRef} className="absolute inset-0 block size-full touch-none" />
+      <div key={"canvas" + epoch} ref={canvasRef} className="absolute inset-0 block size-full touch-none" />
       {promoting != null && phase === "playing" && (
         <PromotionPicker onPick={(piece) => play(promoting, piece)} onCancel={() => setPromoting(null)} />
       )}

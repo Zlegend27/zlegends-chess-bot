@@ -227,6 +227,7 @@ function VersusGame({ supabase, me, match, signedIn, sweetheart, pieceImgSrc, on
       },
       onTap: (sq) => tapRef.current(sq),
       onDoubleTap: (sq) => doubleTapRef.current(sq),
+      onPinch: (way, nearest) => pinchRef.current(way, nearest),
       onSwipe: (dir) => cycleRef.current(dir),
       onDragStart: (sq) => dragStartRef.current(sq),
       onDrop: (sq) => dropRef.current(sq),
@@ -267,6 +268,10 @@ function VersusGame({ supabase, me, match, signedIn, sweetheart, pieceImgSrc, on
     const theirs = Math.sign(shown.pieceAt(sqOf(mFrom(move)))) !== myColor;
     animatingRef.current = true;
     sceneRef.current?.setMarks({});
+    /* The character you were on, or the one you move: the view stays with it
+       (they are counted across the board, so losing another one moved it to
+       a stranger). If it is taken, the whole board is shown. */
+    const mine = theirs ? selected : sqOf(mTo(move));
     (async () => {
       const from = sqOf(mFrom(move)), to = sqOf(mTo(move));
       const captured = shown.pieceAt(to) !== EMPTY ? to : null;
@@ -287,8 +292,9 @@ function VersusGame({ supabase, me, match, signedIn, sweetheart, pieceImgSrc, on
         try { await sceneRef.current?.kingScare(kingSquare(shown), to, { quick: captured != null }); } finally { animatingRef.current = false; }
         if (!aliveRef.current) return;
       }
-      const stillHere = friendlySquares(shown, myColor).indexOf(to);
-      if (!theirs) setSelectedIdx((i) => (stillHere >= 0 ? stillHere : Math.min(i, friendlySquares(shown, myColor).length - 1)));
+      const still = friendlySquares(shown, myColor).indexOf(mine);
+      setSelectedIdx(Math.max(0, still));
+      if (still < 0) setView("board");
       setShownPly((n) => n + 1);
     })();
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -404,7 +410,19 @@ function VersusGame({ supabase, me, match, signedIn, sweetheart, pieceImgSrc, on
     if (sq != null && targets.includes(sq)) { play(sq); return true; }
     return false;
   };
-  const toggleView = () => { if (!busy) setView((v) => (v === "board" ? "close" : "board")); };
+  /* A pinch (or the mouse wheel): out to the whole board, in to the character
+     nearest the fingers. During a move it waits for the move, like the map. */
+  const pinchRef = useRef(null);
+  pinchRef.current = (way, nearest) => {
+    if (over) return;
+    if (way === "out") { if (view !== "board") { setChosen(null); setView("board"); } return; }
+    const idx = view === "board" ? friends.indexOf(nearest(friends)) : -1;
+    if (idx < 0) return;
+    setChosen(null);
+    setSelectedIdx(idx);
+    setView("close");
+  };
+  const toggleView = () => { setView((v) => (v === "board" ? "close" : "board")); };
 
   const squareName = (sq) => `${"abcdefgh"[sq % 8]}${((sq / 8) | 0) + 1}`;
   const pieceName = (sq) => ["", "Pawn", "Knight", "Bishop", "Rook", "Queen", "King"][Math.abs(shown.pieceAt(sq))] + ` on ${squareName(sq)}`;
@@ -428,7 +446,7 @@ function VersusGame({ supabase, me, match, signedIn, sweetheart, pieceImgSrc, on
 
   return (
     <div className="tc-duel" data-over={over || undefined}>
-      <canvas key={"canvas" + epoch} ref={canvasRef} className="absolute inset-0 block size-full touch-none" />
+      <div key={"canvas" + epoch} ref={canvasRef} className="absolute inset-0 block size-full touch-none" />
       <LearnHints close={!over && myTurn && view === "close"} />
 
       {!reviewing && !over && (
