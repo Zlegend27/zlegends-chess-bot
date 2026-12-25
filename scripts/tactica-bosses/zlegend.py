@@ -1,6 +1,6 @@
 """Zlegend2700, who watches over Puzzle Rush: after his own drawings (public/bot-happy.webp and
 bot-angry.webp). Flame of green hair, red domino mask, one gold eye, a wall of teeth, pink jacket,
-melon-slice pauldrons, a ray gun in each hand and a torn green cape. He has two mouths, a grin and
+melon-slice pauldrons, a torn green cape, and one ray gun (Ajiza's call; the drawings show two). He has two mouths, a grin and
 gritted teeth, each on its own bone; the game shows one at a time. They are made out in front of him
 (APART), so neither is baked onto his face or the other, and the game puts them back (sets/zlegend.js)."""
 from kit import *
@@ -77,19 +77,27 @@ def build(b):
     def hand(p, n, h, c):
         q = lo(p); k = ramp(-fingers(q), -.004, -.002) * ramp(-q[:, 1], -.002, .004); a, o = glove(p, n, h, c); return mix(a, skin(p, n, h, c)[0], k), rough(p, .5)
     b.piece("fist", fist, H - .62, H + .62, 640, hand, "hand*", both=True, v=.018)
-    # Ray guns: a fat green pod, a big cyan window on its outer side, a rod and ring at the muzzle.
-    up = np.cross(ax, [1, 0, 0]); up = unit(up if up[1] > 0 else -up); mz = unit(np.array(ax) * .15 + up); gx = unit(np.array([.62, 0, .78]) - mz * (mz @ np.array([.62, 0, .78]))); G = np.stack([gx, mz, np.cross(gx, mz)], 1).astype(F); g0 = H + ax * .22 + mz * .10
-    gl = lambda p: (p - g0.astype(F)) @ G; at = lambda v: g0 + G @ np.array(v, float)
-    def gun(name, f, tris, paint, v=.02, lo_=(-.7, -.4, -.7), hi_=(.7, 2.3, .7)):
-        K = np.array([at((x, y, z)) for x in (lo_[0], hi_[0]) for y in (lo_[1], hi_[1]) for z in (lo_[2], hi_[2])]); b.piece(name, lambda p: f(gl(p)), K.min(0), K.max(0), tris, paint, "hand*", v=v, both=True)
-    pod = lambda q: smin(ell(q, (0, .72, 0), (.36, .60, .42)), cone(q, (0, 1.1, 0), (0, 1.38, 0), .20, .11), .15)
+    # His ray gun, in his left hand only, held like a pistol: a fat green body with a cyan window on
+    # each side, a ringed barrel, a trigger in its guard, and the grip down through his fist.
+    # Its own axes: x to the side, y along the barrel, z up. The game needs mz, gx and the muzzle.
+    top = ax; mz = unit(fd - top * (fd @ top)); gx = np.cross(mz, top); G = np.stack([gx, mz, top], 1).astype(F); g0 = H + top * .62; big = 1.22
+    gl = lambda p: (p - g0.astype(F)) @ G / big; at = lambda v: g0 + G @ np.array(v, float) * big
+    print("GUN barrel", mz.round(3), "side", gx.round(3), "muzzle", at((0, 2.05, 0)).round(3), flush=True)
+    def gun(name, f, tris, paint, v=.02, lo_=(-.6, -.9, -.7), hi_=(.6, 2.3, .7)):
+        K = np.array([at((x, y, z)) for x in (lo_[0], hi_[0]) for y in (lo_[1], hi_[1]) for z in (lo_[2], hi_[2])]); b.piece(name, lambda p: f(gl(p)) * big, K.min(0), K.max(0), tris, paint, "handL", v=v)
     lime = lambda p, n, h, c: (shade(p, n, c, "#2f8f2a", "#6fdc3c", "#dcffa0", "#0f4018"), rough(p, .25))
-    gun("pod", lambda q: smax(pod(q), -ell(q, (.42, .70, 0), (.20, .44, .30)), .03), 420, lime)
-    gun("glass", lambda q: ell(q, (.24, .70, 0), (.17, .38, .25)), 150, lambda p, n, h, c: (mix(mix(flat(p, "#1fa8e0"), flat(p, "#7cfff1"), ramp(gl(p)[:, 1], .4, 1.0)), flat(p, "#ffffff"), ramp(-np.hypot(gl(p)[:, 1] - .86, gl(p)[:, 2] + .08), -.10, -.05)), (np.full(len(p), .45), .08, None)))
-    gun("lensrim", lambda q: np.maximum(np.abs(ell(q * A(0, 1, 1), (0, .70, 0), (1, .42, .28))) - .035, np.abs(q[:, 0] - .30) - .06), 240, lime, v=.018)
-    gun("rod", lambda q: np.minimum(cone(q, (0, 1.3, 0), (0, 1.78, 0), .05, .045), np.minimum(torus(q, (0, 1.36, 0), .12, .045), torus(q, (0, 1.52, 0), .09, .04))), 200, goldc, v=.018)
-    gun("muzzle", lambda q: torus(q, (0, 1.90, 0), .125, .055, tuple(G.T @ np.array([0, .3, 1]))), 130, lambda p, n, h, c: (flat(p, "#ff7a3a"), (np.full(len(p), .8), .3, None)), v=.016)
-    b.piece("grip", lambda p: cone(p, H - ax * .34, H + ax * .34, .085, .10), H - .6, H + .6, 90, lime, "hand*", both=True, v=.02)
+    shell = lambda q: smin(smin(ell(q, (0, .18, .04), (.31, .72, .36)), cone(q, (0, .7, .04), (0, 1.0, .04), .22, .16), .12), cone(q, (0, -.42, .04), (0, -.72, .06), .16, .07), .10)
+    gun("body", lambda q: smax(shell(q), -ell(mir(q), (.36, .22, .06), (.16, .40, .21)), .03), 560, lime)
+    gun("fin", lambda q: smax(np.abs(q[:, 0]) - .045, np.maximum(ell(q * A(0, 1, 1), (0, -.10, .34), (1, .46, .26)), .2 - q[:, 2]), .03), 140, goldc)
+    gun("glass", lambda q: ell(mir(q), (.19, .22, .06), (.13, .35, .17)), 220, lambda p, n, h, c: (mix(mix(flat(p, "#1fa8e0"), flat(p, "#7cfff1"), ramp(gl(p)[:, 1], -.1, .5)), flat(p, "#ffffff"), ramp(-np.hypot(gl(p)[:, 1] - .36, gl(p)[:, 2] - .13), -.09, -.05)), (np.full(len(p), .45), .08, None)))
+    gun("barrel", lambda q: cone(q, (0, .9, .04), (0, 1.78, .04), .125, .095), 160, lime)
+    gun("rings", lambda q: np.minimum.reduce([smax(np.hypot(q[:, 0], q[:, 2] - .04) - r, np.abs(q[:, 1] - y) - .045, .03) for y, r in ((1.04, .27), (1.26, .23), (1.48, .19))]), 420, goldc, v=.018)
+    gun("muzzle", lambda q: smin(torus(q, (0, 1.86, .04), .125, .062, (0, 1, 0)), sph(q, (0, 1.82, .04), .085), .02), 170, lambda p, n, h, c: (flat(p, "#ff7a3a"), (np.full(len(p), .8), .3, None)), v=.016)
+    gun("sight", lambda q: np.minimum(cone(q, (0, 1.48, .2), (0, 1.48, .34), .035, .03), sph(q, (0, 1.48, .36), .05)), 70, goldc, v=.016)
+    gun("guard", lambda q: smax(torus(q, (0, .24, -.36), .185, .036, (1, 0, 0)), q[:, 2] + .16, .02), 150, goldc, v=.016)
+    gun("trigger", lambda q: path(q, [(0, .20, -.22), (0, .25, -.34), (0, .20, -.44)], [.04, .035, .025], .01), 50, goldc, v=.014)
+    gun("grip", lambda q: cone(q, (0, -.02, -.2), (0, -.02, -.98), .13, .12), 120, wine, lo_=(-.4, -.4, -1.4), hi_=(.4, .4, .1))
+    gun("butt", lambda q: ell(q, (0, -.03, -1.02), (.16, .18, .08)), 80, goldc, lo_=(-.4, -.4, -1.4), hi_=(.4, .4, -.7))
 
     # ---------- Pauldrons: a slice of melon on each shoulder, its tip flung up ----------
     pc = np.array((1.42, 6.42, 0)); u = unit((.90, .44, 0)); vv = np.array((-u[1], u[0], 0)); P = np.stack([u, vv, [0, 0, 1]], 1).astype(F); pl = lambda p: (p - pc.astype(F)) @ P
