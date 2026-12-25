@@ -9,9 +9,9 @@ import { getUiTheme } from "../utils/uiTheme";
 import { BAD_NAME, nameIsClean } from "../utils/cleanName";
 import { fetchAccountStats } from "../utils/gameImport";
 import { isSameName, provenPictures, removeProof } from "../utils/chesscomLink";
-import { fetchSavedReviews, removeSavedReview, reviewSummary } from "../utils/savedReviews";
+import { SavedGameRow } from "./SavedGames";
+import { fetchSavedReviews, reviewSummary } from "../utils/savedReviews";
 
-const OUTCOME = { win: "Won", loss: "Lost", draw: "Draw" };
 const NEWEST = 3;
 /* Where the account's photo comes from, for its label. */
 const photoName = (url) => (/googleusercontent\.com/.test(url) ? "Google" : /discord(app)?\.com/.test(url) ? "Discord" : "Photo");
@@ -24,7 +24,7 @@ const photoName = (url) => (/googleusercontent\.com/.test(url) ? "Google" : /dis
    until you prove the account is yours. */
 export default function ProfilePage({
   userId, profile, account, link, onLink, rating, puzzleRank, streak, displayName, playerName, onSaveName,
-  avatar, onSaveAvatar, onEditAvatar, onOpenReview, onPractice, onReview, onYourGames, onPuzzleRank, onBack, onSignIn, onSignOut,
+  avatar, onSaveAvatar, onEditAvatar, onOpenReview, onPractice, onReview, onAllSaved, onYourGames, onPuzzleRank, onBack, onSignIn, onSignOut,
   unsaved, onRetrySave, sweetheart,
 }) {
   const T = getUiTheme(sweetheart);
@@ -88,21 +88,13 @@ export default function ProfilePage({
   };
   useEffect(() => { if (userId) loadReviews(); else setReviews(null); }, [userId]);
   const summary = useMemo(() => reviewSummary(reviews ?? []), [reviews]);
-  const [all, setAll] = useState(false);
-  const [removing, setRemoving] = useState(null); // the review awaiting a second tap
   const [opening, setOpening] = useState(false);
-  const remove = async (id) => {
-    if (removing !== id) { setRemoving(id); return; }
-    setRemoving(null);
-    if (await removeSavedReview(id)) setReviews((list) => list.filter((r) => r.id !== id));
-    else setReviewError("Couldn't remove that review. Try again in a moment.");
-  };
   const openWith = async (action) => {
     setOpening(true);
     setReviewError(null);
     const r = await action();
     setOpening(false);
-    if (r && !r.ok) setReviewError("Couldn't open that review. Try again in a moment.");
+    if (r && !r.ok) setReviewError("Couldn't open that game. Try again in a moment.");
   };
 
   const [accountOpen, setAccountOpen] = useState(false);
@@ -218,24 +210,12 @@ export default function ProfilePage({
           )}
           <div className="mt-1 flex flex-col">
             <div className="flex items-baseline justify-between gap-2">
-              <h2 className={"m-0 " + label}>Saved reviews</h2>
-              {reviews?.length > NEWEST && <button type="button" className={textButton} aria-expanded={all} onClick={() => setAll(!all)}>{all ? "Show fewer" : `See all ${reviews.length}`}</button>}
+              <h2 className={"m-0 " + label}>Saved games</h2>
+              {reviews?.length > NEWEST && <button type="button" className={textButton} onClick={onAllSaved}>See all {reviews.length}</button>}
             </div>
             {reviewError && <p role="alert" className="pasteError m-0 mt-2 text-sm">{reviewError} {!reviews && <button type="button" className={textButton} onClick={loadReviews}>Try again</button>}</p>}
             {!reviews && !reviewError && <p className={"m-0 mt-2 text-sm " + T.dimText} role="status">Loading…</p>}
-            {(all ? reviews : reviews?.slice(0, NEWEST))?.map((r) => (
-              <div key={r.id} className="recentRow" style={{ padding: 0 }}>
-                <button type="button" className={`flex min-h-[52px] min-w-0 flex-1 cursor-pointer items-center justify-between gap-2.5 border-0 bg-transparent p-0 text-left font-[inherit] ${T.ink} focus-visible:outline-none focus-visible:ring-2 ${T.ring}`} disabled={opening} onClick={() => openWith(() => onOpenReview(r.id))}>
-                  <span className="min-w-0"><b>vs {r.opponent}</b>{r.accuracy != null && <span className="recentMeta"> · {r.accuracy}% accuracy</span>}</span>
-                  {r.outcome && <span className={"recentOutcome " + r.outcome}>{OUTCOME[r.outcome]}</span>}
-                </button>
-                {all && (
-                  <button type="button" onClick={() => remove(r.id)} aria-label={removing === r.id ? `Remove the review against ${r.opponent} for good` : `Remove the review against ${r.opponent}`} className={`min-h-11 min-w-11 cursor-pointer border-0 bg-transparent text-sm font-bold ${removing === r.id ? "" : T.dimText}`} style={removing === r.id ? { color: "var(--magenta)" } : undefined}>
-                    {removing === r.id ? "Remove?" : "✕"}
-                  </button>
-                )}
-              </div>
-            ))}
+            {reviews?.slice(0, NEWEST).map((r) => <SavedGameRow key={r.id} game={r} disabled={opening} onOpen={(id) => openWith(() => onOpenReview(id))} T={T} />)}
             {reviews?.length === 0 && (
               <div className="mt-2 flex flex-col gap-3">
                 <p className={"m-0 text-sm " + T.dimText}>None yet. Review a game of yours and it&apos;s kept here.</p>

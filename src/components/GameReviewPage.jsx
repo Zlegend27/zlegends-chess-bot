@@ -8,6 +8,7 @@ import { loadSetting, saveSetting } from "../utils/storage";
 import { parsePgnHeaders } from "../utils/pgn";
 import { SITES, cleanUsername, parseGameLink, fetchChessComGames, fetchLichessGames, fetchLichessGame, findChessComGame, fetchAccountStats, fetchSpeedGames, fetchChessComPlayer } from "../utils/gameImport";
 import AccountAvatar from "./AccountAvatar";
+import SavedGames from "./SavedGames";
 import { isNotMe, isSameName, rememberNotMe, safePicture } from "../utils/chesscomLink";
 import { GameRow } from "./GameHistoryPage";
 
@@ -24,6 +25,7 @@ const TABS = [
   { id: "lichess", label: "Lichess" },
   { id: "zlegend", label: "Zlegend2700" },
   { id: "paste", label: "Paste" },
+  { id: "saved", label: "Saved" },
 ];
 const FETCH = { chesscom: fetchChessComGames, lichess: fetchLichessGames };
 
@@ -225,8 +227,9 @@ function StatsCard({ account, games, rating, site, name, T }) {
  *  the loader's result, so a problem can be shown here where the player is
  *  looking. On success App.jsx moves to the board. A Chess.com player found
  *  by name shows with their picture and is asked "Is this you?" once;
- *  `link` is the answer so far and `onLink` saves it. */
-export default function GameReviewPage({ onBack, sweetheart, onReview, onImport, onOpenSaved, onHistory, hasLiveGame, rating, link, onLink }) {
+ *  `link` is the answer so far and `onLink` saves it. The Saved tab lists the
+ *  reviewed games kept on the account, from all of those (`onOpenKept`). */
+export default function GameReviewPage({ onBack, sweetheart, onReview, onImport, onOpenSaved, onHistory, hasLiveGame, rating, link, onLink, userId, onOpenKept, onSignIn }) {
   const T = getUiTheme(sweetheart);
   const [tab, setTab] = useState(() => { const t = loadSetting("reviewSource", "chesscom"); return TABS.some((x) => x.id === t) ? t : "chesscom"; });
   const [names, setNames] = useState(() => ({ chesscom: loadSetting("reviewUser_chesscom", ""), lichess: loadSetting("reviewUser_lichess", "") }));
@@ -374,7 +377,7 @@ export default function GameReviewPage({ onBack, sweetheart, onReview, onImport,
       <h1 className="sr-only">Game Review</h1>
 
       <div className={`flex flex-col gap-3 ${card}`}>
-        <div className="flex gap-1.5" role="tablist" aria-label="Where the game is from">
+        <div className="flex gap-0.5 min-[400px]:gap-1" role="tablist" aria-label="Where the game is from">
           {TABS.map((t) => (
             <button
               key={t.id}
@@ -382,7 +385,7 @@ export default function GameReviewPage({ onBack, sweetheart, onReview, onImport,
               role="tab"
               aria-selected={t.id === tab}
               onClick={() => setTab(t.id)}
-              className={`inline-flex min-h-11 flex-1 items-center justify-center rounded-lg border-0 px-1 py-1.5 text-[11px] font-bold transition-colors min-[360px]:px-2 min-[360px]:text-xs focus-visible:outline-none focus-visible:ring-2 ${T.ring} ${
+              className={`inline-flex min-h-11 flex-auto items-center justify-center rounded-lg border-0 px-0.5 py-1.5 text-[11px] font-bold transition-colors min-[400px]:px-1.5 min-[400px]:text-xs focus-visible:outline-none focus-visible:ring-2 ${T.ring} ${
                 t.id === tab
                   ? (sweetheart ? "bg-sh-lteal/15 text-sh-lteal" : "bg-cyan/12 text-cyan")
                   : `bg-transparent ${T.dimText} ${T.hoverInk}`
@@ -453,6 +456,11 @@ export default function GameReviewPage({ onBack, sweetheart, onReview, onImport,
                 )}
               </div>
             )}
+          </>
+        ) : tab === "saved" ? (
+          <>
+            <h2 className={"m-0 text-base font-bold " + T.ink}>Saved games</h2>
+            <SavedGames userId={userId} onOpen={onOpenKept} onSignIn={onSignIn} T={T} />
           </>
         ) : tab === "zlegend" ? (
           <>
