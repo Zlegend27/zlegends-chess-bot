@@ -1,3 +1,4 @@
+import { fetchInTime } from "./fetchInTime";
 import { isIosHomeScreenApp } from "./authHandoff";
 
 const url = import.meta.env.VITE_SUPABASE_URL;
@@ -15,6 +16,7 @@ export function getSupabase() {
   if (!clientPromise) {
     clientPromise = import("@supabase/supabase-js").then(({ createClient }) => createClient(url, anonKey, {
       auth: { flowType: isIosHomeScreenApp() ? "pkce" : "implicit" },
+      global: { fetch: fetchInTime },
     }));
   }
   return clientPromise;
