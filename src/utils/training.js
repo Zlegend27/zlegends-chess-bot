@@ -1,9 +1,8 @@
-/* The training that takes the Daily Puzzle's place on Puzzles once a player
-   has a chess report: five puzzles a day on what their games say they keep
-   getting wrong. Up to two are positions from their own games, where one
-   move was clearly right and they played another; the rest are puzzles on
-   the same themes at their level. Solving all five counts for the daily
-   streak. Kept with the report it comes from: on this device, and on
+/* Your training, on Learn, for players with a chess report: five puzzles a
+   day on what their games say they keep getting wrong. Up to two are
+   positions from their own games, where one move was clearly right and they
+   played another; the rest are puzzles on the same themes at their level.
+   What Zlegend2700 says about each is in teach.js. Kept with the report it comes from: on this device, and on
    the account when signed in (progressSync.js). */
 import { createEngine } from "../engine/chessEngine.js";
 import { FINDINGS } from "./chessReport.js";
@@ -55,7 +54,7 @@ export function ownPuzzles(saved, solved, count = OWN) {
     }
     if (!ok || moveBySan(eng, s.best) === undefined) continue;
     used.add(g.id);
-    out.push({ id, rating: null, fen: eng.fen(), moves: [s.best], before, lead, training: { from: g.opponent } });
+    out.push({ id, rating: null, fen: eng.fen(), moves: [s.best], before, lead, training: { from: g.opponent, played: moves[s.i], kind: s.k, tactic: s.t } });
   }
   return out;
 }
@@ -130,4 +129,12 @@ export function afterPuzzle(t, id, { solved, firstTry = true }) {
     level: puzzle.rating == null ? t.level : clamp(t.level + (firstTry ? 25 : -40)),
     solved: puzzle.rating == null ? [...t.solved, id].slice(-SEEN_KEEP) : t.solved,
   };
+}
+
+/** The line under Your training's name on Learn. */
+export function trainingNote({ finding, solved, of, done, misses }) {
+  if (done && !misses) return "Done for today.";
+  if (solved && !done) return `${solved} of ${of} solved today.`;
+  if (finding && !done) return `Five puzzles for ${FINDINGS[finding.id].fix}.`;
+  return misses ? `${misses === 1 ? "One puzzle" : `${misses} puzzles`} to get back.` : "Puzzles picked from your own games.";
 }

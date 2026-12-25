@@ -4,6 +4,7 @@
 import { createEngine, MATE } from "../engine/chessEngine.js";
 import { stockfishAnalyze } from "../engine/stockfishEngine.js";
 import { explainLine, materialText } from "./explainLine.js";
+import { outlook } from "./explainMove.js";
 
 const isMate = (s) => Math.abs(s) > MATE - 2000;
 const THINK_MS = 600;
@@ -26,6 +27,31 @@ export function whyText({ after, san, pv, score }) {
   if (score >= 100) return `${them} answers ${reply} and has the better position.`;
   if (score > -150) return `${them} answers ${reply} and holds on. There was much more to win.`;
   return `${san} is still good for you, but there was something much stronger.`;
+}
+
+/** What a good move gets, when that can't be seen from the move alone:
+ *  the same look at the best answer, from the side of who played it. */
+export async function whyRight(fen, uci) {
+  const eng = createEngine();
+  eng.loadFen(fen);
+  const move = eng.moveFromUci(uci);
+  if (!move) return "";
+  const san = eng.sanOf(move);
+  eng.make(move);
+  if (!eng.legalMoves().length) return "";
+  const { lines } = await stockfishAnalyze(eng.fen(), { moveTimeMs: THINK_MS });
+  const best = lines[0];
+  return best?.pv?.length ? rightText({ fen, uci, san, pv: best.pv, score: -best.score }) : "";
+}
+
+/** Its sentence. `pv`: their best line after the move; `score`: how it
+ *  stands for the player, in centipawns. */
+export function rightText({ fen, uci, san, pv, score }) {
+  if (isMate(score) && score > 0) return `${san} forces checkmate.`;
+  const { steps, delta } = explainLine(fen, [uci, ...pv], 6);
+  const gain = fen.split(" ")[1] === "w" ? delta : -delta;
+  if (gain >= 1 && score >= 100) return `Even after their best answer, ${steps[1].san}, you come out ${materialText(gain)} ahead.`;
+  return `${san} leaves you ${{ winning: "winning", better: "with the better position", worse: "a little worse, but still in it", losing: "with the best chance you had" }[outlook(score)] ?? "about equal"}.`;
 }
 
 /** Works it out for the move `uci` played in `fen`. Resolves to { text,

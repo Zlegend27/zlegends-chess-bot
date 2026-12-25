@@ -65,13 +65,14 @@ export function viewForPath(path) {
 
 /** Which menu item to light up. A puzzle or a reviewed game runs on the Play
  *  screen, but as far as the player knows they're still in that section. */
-export function sectionForView({ siteView, rushMode, activePuzzle, pastedGame }) {
+export function sectionForView({ siteView, rushMode, activePuzzle, pastedGame, training }) {
   if (["puzzlesHome", "daily", "leaderboard", "ranked", "rush"].includes(siteView)) return "puzzles";
   if (siteView === "lessons" || siteView === "openings" || siteView === "blind" || siteView === "guides") return "learn";
   if (siteView === "review") return "review";
   if (siteView === "home") return "home";
   if (["profile", "avatar", "history", "privacy", "terms", "accessibility"].includes(siteView)) return "";
   if (["playHub", "watch", "tactica", "lobby", "practice"].includes(siteView)) return "play";
+  if (activePuzzle && training) return "learn";
   if (rushMode || activePuzzle) return "puzzles";
   return pastedGame ? "review" : "play";
 }

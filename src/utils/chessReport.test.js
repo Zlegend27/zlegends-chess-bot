@@ -104,7 +104,7 @@ describe("training", () => {
   it("turns a mistake with one right answer into a puzzle", () => {
     const [p, ...rest] = ownPuzzles(saved([slip("hung", { i: 6, only: true, best: "c3" }), slip("hung", { i: 4, best: "Bb5" })]), []);
     expect(rest).toEqual([]);
-    expect(p).toMatchObject({ id: "own:g:6", moves: ["c3"], lead: "c6d4", training: { from: "Sam" } });
+    expect(p).toMatchObject({ id: "own:g:6", moves: ["c3"], lead: "c6d4", training: { from: "Sam", played: "Nxe5", kind: "hung", tactic: "" } });
     expect(ownPuzzles(saved([slip("hung", { i: 6, only: true, best: "c3" })]), ["own:g:6"])).toEqual([]);
   });
   it("picks unseen puzzles on the theme, near the level", () => {

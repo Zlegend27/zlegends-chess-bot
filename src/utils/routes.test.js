@@ -36,6 +36,7 @@ describe("the highlighted menu item", () => {
     expect(sectionForView({ siteView: "play" })).toBe("play");
     expect(sectionForView({ siteView: "play", rushMode: true })).toBe("puzzles");
     expect(sectionForView({ siteView: "play", activePuzzle: {} })).toBe("puzzles");
+    expect(sectionForView({ siteView: "play", activePuzzle: {}, training: true })).toBe("learn");
     expect(sectionForView({ siteView: "play", pastedGame: true })).toBe("review");
   });
 });
