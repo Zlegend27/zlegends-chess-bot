@@ -130,8 +130,11 @@ for x, y in ((-.098, .118), (.098, .118), (0, -.165), (0, .15)): ball(p, (x, y, 
 
 # ---------- Knight: a mace head for each fist ----------
 p = W["gauntlet"] = Part("knight_gauntlet")
+BIG, CUFF, LIFT = 1.6, 1.28, .018     # the fist and its ball are oversized, on a cuff that still fits the arm
 lathe(p, [(.034, .008), (.037, .03), (.041, .06), (.05, .09), (.0525, .094), (.05, .098), (.044, .092), (.036, .06)], "steel", seg=16, raw=True)
 ring(p, .0495, .091, .011, .009, "trim", seg=16, n=5); ring(p, .0385, .045, .009, .011, "team", seg=16, n=5)
+p.v = [(x * CUFF, y * CUFF + LIFT, z * CUFF) for x, y, z in p.v]
+fist = len(p.v)
 ball(p, (0, 0, 0), .05, "steel", 14, 8, (1.05, .92, 1.1))
 C, r = np.array([0, -.1, 0]), .074
 ball(p, C, r, "iron", 18, 10)
@@ -146,6 +149,7 @@ for d in dirs:
         lathe(p, [(.031, -.008), (.033, .006), (.026, .012)], "trim", seg=8, raw=True)
         lathe(p, [(.0255, .008), (.0135, .045), (0, .082)], "edge", seg=6, raw=True)
     turned_to(p, d, C + d * (r - .004), spike)
+p.v[fist:] = [(x * BIG, y * BIG, z * BIG) for x, y, z in p.v[fist:]]
 
 # ---------- Bishop: a long curved blade ----------
 p = W["katana"] = Part("bishop_katana")

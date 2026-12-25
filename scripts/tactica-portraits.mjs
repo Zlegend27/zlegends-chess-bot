@@ -15,7 +15,7 @@ const site = process.argv[2] ?? "http://localhost:5173";
 const out = new URL("../public/tactica/portraits/", import.meta.url);
 /* How each one is framed: the height looked at, how much is shown, and how far it is turned. */
 const SHOTS = {
-  pawn: [1, 0.72, 1.0, 0.28], knight: [2, 0.92, 1.12, 0.62], bishop: [3, 1.0, 1.12, 0.25],
+  pawn: [1, 0.72, 1.0, 0.28], knight: [2, 0.88, 1.38, 0.5], bishop: [3, 1.0, 1.12, 0.25],
   rook: [4, 0.86, 1.05, 0.28], queen: [5, 1.04, 1.05, 0.28], king: [6, 1.14, 1.05, 0.25],
   "versus-white": [6, 0.92, 1.5, 0.5, true, 640], "versus-black": [6, 0.92, 1.5, -0.5, false, 640],
 };
