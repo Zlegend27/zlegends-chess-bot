@@ -833,6 +833,10 @@ export default function ZlegendsBot() {
      background), and a run finishes exactly once. */
   const rushDeadlineRef = useRef(0);
   const rushFinishedRef = useRef(false);
+  /* A Rush puzzle just missed, with the next one about to come in: its board
+     takes no more moves. A second quick move there used to count as another
+     miss, or as a solve. */
+  const rushMissRef = useRef(false);
   /* Set while attempting a puzzle from the heartbreak screen's missed-
      puzzle stepper -- distinct from a normal Daily/Ranked attempt (its own
      Retry/Analyze/Exit control row) and distinct from live Rush (rushMode/
@@ -2129,6 +2133,7 @@ export default function ZlegendsBot() {
     maybeSaveAbandonedGame();
     maybeCountAbandonedRankGame();
     clearTimeout(puzzleTimeoutRef.current);
+    rushMissRef.current = false;
     /* Puzzles from the larger pool (Puzzle Rank) carry the opponent's move
        that set them up: it's shown as the last move, as on Chess.com. */
     let leadMove = null;
@@ -2516,6 +2521,7 @@ export default function ZlegendsBot() {
        looked at are for exploring: a move there is not another try (it
        used to add mistakes, solves and new puzzles after the run). */
     if (analyzing && ((rushMode && rushFinishedRef.current) || missedAttemptRef.current)) { analysisMove(m); return; }
+    if (rushMode && rushMissRef.current) { setSelected(-1); setTargets([]); return; }
     const verdict = judgePuzzleMove(eng, activePuzzle, moveListRef.current, m);
     const attemptedSan = verdict.san;
     if (!verdict.ok) {
@@ -2531,6 +2537,7 @@ export default function ZlegendsBot() {
       /* Practising a missed puzzle isn't the run: no mistake counted, no
          new Rush puzzle, just try again. */
       if (rushMode && !missedAttemptRef.current) {
+        rushMissRef.current = true;
         rushMistakesRef.current += 1;
         setRushMistakes(rushMistakesRef.current);
         rushMissedRef.current = [...rushMissedRef.current, activePuzzle];
