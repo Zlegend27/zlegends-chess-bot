@@ -5,7 +5,7 @@ import { moveBySan } from "../utils/chessMoves";
 import { clockText, UNRATED_ELO } from "../utils/lobby";
 import PlayerSprite from "../components/PlayerSprite";
 import { useLobby, useLobbyMe } from "../pvp/useLobby";
-import { usePvpMatch } from "../pvp/usePvpMatch";
+import { usePvpMatch, calledOff } from "../pvp/usePvpMatch";
 import { TacticaScene } from "./scene";
 import { dressTrashBin } from "./sets/trashBin";
 import { BrassButton, MapButton, MenuButton, PromotionPicker, useViewSource, LearnHints, useLostRebuild, useBackLayer, useHeldTap, SettingsPlank, InGameSettings } from "./ui";
@@ -326,7 +326,7 @@ function VersusGame({ supabase, me, match, signedIn, sweetheart, pieceImgSrc, on
       if (!aliveRef.current) return;
       setVerdict(true);
       sceneRef.current?.showBoard();
-      if (result.reason !== "Aborted") sting(result.winner === myColor ? "win" : result.winner ? "lose" : "draw");
+      if (!calledOff(result)) sting(result.winner === myColor ? "win" : result.winner ? "lose" : "draw");
       if (result.winner === myColor) sceneRef.current?.celebrate(friendlySquares(shown, myColor));
     })();
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -527,8 +527,8 @@ function VersusGame({ supabase, me, match, signedIn, sweetheart, pieceImgSrc, on
 
       {over && verdict && !reviewing && (
         <div className="tc-verdict" data-result={won ? "won" : lost ? "lost" : "even"}>
-          <h2>{result.reason === "Aborted" ? "Aborted" : won ? "Victory" : lost ? "Defeat" : "Draw"}</h2>
-          {result.reason !== "Aborted" && (
+          <h2>{calledOff(result) ? result.reason : won ? "Victory" : lost ? "Defeat" : "Draw"}</h2>
+          {!calledOff(result) && (
             <p className="tc-verdict-how">
               {won ? `You beat ${opponent.name}` : lost ? `${opponent.name} won` : `You and ${opponent.name}`} · {result.reason} · {Math.ceil(moves.length / 2)} moves
             </p>
@@ -545,7 +545,7 @@ function VersusGame({ supabase, me, match, signedIn, sweetheart, pieceImgSrc, on
               </div>
               <button type="button" className="tc-link self-center" onClick={() => setFlag("closed")}>Cancel</button>
             </div>
-          ) : result.reason === "Aborted" ? (
+          ) : calledOff(result) ? (
             <BrassButton className="tc-duel-play" onClick={leave}>New opponent</BrassButton>
           ) : (
             <>
@@ -556,8 +556,8 @@ function VersusGame({ supabase, me, match, signedIn, sweetheart, pieceImgSrc, on
             </>
           )}
           <div className="tc-dock">
-            {result.reason !== "Aborted" && <button type="button" onClick={leave}><DockIcon d="M4 12h15M13 6l6 6-6 6" />New opponent</button>}
-            {result.reason !== "Aborted" && moves.length > 0 && <button type="button" onClick={() => { setMenuOpen(false); setReviewing(true); }}><DockIcon d="M10.5 17a6.5 6.5 0 1 0 0-13 6.5 6.5 0 0 0 0 13zM15.5 15.5L20 20" />Review</button>}
+            {!calledOff(result) && <button type="button" onClick={leave}><DockIcon d="M4 12h15M13 6l6 6-6 6" />New opponent</button>}
+            {!calledOff(result) && moves.length > 0 && <button type="button" onClick={() => { setMenuOpen(false); setReviewing(true); }}><DockIcon d="M10.5 17a6.5 6.5 0 1 0 0-13 6.5 6.5 0 0 0 0 13zM15.5 15.5L20 20" />Review</button>}
             <button type="button" disabled={flag === "done"} aria-expanded={flag === "open"} onClick={() => setFlag(flag === "open" ? "closed" : "open")}><DockIcon d="M6 21V4M6 5h11l-2.5 4L17 13H6" />{flag === "done" ? "Blocked" : "Report"}</button>
           </div>
         </div>
