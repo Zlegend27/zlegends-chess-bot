@@ -12,7 +12,6 @@ import ConfirmModal from "../components/ConfirmModal";
 import AccountAvatar from "../components/AccountAvatar";
 import GamePanel from "../components/GamePanel";
 import BotBubble from "../components/BotBubble";
-import { usePhoneLayout } from "../hooks/usePhoneLayout";
 import MoodImg from "./MoodImg";
 import { gradeInk } from "../utils/grades";
 import GradeMark from "./GradeMark";
@@ -88,7 +87,7 @@ function RankClock({ startRef, running }) {
   return <span className="rankClock">{Math.floor(s / 60)}:{String(s % 60).padStart(2, "0")}</span>;
 }
 
-export default function PlayView({ missMode = false, missesLeft = 0, practiceMisses, canExplain = false, whyText = null, showWhy, rushLog = [], rushLoading = false, practiceMore = null, dailyStreak, rankMode, rank, rankDone, rankLoading, rankStartRef, startRankPuzzle, showRankSolution, mateFxProps, rechecking, betterMoveLine, rankTestNote, Tray, activeOpening, activePuzzle, analysisBusy, analysisContent, analysisLabel, analysisMove, analyzing, arrowLine, bestArrow, boardColorId, boardRef, boardVars, botColor, botLine, botMood, botTaken, colorPick, curMoveIdx, difficultyIdx, difficultyRef, displayName, playerName, dragCellSize, dragFrom, dragPos, eng, evalLabel, evalPawns, exitMissedAttempt, exitPractice, exitPuzzle, exitReplay, exitRush, endRush, formatClock, gameStyle, gradeDetail, gradeProgress, grading, hideEvalBar, hideRushSummary, hinting, inChk, liveOpening, missedAttempt, mode, moveGrades, moveList, nameDraft, nameEditOpen, newGame, newGameConfirm, onCopyPgn, onDifficultyChange, onHint, openLeaderboard, openReviewPage, pairs, pastedGame, pauseSpectate, pgnToast, pieceImgSrc, pieceSetId, playMove, playerAdvantageCp, playerColor, playerShare, practice, practiceMove, practiceNext, practiceReveal, promo, puzzleBand, puzzleFeedback, puzzleMove, puzzleSolved, solutionShown, unrated, quizDoneToast, quizMove, quizOpening, rankBotAssessedElo, rankBotGames, playerRating, replayFull, replayIndex, replayPlaying, replayStep, result, resumeSpectate, reviewSpectateGame, spectateFromFen, spectateFen, reviewIndex, reviewInfo, reviewMissedPuzzle, reviewing, rows, rushDuration, rushMilestone, rushMissedSolved = [], playAgain, rushMistakes, rushMode, rushResult, rushSolved, rushSummaryOpen, rushTimeLeft, saveDisplayName, setBotLine, setColorPick, setNameDraft, setNameEditOpen, setNewGameConfirm, setPlayerColor, setPromo, setReplayIndex, setReviewIndex, setRushSummaryOpen, setShareLinkFallback, setShareToast, setSiteView, shareLinkFallback, shareToast, spectateBlackIdx, spectateMode, spectateOpeningId, spectatePaused, spectateWhiteIdx, startPuzzle, startQuiz, startSpectate, status, stopSpectate, sweetheart, thinking, toggleAnalyze, toggleReplayPlay, uiT, undo, youDiff, youTaken, onQuit, profile, accountAvatar, signedIn, onSignIn }) {
+export default function PlayView({ missMode = false, missesLeft = 0, practiceMisses, canExplain = false, whyText = null, showWhy, rushLog = [], rushLoading = false, practiceMore = null, dailyStreak, rankMode, rank, rankDone, rankLoading, rankStartRef, startRankPuzzle, showRankSolution, mateFxProps, rechecking, betterMoveLine, rankTestNote, Tray, activeOpening, activePuzzle, analysisBusy, analysisContent, analysisLabel, analysisMove, analyzing, arrowLine, bestArrow, boardColorId, boardRef, boardVars, botColor, botLine, sfxOn, botMood, botTaken, colorPick, curMoveIdx, difficultyIdx, difficultyRef, displayName, playerName, dragCellSize, dragFrom, dragPos, eng, evalLabel, evalPawns, exitMissedAttempt, exitPractice, exitPuzzle, exitReplay, exitRush, endRush, formatClock, gameStyle, gradeDetail, gradeProgress, grading, hideEvalBar, hideRushSummary, hinting, inChk, liveOpening, missedAttempt, mode, moveGrades, moveList, nameDraft, nameEditOpen, newGame, newGameConfirm, onCopyPgn, onDifficultyChange, onHint, openLeaderboard, openReviewPage, pairs, pastedGame, pauseSpectate, pgnToast, pieceImgSrc, pieceSetId, playMove, playerAdvantageCp, playerColor, playerShare, practice, practiceMove, practiceNext, practiceReveal, promo, puzzleBand, puzzleFeedback, puzzleMove, puzzleSolved, solutionShown, unrated, quizDoneToast, quizMove, quizOpening, rankBotAssessedElo, rankBotGames, playerRating, replayFull, replayIndex, replayPlaying, replayStep, result, resumeSpectate, reviewSpectateGame, spectateFromFen, spectateFen, reviewIndex, reviewInfo, reviewMissedPuzzle, reviewing, rows, rushDuration, rushMilestone, rushMissedSolved = [], playAgain, rushMistakes, rushMode, rushResult, rushSolved, rushSummaryOpen, rushTimeLeft, saveDisplayName, setColorPick, setNameDraft, setNameEditOpen, setNewGameConfirm, setPlayerColor, setPromo, setReplayIndex, setReviewIndex, setRushSummaryOpen, setShareLinkFallback, setShareToast, setSiteView, shareLinkFallback, shareToast, spectateBlackIdx, spectateMode, spectateOpeningId, spectatePaused, spectateWhiteIdx, startPuzzle, startQuiz, startSpectate, status, stopSpectate, sweetheart, thinking, toggleAnalyze, toggleReplayPlay, uiT, undo, youDiff, youTaken, onQuit, profile, accountAvatar, signedIn, onSignIn }) {
   /* No zoom on the game screen at all (useNoZoom): pinching beside the
      board used to zoom the page mid-game and push the board off screen. */
   useNoZoom();
@@ -97,11 +96,9 @@ export default function PlayView({ missMode = false, missesLeft = 0, practiceMis
   const liveGame = mode === "play" && !result && moveList.length > 0;
   /* Puzzle Rank's Back, before the puzzle is answered: it counts as a miss. */
   const [leaveRank, setLeaveRank] = useState(false);
-  /* On a phone there's no room in view under the board, so Rank Bot's lines
-     go in his card above it. */
-  const phoneLayout = usePhoneLayout();
   const spokenLine = mode === "play" && !spectateMode && !activePuzzle && !rushMode ? botLine : null;
-  const talksInCard = phoneLayout && !!spokenLine;
+  /* When he has nothing to say, his line's place names the opening. */
+  const cardNote = liveOpening ? liveOpening.name : mode === "play" && !quizOpening ? `${gameStyle.label} today` : "";
   /* What a puzzle asks, or how it went. It sits on the right of the
      puzzle's top bar, where there was nothing. */
   const toFind = `Find ${eng.getSide() === 1 ? "White" : "Black"}'s best move`;
@@ -174,7 +171,7 @@ export default function PlayView({ missMode = false, missesLeft = 0, practiceMis
               <div className={"hudPrompt" + (puzzleFeedback ? " said" : puzzleSolved && !solutionShown ? " done" : "")} aria-live="polite">{puzzlePrompt}</div>
             </div>
           ) : (
-            <div className={"card botCard" + (mode === "play" && !result && !thinking && !pastedGame && eng.getSide() === botColor ? " turnGlow" : "")}>
+            <div className={"card botCard" + (pastedGame ? " quiet" : "") + (mode === "play" && !result && !thinking && !pastedGame && eng.getSide() === botColor ? " turnGlow" : "")}>
               <div className={"avatarBox" + (!pastedGame && botMood !== "neutral" ? " reactionBox " + botMood : "")}>
                 {pastedGame ? <img src={pieceImgSrc(WK, botColor === 1)} alt="" className="reviewAvatarPc" /> : (
                   <>
@@ -184,33 +181,25 @@ export default function PlayView({ missMode = false, missesLeft = 0, practiceMis
                   </>
                 )}
               </div>
-              <div className={"cardMeta" + (talksInCard ? " talking" : "")}>
-                {talksInCard && <BotBubble line={spokenLine} avatar={false} className="cardBubble" onDismiss={() => setBotLine(null)} />}
-                <div className="cardName bot">{pastedGame && reviewInfo ? (botColor === 1 ? reviewInfo.white : reviewInfo.black) : spectateMode ? `${DIFFICULTIES[botColor === 1 ? spectateWhiteIdx : spectateBlackIdx].label} (${botColor === 1 ? "White" : "Black"})` : `Zlegend2700 · ${difficultyRef.current.label}`}</div>
-                <div className="cardSub">
-                {!pastedGame && <div className="trayEmpty styleTag">{gameStyle.label} today</div>}
-                {!spectateMode && !pastedGame && difficultyRef.current.id === "rank" && (
-                  /* He plays relative to the player, so this names their level
-                     rather than a strength of his own. It's the checkpointed
-                     number, the same one the player card shows. */
-                  <div className="trayEmpty openingTag" title="Rank Bot adapts to how you play">
-                    {rankBotAssessedElo == null
-                      ? "Still learning your level"
-                      : `One step ahead of ~${playerRating ?? rankBotAssessedElo} Elo`}
-                  </div>
-                )}
-                {/* The opening's line is held from the first move of a game, even
-                    before there's a name to show, so the card above the board
-                    never grows (that pushed the board down mid-game). */}
-                {(liveOpening || (mode === "play" && !activePuzzle && !quizOpening && !pastedGame)) && (
-                  <div className="trayEmpty openingTag" title={liveOpening ? `${liveOpening.name} · ${liveOpening.eco}` : undefined}>
-                    {liveOpening ? `${liveOpening.name} · ${liveOpening.eco}` : " "}
-                  </div>
-                )}
+              {/* Always the same rows, so nothing moves: who he is, what he's
+                  taken, what he's saying. */}
+              <div className="cardMeta">
+                <div className="cardTop">
+                  <span className="cardName bot">{pastedGame && reviewInfo ? (botColor === 1 ? reviewInfo.white : reviewInfo.black) : spectateMode ? DIFFICULTIES[botColor === 1 ? spectateWhiteIdx : spectateBlackIdx].label : "Zlegend2700"}</span>
+                  {!pastedGame && <span className="cardLevel">{spectateMode ? (botColor === 1 ? "White" : "Black") : difficultyRef.current.label}</span>}
                 </div>
-                <Tray pieces={botTaken} colorClass={playerColor === 1 ? "wpc" : "bpc"} />
+                <div className="cardTaken">
+                  <Tray pieces={botTaken} colorClass={playerColor === 1 ? "wpc" : "bpc"} />
+                  {youDiff < 0 && <span className="lead">+{-youDiff}</span>}
+                </div>
+                {!pastedGame && (
+                  <div className="cardTalk">
+                    {spokenLine
+                      ? <BotBubble line={spokenLine} avatar={false} muted={!sfxOn} />
+                      : <span className="cardNote" title={liveOpening ? `${liveOpening.name} · ${liveOpening.eco}` : undefined}>{cardNote}</span>}
+                  </div>
+                )}
               </div>
-              {youDiff < 0 && <div className="lead">+{-youDiff}</div>}
             </div>
           )}
 
@@ -332,21 +321,20 @@ export default function PlayView({ missMode = false, missesLeft = 0, practiceMis
                   : <img src="/you-avatar.webp" alt="You (Challenger)" className="youAvatarImg" />}
             </div>
             <div className="cardMeta">
-              <div className="cardName you" style={{ display: "flex", alignItems: "center", gap: 6 }}>
-                <span>{pastedGame && reviewInfo ? (playerColor === 1 ? reviewInfo.white : reviewInfo.black) : spectateMode ? `${DIFFICULTIES[playerColor === 1 ? spectateWhiteIdx : spectateBlackIdx].label} (${playerColor === 1 ? "White" : "Black"})` : (playerName || "Challenger")}</span>
+              <div className="cardTop">
+                <span className="cardName you">{pastedGame && reviewInfo ? (playerColor === 1 ? reviewInfo.white : reviewInfo.black) : spectateMode ? DIFFICULTIES[playerColor === 1 ? spectateWhiteIdx : spectateBlackIdx].label : (playerName || "Challenger")}</span>
                 {!spectateMode && !pastedGame && (
                   <button className="nameEditBtn" onClick={() => { setNameDraft(displayName); setNameEditOpen(true); }} title="Edit your name" aria-label="Edit your name">✎</button>
                 )}
-              </div>
+              {spectateMode && <span className="cardLevel">{playerColor === 1 ? "White" : "Black"}</span>}
               {/* The player's one rating (Rank Bot and ranked 1v1 only). */}
-              <div className="cardSub">
               {pastedGame ? null : !spectateMode && !activePuzzle && !rushMode && difficultyRef.current.id === "rank" && rankBotAssessedElo == null ? (
-                <div className="trayEmpty" style={{ color: "var(--cyan)" }}>
+                <div className="cardLevel">
                   {`Calibrating Elo: game ${(rankBotGames % RANK_BOT_ASSESSMENT_EVERY) + 1}/${RANK_BOT_ASSESSMENT_EVERY}`}
                 </div>
               ) : (
                 !spectateMode && playerRating != null && (
-                  <div className="trayEmpty" style={{ color: "var(--cyan)" }}>~{playerRating} Elo</div>
+                  <div className="cardLevel">~{playerRating} Elo</div>
                 )
               )}
               {unrated && !pastedGame && !spectateMode && !activePuzzle && !rushMode && difficultyRef.current.id === "rank" && (
@@ -354,17 +342,12 @@ export default function PlayView({ missMode = false, missesLeft = 0, practiceMis
               )}
               </div>
               {/* A puzzle's prompt is in the top bar (puzzlePrompt). */}
-              {!activePuzzle && <Tray pieces={youTaken} colorClass={playerColor === 1 ? "bpc" : "wpc"} />}
+              <div className="cardTaken">
+                <Tray pieces={youTaken} colorClass={playerColor === 1 ? "bpc" : "wpc"} />
+                {youDiff > 0 && <span className="lead">+{youDiff}</span>}
+              </div>
             </div>
-            {youDiff > 0 && <div className="lead">+{youDiff}</div>}
           </div>}
-
-          {/* Rank Bot's lines sit below the board, never above it: a bubble
-             appearing there at checkmate (or leaving after the opening)
-             pushed the whole board up or down mid-game. */}
-          {spokenLine && !phoneLayout && (
-            <BotBubble line={spokenLine} avatarSize={32} className="playBubble" onDismiss={() => setBotLine(null)} />
-          )}
 
           <div className="statusRow">
             <span className={"status" + (result ? " over" : "")} aria-live="polite">{sketch.pen ? "Drag for arrows, tap to circle" : status}</span>
