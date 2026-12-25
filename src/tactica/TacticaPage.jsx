@@ -15,9 +15,7 @@ import BotMode from "./BotMode";
 import VersusMode from "./VersusMode";
 import MemoryMode from "./MemoryMode";
 import TacticaLoading, { useVeil } from "./TacticaLoading";
-import { lazy, Suspense } from "react";
-/* The opening: a 3D anime film (film3d/Film3D.jsx), loaded when needed. */
-const Film3D = lazy(() => import("./film3d/Film3D"));
+import OpeningFilm from "./opening/OpeningFilm";
 import { loadStory, saveStory, afterOpening } from "./story";
 import { unlock, play, setFlies } from "./sound";
 import "./tactica.css";
@@ -137,7 +135,7 @@ function TacticaPageInner({ pieceImgSrc, sweetheart, player, start = null, onExi
   }, []);
 
   let page;
-  if (screen === "opening") page = <Suspense fallback={null}><Film3D skippable onDone={openingDone} /></Suspense>;
+  if (screen === "opening") page = <OpeningFilm skippable onDone={openingDone} />;
   else if (screen === "tutorial") page = <TutorialMode pieceImgSrc={pieceImgSrc} sweetheart={sweetheart} onExit={toMenu} />;
   else if (screen === "run") page = <RunMode creator={player?.session?.user?.app_metadata?.role === "creator"} pieceImgSrc={pieceImgSrc} sweetheart={sweetheart} best={runBest} onBest={recordRunBest} displayName={player?.displayName} onLeaderboard={onLeaderboard ? () => onLeaderboard("run") : null} onExit={toMenu} />;
   else if (screen === "memories") page = <MemoryMode onExit={toMenu} />;

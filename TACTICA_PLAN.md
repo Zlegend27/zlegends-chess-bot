@@ -18,7 +18,7 @@ lined up in the world the run has reached (`src/tactica/menuStage.js`), in place
 of the pawn swinging at the queen.
 
 **Not done:** the abilities in Phase 3 (the owner picks them); weapons and hit
-effects; the opening film still uses the old yellow pieces; none of the speed
+effects; none of the speed
 numbers come from a real iPhone.
 
 **How the art is made** (each script says how to run it; Blender 5.2.6):
@@ -28,6 +28,7 @@ numbers come from a real iPhone.
 | Characters | `scripts/tactica-pieces.py` | `public/tactica/pieces.glb` |
 | Worlds | `scripts/tactica-worlds.py` | `public/tactica/worlds/` |
 | Bosses | `scripts/tactica-bosses/build.py` | `public/tactica/bosses/` |
+| Opening film | `scripts/tactica-film/` | `public/tactica/film/` |
 | Character portraits (menu, Bonds) | `scripts/tactica-portraits.mjs` | `public/tactica/portraits/` |
 | Chess Run button | `scripts/tactica-run-art.py` | `public/tactica/portraits/run.webp` |
 

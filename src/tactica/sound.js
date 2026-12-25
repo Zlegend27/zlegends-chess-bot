@@ -409,3 +409,52 @@ export function setFlies(on) {
   if (on) scheduleFly();
   else clearTimeout(flyTimer);
 }
+
+/* A pre-made film's own sound (public/tactica/film): its music and its
+   effects are separate files, so both volume sliders and the on/off switch
+   work on it, and a voice can be added as a third. */
+const filmFiles = new Map();
+const filmFile = (name) => {
+  if (!filmFiles.has(name)) {
+    filmFiles.set(name, fetch(`/tactica/film/${name}.mp3`).then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error("none")))));
+    filmFiles.get(name).catch(() => filmFiles.delete(name));
+  }
+  return filmFiles.get(name);
+};
+/** The sound of film clip `clip`: downloads now; `play(at)` starts it in step
+ *  with the picture (`at()` is the picture's time in seconds, asked for at
+ *  the moment the sound starts); `stop(fade)` fades it out. */
+export function filmSound(clip) {
+  const parts = [[`${clip}-music`, () => musicBus], [`${clip}-sounds`, () => master]];
+  for (const [name] of parts) filmFile(name).catch(() => {});
+  let decoded = null, playing = [], turn = 0;
+  return {
+    async play(at) {
+      if (!ctx) return;
+      const mine = ++turn;
+      decoded ??= Promise.all(parts.map(([name]) => filmFile(name).then((data) => ctx.decodeAudioData(data.slice(0))).catch(() => null)));
+      const bufs = await decoded;
+      if (mine !== turn) return;
+      const from = at();
+      playing = bufs.flatMap((buffer, i) => {
+        if (!buffer || from >= buffer.duration) return [];
+        const src = ctx.createBufferSource(), gain = ctx.createGain();
+        src.buffer = buffer;
+        src.connect(gain).connect(parts[i][1]());
+        src.start(ctx.currentTime, from);
+        return [{ src, gain }];
+      });
+    },
+    stop(fade = 0.1) {
+      turn++;
+      for (const { src, gain } of playing) {
+        try {
+          gain.gain.setValueAtTime(1, ctx.currentTime);
+          gain.gain.linearRampToValueAtTime(0, ctx.currentTime + fade);
+          src.stop(ctx.currentTime + fade + 0.02);
+        } catch { /* already over */ }
+      }
+      playing = [];
+    },
+  };
+}
