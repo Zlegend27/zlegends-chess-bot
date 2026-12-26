@@ -268,8 +268,6 @@ def hoard():
     FAR_ONLY.extend(o for o in bpy.data.objects if o.type == "MESH"); lows = ground(H, look, material("coins", rough=.3, metal=.85), -6); board(); return lows
 
 # ---------- The demon's: his throne hall ----------
-# Its pictures in the game were brightened afterwards: dark parts lifted (value ** .72),
-# and a faint purple floor put in where the step hides it.
 def throne():
     backdrop(.12, "#30101c"); FL, X, ZB, ZF, TOP = -.7, 38, -92, 44, 62
     st = tex("stone_x", "#1c1822", "#3f384a", "brick", .6, .8, size=(9, 4.4), mortar="#0e0c12", bump=.5, depth=.15); sy = tex("stone_y", "#1c1822", "#3f384a", "brick", .6, .8, axis="y", size=(9, 4.4), mortar="#0e0c12", bump=.5, depth=.15); plainst = tex("trim", "#2a2432", "#5a5066", scale=.4, rough=.6, bump=.3)
