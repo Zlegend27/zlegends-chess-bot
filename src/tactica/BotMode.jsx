@@ -1,21 +1,21 @@
 import { useEffect, useRef, useState } from "react";
 import { createEngine, mFrom, mPromo, mTo, M120TO64, EMPTY } from "../engine/chessEngine";
 import { stockfishBestMove, warmUpStockfish } from "../engine/stockfishEngine";
-import { DIFFICULTIES } from "../utils/difficulties";
+import { BOTS, BOT_ORDER, botAt } from "./bots";
 import { gameResult, resultSentence } from "../utils/gameResult";
 import { loadSetting, saveSetting } from "../utils/storage";
 import { TacticaScene } from "./scene";
 import { dressTrashBin } from "./sets/trashBin";
-import { BrassButton, MapButton, MenuButton, PromotionPicker, useViewSource, LearnHints, useLostRebuild, useBackLayer, useHeldTap, SettingsPlank, InGameSettings } from "./ui";
+import { BrassButton, MapButton, MenuButton, Portrait, PromotionPicker, useViewSource, LearnHints, useLostRebuild, useBackLayer, useHeldTap, SettingsPlank, InGameSettings } from "./ui";
 import { play as playSound, sting } from "./sound";
 import { applyStory } from "./bonds";
 import { useBestMove, scoreLabel } from "../utils/useBestMove";
 import GameReview, { BEST_COLOR } from "./GameReview";
 
-/* Regular Chess in the bin: a full game on the 3D board against the site's own
-   bots (the 1000, 1500 and 2000 Elo Stockfish levels and the homemade
-   Engine). Rank Bot is left out here: its games feed your rank, and a game
-   in the bin isn't rated. Same controls as the tutorial; a pawn reaching
+/* Regular Chess: a full game on the 3D board against the site's own bots, each
+   played by one of Tactica's bosses in a place of his own (bots.js). Rank
+   Bot is left out here: its games feed your rank, and these aren't rated.
+   Playing yourself stays in the bin. Same controls as the tutorial; a pawn reaching
    the last rank asks which piece it becomes. A game in progress is saved
    on the device after every move and can be resumed; the menu can take
    back your last move, and lists the moves so far.
@@ -25,7 +25,6 @@ import GameReview, { BEST_COLOR } from "./GameReview";
    draws Stockfish's best move as an arrow on the board. Either way, a
    finished game can be stepped through with the best move drawn for every
    position (Analyse the game). */
-const BOTS = DIFFICULTIES.filter((d) => d.id !== "rank");
 const KNIGHT = 2, QUEEN = 5;
 const sqOf = (sq120) => M120TO64[sq120];
 /** The square of the king of the side to move (0-63), or null. */
@@ -140,7 +139,7 @@ export default function BotMode({ pieceImgSrc, sweetheart, onExit, self = false 
   const [turnBoard, setTurnBoard] = useState(() => loadSetting("tacticaSelfTurn", true));
   /* Regular Chess always plays the full attacks. */
   const pace = "full";
-  const bot = BOTS[botIdx];
+  const bot = BOTS[botIdx], who = botAt(botIdx);
 
   /* Whose characters you move: in Play with yourself, whoever is to move. */
   const mover = self ? eng.getSide() : side;
@@ -180,6 +179,16 @@ export default function BotMode({ pieceImgSrc, sweetheart, onExit, self = false 
   /* ---- The scene ---- */
   /* If the phone drops the 3D, rebuild on a fresh canvas (useLostRebuild). */
   const { epoch, onLost } = useLostRebuild(sceneRef);
+  /* Where the game is: the chosen bot's own place. It is built when the bot
+     is picked, so it is usually there by the time the game starts. */
+  const place = self ? "bin" : who.place;
+  const [built, setBuilt] = useState(null);
+  const firstBuild = useRef(true);
+  /* A rebuild (or another place) mustn't cancel a bot reply on its way, as
+     leaving does. */
+  const rebuilding = useRef(false);
+  const lastBuild = useRef(`${epoch}${place}`);
+  if (lastBuild.current !== `${epoch}${place}`) { lastBuild.current = `${epoch}${place}`; rebuilding.current = true; }
   useEffect(() => {
     const scene = new TacticaScene(canvasRef.current, {
       onLost,
@@ -195,26 +204,34 @@ export default function BotMode({ pieceImgSrc, sweetheart, onExit, self = false 
       onDragStart: (sq) => dragStartRef.current(sq),
       onDrop: (sq) => dropRef.current(sq),
       onView: (v) => viewSource.set(v),
+      later: true,
     });
     sceneRef.current = scene;
     applyStory(scene);
-    const bin = dressTrashBin(scene);
-    scene.everyFrame.push((dt) => bin.update(dt));
+    /* Shown once its pictures are in and every shader is built, under the
+       "Entering..." veil, as in the Chess Run. A place that can't be fetched
+       is the bin instead. */
+    let gone = false, set = null;
+    const dress = (make) => {
+      if (gone) return;
+      set = make(scene);
+      scene.everyFrame.push((dt) => set.update(dt));
+      scene.open().then(() => { if (!gone) setBuilt(place); });
+    };
+    if (place === "bin") dress(dressTrashBin);
+    else import("./sets/places").then((m) => dress((s) => m.dressPlace(s, place)), () => dress(dressTrashBin));
     /* A rebuild keeps the game; only the first build starts a fresh board. */
-    if (epoch === 0) eng.reset();
+    if (firstBuild.current) eng.reset();
     else scene.setFlipped(self ? turnBoard && eng.getSide() === -1 : side === -1);
+    firstBuild.current = false;
     scene.setPieces(piecesNow());
     scene.showBoard();
     /* Leaving bumps the game id on purpose, so a bot reply still on its way
        is dropped instead of landing on a scene that is gone. */
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    return () => { if (!epochChanging.current) gameIdRef.current++; epochChanging.current = false; scene.dispose(); sceneRef.current = null; };
+    return () => { gone = true; setBuilt(null); if (!rebuilding.current) gameIdRef.current++; rebuilding.current = false; set?.dispose?.(); scene.dispose(); sceneRef.current = null; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [sweetheart, epoch]);
-  /* A rebuild mustn't cancel a bot reply on its way, as leaving does. */
-  const epochChanging = useRef(false);
-  const lastEpoch = useRef(epoch);
-  if (lastEpoch.current !== epoch) { lastEpoch.current = epoch; epochChanging.current = true; }
+  }, [sweetheart, epoch, place]);
 
   useEffect(() => { warmUpStockfish(); }, []);
 
@@ -547,7 +564,7 @@ export default function BotMode({ pieceImgSrc, sweetheart, onExit, self = false 
   const pieceName = (sq) => ["", "Pawn", "Knight", "Bishop", "Rook", "Queen", "King"][Math.abs(eng.pieceAt(sq))] + ` on ${squareName(sq)}`;
   const isAttack = chosen != null && captures.includes(chosen);
   const inCheck = stage === "playing" && eng.getSide() === mover && eng.inCheckNow();
-  const hint = thinking ? `${bot.label} is thinking…` : busy ? "…"
+  const hint = thinking ? `${who.name} is thinking…` : busy ? "…"
     : view === "board" ? "Tap a character to take a closer look"
     : !targets.length ? "This one can't move"
     : chosen != null ? (isAttack ? `Tap ${squareName(chosen)} again to strike` : `Tap ${squareName(chosen)} again to move`)
@@ -565,9 +582,10 @@ export default function BotMode({ pieceImgSrc, sweetheart, onExit, self = false 
           <div className="pointer-events-none absolute inset-x-0 top-0 flex items-start justify-between gap-3 bg-gradient-to-b from-black/80 to-transparent p-3 pb-10">
             <div className="flex items-center gap-2.5">
               <MenuButton open={menuOpen} onClick={() => setMenuOpen((o) => !o)} />
+              {!self && <span className="tc-face"><Portrait kind={`bot-${who.face}`} /></span>}
               <div>
-                <div className="tc-label">{self ? "Play with yourself" : `vs ${bot.label}`}</div>
-                <div className="tc-display text-[15px]" aria-live="polite">{inCheck ? "Check!" : self ? `${mover === 1 ? "White" : "Black"} to move` : thinking ? "Bot to move" : "Your move"}</div>
+                <div className="tc-label">{self ? "Play with yourself" : `vs ${who.name}`}</div>
+                <div className="tc-display text-[15px]" aria-live="polite">{inCheck ? "Check!" : self ? `${mover === 1 ? "White" : "Black"} to move` : thinking ? "His move" : "Your move"}</div>
                 {lastMove && <div className="text-sm text-[var(--tc-cream-dim)]" style={{ fontFamily: "var(--font-mono)" }}>{lastMove}</div>}
                 {self && (
                   <div className="pointer-events-auto mt-1.5 flex items-center gap-2">
@@ -654,13 +672,15 @@ export default function BotMode({ pieceImgSrc, sweetheart, onExit, self = false 
         <div className="tc-scrim absolute inset-0 flex flex-col justify-center gap-4 overflow-y-auto p-5">
           <div className="text-center">
             <h2 className="tc-title m-0 text-[28px]">Regular Chess</h2>
-            <p className="m-0 mt-1 text-base text-[var(--tc-cream-dim)]">A full game in the bin. Not rated.</p>
+            <p className="m-0 mt-1 text-base text-[var(--tc-cream-dim)]">A full game. Not rated.</p>
           </div>
-          <fieldset className="m-0 flex flex-col gap-2.5 border-0 p-0">
+          <fieldset className="m-0 flex flex-col gap-2 border-0 p-0">
             <legend className="tc-label mb-2">Opponent</legend>
-            {BOTS.map((b, i) => (
-              <button key={b.label} type="button" aria-pressed={i === botIdx} className="tc-plank tc-small" onClick={() => setBotIdx(i)}>
-                {b.label}{b.ms ? " · thinks longer" : ""}
+            {BOT_ORDER.map((i) => (
+              <button key={i} type="button" aria-pressed={i === botIdx} className="tc-plank tc-small tc-bot" onClick={() => setBotIdx(i)}>
+                <Portrait kind={`bot-${botAt(i).face}`} />
+                <span className="flex-1">{botAt(i).name}</span>
+                <span className="tc-bot-rating">{botAt(i).rating}</span>
               </button>
             ))}
           </fieldset>
@@ -674,7 +694,7 @@ export default function BotMode({ pieceImgSrc, sweetheart, onExit, self = false 
           </fieldset>
           {saved && saved.moves.length > 0 && (
             <div className="tc-panel flex flex-col items-center gap-2 p-3 text-center">
-              <span className="text-sm text-[var(--tc-cream-dim)]">Unfinished game vs {BOTS[Math.min(BOTS.length - 1, Math.max(0, saved.bot))].label}, {Math.ceil(saved.moves.length / 2)} moves in, you play {saved.side === 1 ? "White" : "Black"}</span>
+              <span className="text-sm text-[var(--tc-cream-dim)]">Unfinished game vs {botAt(saved.bot).name}, {Math.ceil(saved.moves.length / 2)} moves in, you play {saved.side === 1 ? "White" : "Black"}</span>
               <BrassButton onClick={resume}>Resume that game</BrassButton>
             </div>
           )}
@@ -687,7 +707,7 @@ export default function BotMode({ pieceImgSrc, sweetheart, onExit, self = false 
         <div className="tc-hud-bottom absolute inset-x-0 bottom-0 flex flex-col items-center gap-3 bg-gradient-to-t from-black/90 via-black/70 to-transparent px-5 pt-20 pb-[calc(1.25rem+env(safe-area-inset-bottom))] text-center">
           <h2 className="tc-title m-0 text-[28px]">
             {self ? (result.winner ? `${result.winner === 1 ? "White" : "Black"} wins` : "Draw")
-              : result.resigned ? "You resigned" : result.winner === side ? "You win!" : result.winner ? `${bot.label} wins` : "Draw"}
+              : result.resigned ? "You resigned" : result.winner === side ? "You win!" : result.winner ? `${who.name} wins` : "Draw"}
           </h2>
           <p className="m-0 text-base text-[var(--tc-cream-dim)]">{self ? `${result.reason}. ${result.text}` : result.resigned ? `${result.text}` : `${resultSentence(result, side)} ${result.text}`} · {Math.ceil(moveList.length / 2)} {Math.ceil(moveList.length / 2) === 1 ? "move" : "moves"}</p>
           <div className="flex flex-wrap justify-center gap-3">
@@ -701,6 +721,11 @@ export default function BotMode({ pieceImgSrc, sweetheart, onExit, self = false 
         </div>
       )}
 
+      {built !== place && stage !== "setup" && (
+        <div className="tc-scrim pointer-events-none absolute inset-0 z-20 flex flex-col items-center justify-center text-center" role="status">
+          <p className="tc-title tc-pulse m-0 text-2xl">Entering {self ? "the bin" : who.where}…</p>
+        </div>
+      )}
       {reviewing && <GameReview sceneRef={sceneRef} moves={moveList} ending={result ? `${result.reason}. ${result.text}` : null} onDone={endReview} onQuit={() => { gameIdRef.current++; onExit(); }} />}
     </div>
   );

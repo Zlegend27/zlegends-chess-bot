@@ -2,69 +2,66 @@ import { describe, test, expect } from "vitest";
 import {
   phasesForFloor, isStoryFloor, timerSeconds, ratingFor, rushDamage, pickPuzzle,
   effectFloors, offer, choose, floorScore, REWARDS, CHALLENGES, maxPliesFor, rememberSeen, isBonusAfter, SEEN_MEMORY,
-  minPliesFor, wrongMoveDamage, BOSS_MIN_PLIES, HARD_MODE_RATING,
+  minPliesFor, wrongMoveDamage, BOSS_MIN_PLIES, BOSS_LAST_PLIES, HARD_MODE_RATING, clockTightens,
 } from "./binRun";
 import { WORLDS, LAST_FLOOR, worldIndex, floorInWorld, firstFloorOf, isBossFloor, isIntensify, isSnowFloor, isWorldStart } from "./worlds";
 
 const puzzle = (moves, fen = "8/8/8/8/8/8/8/8 w - - 0 1", id = "x", rating = 800) => ({ id, rating, fen, moves: Array(moves).fill("e4") });
 
 describe("the worlds", () => {
-  test("four worlds of ten floors, forty in all", () => {
+  test("four worlds of eight floors, 32 in all", () => {
     expect(WORLDS.map((w) => w.id)).toEqual(["bin", "ice", "volcano", "demon"]);
-    expect(LAST_FLOOR).toBe(40);
-    expect([1, 10, 11, 20, 21, 30, 31, 40, 41].map(worldIndex)).toEqual([0, 0, 1, 1, 2, 2, 3, 3, 3]);
-    expect([1, 10, 11, 25, 40].map(floorInWorld)).toEqual([1, 10, 1, 5, 10]);
-    expect([0, 1, 2, 3].map(firstFloorOf)).toEqual([1, 11, 21, 31]);
+    expect(LAST_FLOOR).toBe(32);
+    expect([1, 8, 9, 16, 17, 24, 25, 32, 33].map(worldIndex)).toEqual([0, 0, 1, 1, 2, 2, 3, 3, 3]);
+    expect([1, 8, 9, 21, 32].map(floorInWorld)).toEqual([1, 8, 1, 5, 8]);
+    expect([0, 1, 2, 3].map(firstFloorOf)).toEqual([1, 9, 17, 25]);
   });
 
-  test("each world opens on its first floor and steps up on its sixth", () => {
-    expect([1, 11, 21, 31].every(isWorldStart)).toBe(true);
-    expect([6, 16, 26, 36].every(isIntensify)).toBe(true);
-    expect([5, 7, 10].some(isIntensify)).toBe(false);
+  test("each world opens on its first floor and steps up on its fifth", () => {
+    expect([1, 9, 17, 25].every(isWorldStart)).toBe(true);
+    expect([5, 13, 21, 29].every(isIntensify)).toBe(true);
+    expect([4, 6, 8].some(isIntensify)).toBe(false);
   });
 
   test("every world ends on a boss floor", () => {
-    expect([10, 20, 30, 40].map(isBossFloor)).toEqual([true, true, true, true]);
+    expect([8, 16, 24, 32].every(isBossFloor)).toBe(true);
     expect(WORLDS.map((w) => w.boss)).toEqual(["The pizza monster", "The polar bear", "The fire dragon", "The demon"]);
-    expect([19, 21, 35].some(isBossFloor)).toBe(false);
+    expect([7, 9, 15, 17].some(isBossFloor)).toBe(false);
   });
 
   test("the bin's last two floors are under snow", () => {
-    expect([8, 9, 10, 11, 19].map(isSnowFloor)).toEqual([false, true, true, false, false]);
+    expect([6, 7, 8, 9, 15].map(isSnowFloor)).toEqual([false, true, true, false, false]);
   });
 });
 
 describe("the Chess Run", () => {
-  test("the bin warms up on 2 puzzles, then each world sets its own count; a boss floor is one battle", () => {
-    expect([1, 3, 4, 9, 10, 11, 15, 16, 19, 20, 21, 29, 30, 31, 36, 40].map(phasesForFloor))
-      .toEqual([2, 2, 3, 3, 1, 3, 3, 4, 4, 1, 4, 4, 1, 4, 5, 1]);
+  test("each world sets its puzzles a floor, and its boss has more rounds than any floor before him", () => {
+    expect([1, 4, 5, 7, 8, 9, 15, 16, 17, 21, 24, 25, 32].map(phasesForFloor)).toEqual([2, 2, 3, 3, 4, 3, 3, 4, 3, 4, 5, 4, 5]);
   });
 
-  test("puzzles stay short early on, and a boss floor asks for a long one", () => {
-    expect([1, 3, 4, 9, 10, 11, 15, 16, 21].map(maxPliesFor)).toEqual([3, 3, 5, 5, Infinity, 5, 5, Infinity, Infinity]);
-    expect([9, 10, 19, 20, 30, 40].map(minPliesFor)).toEqual([0, BOSS_MIN_PLIES, 0, BOSS_MIN_PLIES, BOSS_MIN_PLIES, BOSS_MIN_PLIES]);
+  test("puzzles stay short early on, and a boss's are long, his last the longest", () => {
+    expect([1, 3, 4, 7, 8, 9, 12, 13, 17].map(maxPliesFor)).toEqual([3, 3, 5, 5, Infinity, 5, 5, Infinity, Infinity]);
+    expect([7, 8, 32].map((f) => minPliesFor(f))).toEqual([0, BOSS_MIN_PLIES, BOSS_MIN_PLIES]);
+    expect([minPliesFor(8, 3), minPliesFor(32, 4)]).toEqual([BOSS_LAST_PLIES, BOSS_LAST_PLIES]);
   });
 
-  test("difficulty never drops, each world starts above the last, and it is capped", () => {
-    const r = Array.from({ length: 40 }, (_, i) => ratingFor(i + 1, 0));
+  test("puzzles get harder every floor up to the boss, and each world starts above the last", () => {
+    const r = Array.from({ length: LAST_FLOOR }, (_, i) => ratingFor(i + 1, 0));
     expect(r[0]).toBe(400);
-    for (let i = 1; i < r.length; i++) expect(r[i]).toBeGreaterThanOrEqual(r[i - 1]);
-    expect([r[8], r[9], r[10], r[20], r[30]]).toEqual([844, 950, 950, 1500, 1950]);
-    /* The volcano is a real step: 150 above the icy lake's hardest normal floor. */
-    expect(r[20] - r[18]).toBeGreaterThanOrEqual(150);
+    for (let i = 1; i < r.length; i++) expect(r[i]).toBeGreaterThan(r[i - 1]);
     expect(Math.max(...r)).toBeLessThanOrEqual(2400);
     expect(ratingFor(5, 2)).toBeGreaterThan(ratingFor(5, 0));
   });
 
-  test("a boss floor is harder than anything else in its world", () => {
-    expect(ratingFor(10, 0)).toBe(950);
-    expect(ratingFor(20, 0)).toBe(1400);
-    expect(ratingFor(30, 0)).toBe(1950);
-    expect(ratingFor(40, 0)).toBe(2350);
+  test("a boss is harder than anything else in his world, and each round harder than the last", () => {
+    for (const boss of [8, 16, 24, 32]) {
+      expect(ratingFor(boss, 0)).toBeGreaterThan(ratingFor(boss - 1, 0) + 40);
+      expect(ratingFor(boss, 1)).toBeGreaterThan(ratingFor(boss, 0));
+    }
   });
 
   test("a wrong move costs more from the volcano on", () => {
-    expect([1, 15, 21, 40].map(wrongMoveDamage)).toEqual([25, 25, 34, 34]);
+    expect([1, 15, 17, 32].map(wrongMoveDamage)).toEqual([25, 25, 34, 34]);
   });
 
   test("a long puzzle is preferred on a boss floor, and a shorter one is taken if there's none", () => {
@@ -103,35 +100,38 @@ describe("the Chess Run", () => {
     expect(many.at(-1)).toBe(String(SEEN_MEMORY + 4));
   });
 
-  test("bonus escapes follow a world's third and eighth floors", () => {
-    expect([2, 3, 4, 8, 13, 5].map(isBonusAfter)).toEqual([false, true, false, true, true, false]);
+  test("bonus escapes follow a world's third and sixth floors", () => {
+    expect([2, 3, 5, 6, 8, 11, 14].map(isBonusAfter)).toEqual([false, true, false, true, false, true, true]);
   });
 
-  test("a world's first and sixth floors are story floors", () => {
-    expect([1, 5, 6, 10, 11, 16, 20].map(isStoryFloor)).toEqual([true, false, true, false, true, true, false]);
+  test("a world's first and fifth floors are story floors", () => {
+    expect([1, 4, 5, 8, 9, 13, 16].map(isStoryFloor)).toEqual([true, false, true, false, true, true, false]);
   });
 
-  test("the timer is 30 seconds plus 10 per extra player move, and tighter from the volcano on", () => {
-    expect(timerSeconds(puzzle(1), null, 4)).toBe(30);
-    expect(timerSeconds(puzzle(3), null, 4)).toBe(40);
-    expect(timerSeconds(puzzle(5), null, 4)).toBe(50);
-    expect(timerSeconds(puzzle(1), null, 21)).toBe(25);
-    expect(timerSeconds(puzzle(5), null, 35)).toBe(41);
+  test("the clock is 30 seconds plus 10 per extra player move, and tighter from the volcano on", () => {
+    expect([1, 3, 5].map((n) => timerSeconds(puzzle(n), null, 9))).toEqual([30, 40, 50]);
+    expect(timerSeconds(puzzle(1), null, 17)).toBe(25);
+    expect(timerSeconds(puzzle(5), null, 17)).toBe(41);
+  });
+
+  test("the clock gets shorter every two floors, and is full again for the boss and the next world", () => {
+    expect([9, 10, 11, 12, 13, 14, 15, 16, 17].map((f) => timerSeconds(puzzle(1), null, f))).toEqual([30, 30, 26, 26, 22, 22, 18, 30, 25]);
+    expect([9, 10, 11, 12, 13, 15, 16, 17].map(clockTightens)).toEqual([false, false, true, false, true, true, false, false]);
   });
 
   test("a run's first floors give more time, and floor 1's rush costs half", () => {
-    expect([1, 2, 3, 4].map((f) => timerSeconds(puzzle(1), null, f))).toEqual([60, 40, 40, 30]);
+    expect([1, 2, 3, 4, 5].map((f) => timerSeconds(puzzle(1), null, f))).toEqual([55, 45, 36, 31, 22]);
     expect([1, 2].map((f) => rushDamage(null, f))).toEqual([25, 50]);
   });
 
   test("the +10 reward and the short fuse change the timer", () => {
-    expect(timerSeconds(puzzle(3), { id: "time" }, 4)).toBe(50);
-    expect(timerSeconds(puzzle(3), { id: "fuse" }, 4)).toBe(30);
+    expect(timerSeconds(puzzle(3), { id: "time" }, 9)).toBe(50);
+    expect(timerSeconds(puzzle(3), { id: "fuse" }, 9)).toBe(30);
   });
 
   test("puzzles get harder by floor, and much harder under the challenge", () => {
     expect(ratingFor(2, 0)).toBeGreaterThan(ratingFor(1, 0));
-    expect(ratingFor(30, 4, { id: "hard" }) - ratingFor(30, 4)).toBe(200);
+    expect(ratingFor(30, 3, { id: "hard" }) - ratingFor(30, 3)).toBe(200);
     expect(ratingFor(1, 0, { id: "hard" }) - ratingFor(1, 0)).toBe(200);
   });
 
@@ -148,9 +148,10 @@ describe("the Chess Run", () => {
 
   test("effects last 3 floors, or end at the next story floor", () => {
     expect(effectFloors(1)).toBe(3); // floors 2, 3, 4
-    expect(effectFloors(3)).toBe(2); // floors 4 and 5, then 6 is a story floor
-    expect(effectFloors(5)).toBe(0); // floor 6 is a story floor
-    expect(effectFloors(10)).toBe(0); // floor 11 opens the next world
+    expect(effectFloors(2)).toBe(2); // floors 3 and 4, then 5 is a story floor
+    expect(effectFloors(4)).toBe(0); // floor 5 is a story floor
+    expect(effectFloors(5)).toBe(3); // floors 6, 7 and the boss
+    expect(effectFloors(8)).toBe(0); // floor 9 opens the next world
   });
 
   test("hard mode offers no rewards, only challenges, and is 200 points harder", () => {
@@ -192,7 +193,7 @@ describe("the Chess Run", () => {
 
   test("Heal and Shield can't be stacked: neither is offered again for as long as one would last", () => {
     for (const id of ["heal", "shield"]) {
-      expect(choose(REWARDS.find((r) => r.id === id), "reward", 7, () => 0.9).restUntil).toBe(10);
+      expect(choose(REWARDS.find((r) => r.id === id), "reward", 5, () => 0.9).restUntil).toBe(8);
     }
     for (let i = 0; i < 20; i++) {
       expect(offer(Math.random, false, true).rewards.map((r) => r.id)).toEqual(["time"]);

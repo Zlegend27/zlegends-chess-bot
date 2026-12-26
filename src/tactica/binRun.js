@@ -1,17 +1,16 @@
 /* The Chess Run's rules, kept apart from the 3D so they can be tested.
-   A run is forty floors across four worlds (worlds.js); each floor is a
+   A run is 32 floors across four worlds (worlds.js); each floor is a
    battle of a few puzzle phases, all played as the same colour. A world's
-   first and sixth floors are story floors: the world opens, then steps up.
+   first and fifth floors are story floors: the world opens, then steps up.
    Between floors, when nothing is active, the player picks one reward or
    one challenge; it lasts 3 floors or until the next story floor. */
-import { worldOf, floorInWorld, isIntense, isBossFloor, worldIndex } from "./worlds.js";
+import { FLOORS_PER_WORLD, worldOf, floorInWorld, isIntense, isWorldStart, isIntensify, isBossFloor, worldIndex } from "./worlds.js";
 
 export const START_HEALTH = 100;
 export const WRONG_MOVE_DAMAGE = 25;
 export const RUSH_DAMAGE = 50, HEAVY_RUSH_DAMAGE = 75;
 export const EFFECT_FLOORS = 3;
 export const CURSE_CHANCE = 1 / 20;
-export const STORY_EVERY = 5;
 
 export const REWARDS = [
   { id: "time", name: "+10 seconds", text: "Every timer gets 10 more seconds." },
@@ -25,12 +24,10 @@ export const CHALLENGES = [
   { id: "heavy", name: "Heavy rush", text: "Enemy rushes deal 75% instead of 50%." },
 ];
 
-/** Phases (puzzles) in a floor's battle. The bin's first three floors are
- *  a two-puzzle warm-up; after that each world sets a count for its first
- *  half and its second. A boss floor is one long puzzle. */
+/** Phases (puzzles) in a floor's battle: each world sets a count for its
+ *  floors before it steps up and after. A boss's rounds are its phases. */
 export function phasesForFloor(floor) {
-  if (isBossFloor(floor)) return 1;
-  if (worldIndex(floor) === 0) return floorInWorld(floor) <= 3 ? 2 : 3;
+  if (isBossFloor(floor)) return worldOf(floor).rounds;
   return worldOf(floor).phases[isIntense(floor) ? 1 : 0];
 }
 
@@ -45,16 +42,14 @@ export function maxPliesFor(floor) {
   return Infinity;
 }
 
-/** The shortest puzzle a floor wants: a boss floor's one battle is long
- *  (four of your moves), when the pool has one. */
-export const BOSS_MIN_PLIES = 7;
-export const minPliesFor = (floor) => (isBossFloor(floor) ? BOSS_MIN_PLIES : 0);
+/** The shortest puzzle a floor wants: each round of a boss takes at least
+ *  three of your moves, and his last one four, when the pool has them. */
+export const BOSS_MIN_PLIES = 5, BOSS_LAST_PLIES = 7;
+export const minPliesFor = (floor, phase = 0) => (!isBossFloor(floor) ? 0 : phase === phasesForFloor(floor) - 1 ? BOSS_LAST_PLIES : BOSS_MIN_PLIES);
 
-/** A world's first floor (it opens) and sixth (it steps up). Any reward or
+/** A world's first floor (it opens) and fifth (it steps up). Any reward or
  *  challenge ends there. */
-export function isStoryFloor(floor) {
-  return floor % STORY_EVERY === 1;
-}
+export const isStoryFloor = (floor) => isWorldStart(floor) || isIntensify(floor);
 
 /** What a wrong move costs on a floor, in health. */
 export const wrongMoveDamage = (floor) => worldOf(floor).wrongMoveDamage;
@@ -66,15 +61,22 @@ export function playerMoves(puzzle) {
 }
 
 /* A run's first floors give more time, while the controls are still new. */
-const GENTLE_SECONDS = { 1: 30, 2: 10, 3: 10 };
+const GENTLE_SECONDS = { 1: 25, 2: 15, 3: 10, 4: 5 };
+
+/** How many times a world has shortened the clock by this floor: once every
+ *  two floors, and not at all for its boss. */
+export const clockSteps = (floor) => (isBossFloor(floor) ? 0 : Math.floor((floorInWorld(floor) - 1) / 2));
+/** Whether the clock is shorter than on the floor before. */
+export const clockTightens = (floor) => floor > 1 && clockSteps(floor) > clockSteps(floor - 1);
 
 /** The phase timer in seconds: the floor's world sets the base and what
  *  each extra move adds (30 and 10 in the first two worlds, 25 and 8 after),
- *  with more on a run's first three floors, adjusted by the active reward or
+ *  a little less every two floors until the boss (clockSteps), with more on
+ *  a run's first floors, adjusted by the active reward or
  *  challenge. */
 export function timerSeconds(puzzle, effect, floor = 1) {
   const world = worldOf(floor);
-  let s = world.baseSeconds + world.secondsPerMove * (playerMoves(puzzle) - 1);
+  let s = world.baseSeconds - world.tighter * clockSteps(floor) + world.secondsPerMove * (playerMoves(puzzle) - 1);
   s += GENTLE_SECONDS[floor] ?? 0;
   if (effect?.id === "time") s += 10;
   if (effect?.id === "fuse") s -= 10;
@@ -82,16 +84,16 @@ export function timerSeconds(puzzle, effect, floor = 1) {
 }
 
 /* Target ratings: each world climbs evenly from its own low to its own
-   high over its ten floors, so a new world is a step up, not one more
-   notch (the volcano starts 150 above where the icy lake ends). A boss
-   floor is 50 above its world's high (still no harder than the next world's
-   first floor). Each puzzle within a floor is a
-   little harder. Never above 2400, so the pool doesn't run dry. */
-const RATING_CAP = 2400, BOSS_EXTRA = 50;
+   high over the seven floors before its boss, so a new world is a step up,
+   not one more notch. A boss starts 50 above his world's high and each of
+   his rounds is harder still, so he is the hardest thing in his world and
+   the next one opens a little easier than he ended. Each puzzle within a
+   floor is a little harder too. Never above 2400, so the pool doesn't run dry. */
+const RATING_CAP = 2400, BOSS_EXTRA = 50, HARDER_PHASE = 20, HARDER_ROUND = 40;
 export function ratingFor(floor, phase, effect) {
   const [low, high] = worldOf(floor).rating;
-  const base = isBossFloor(floor) ? high + BOSS_EXTRA : low + ((high - low) * (floorInWorld(floor) - 1)) / 9;
-  return Math.min(RATING_CAP, Math.round(base) + phase * 15) + (effect?.id === "hard" ? 200 : 0);
+  const base = isBossFloor(floor) ? high + BOSS_EXTRA : low + ((high - low) * (floorInWorld(floor) - 1)) / (FLOORS_PER_WORLD - 2);
+  return Math.min(RATING_CAP, Math.round(base) + phase * (isBossFloor(floor) ? HARDER_ROUND : HARDER_PHASE)) + (effect?.id === "hard" ? 200 : 0);
 }
 
 /* How many puzzle ids the run remembers across runs, so new runs show new
@@ -142,9 +144,9 @@ export function rememberSeen(seen, ids) {
   return next.slice(Math.max(0, next.length - SEEN_MEMORY));
 }
 
-/** Bonus Escape floors come after clearing a world's third and eighth
- *  floors (3, 8, 13, 18...). They don't count as floors. */
-export const isBonusAfter = (floor) => floor % STORY_EVERY === 3;
+/** Bonus Escape floors come after clearing a world's third and sixth
+ *  floors (3, 6, 11, 14...). They don't count as floors. */
+export const isBonusAfter = (floor) => floorInWorld(floor) === 3 || floorInWorld(floor) === 6;
 
 /** How many floors an effect picked after `floor` lasts: 3, or fewer if a
  *  story floor comes first (it ends there). */

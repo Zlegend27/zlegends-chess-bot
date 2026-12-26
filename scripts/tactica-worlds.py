@@ -1,7 +1,8 @@
 """Chess Tactica worlds, built and lit in Blender.
 
 Run:  blender -b --factory-startup -P scripts/tactica-worlds.py -- <world> <out folder> [quick] [pano | above]
-      <world>: bin | ice | volcano | demon | space (Puzzle Rush)
+      <world>: bin | ice | volcano | demon | space (Puzzle Rush), or one of the
+      places in tactica-places.py (the bots' worlds, the memories, the ending)
 
 A phone can't light a mountain range or a storm in real time, so each world is
 lit here once (Cycles) and kept as pictures on simple shapes:
@@ -32,9 +33,12 @@ Q = .45 if QUICK else 1
 # What each picture covers. Kept in step with baked.js.
 EYE = {"bin": (0, 4, 0), "space": (0, 14, 10)}.get(WORLD, (0, 3, 4))
 EL = {"bin": (-40, 52), "demon": (-55, 50), "space": (-90, 50)}.get(WORLD, (-9, 50))
+PLACES = {"alley": ((0, 5, 3), (-42, 52)), "cave": ((0, 4, 3), (-12, 60)), "hoard": ((0, 4, 3), (-12, 56)), "throne": ((0, 5, 3), (-60, 52)), "moon": ((0, 3, 4), (-9, 50)),
+          "opera": ((0, 6, 3), (-62, 50)), "cafe": ((0, 6, 3), (-62, 50)), "club": ((0, 6, 3), (-62, 50)), "roads": ((0, 3, 4), (-9, 50)), "room": ((0, 6, 3), (-62, 50))}
+if WORLD in PLACES: EYE, EL = PLACES[WORLD]
 FRONT = 200
 NEAR = (0, 0, 24)             # centre x, z, width
-MID = (0, -8, 72)
+MID = (0, -2, 48) if WORLD == "alley" else (0, -8, 72)
 
 # ---------- Noise ----------
 PERM = np.random.default_rng(3).random(1 << 16).astype(np.float32)
@@ -149,17 +153,18 @@ def rock(name, c, r, seed, squash=(1, 1, 1), amount=.45, freq=1.1, n=180, under=
     o = grid_mesh(name, c[0]+d[0]*k*r*squash[0], c[1]+y*r, c[2]+d[2]*k*r*squash[2], wrap=True); return o
 
 # ---------- Ground ----------
-def ground(H, look, mat, floor, near_n=1500, mid_n=1500, clip=False):
+def ground(H, look, mat, floor, near_n=1500, mid_n=1500, clip=False, mid=True):
     """H(x, z) -> height. look(x, z, y, slope) -> (colour, emission). clip: end the light
     version cleanly at the floor, for ground that hangs in the air."""
     def patch(name, c, n, hole=None):
         n = int(n*Q); cx, cz, w = c; a = np.linspace(-w/2, w/2, n); z, x = np.meshgrid(cz+a, cx+a, indexing="ij"); y = H(x, z)
         if hole: y = np.where((np.abs(x-hole[0]) < hole[2]/2-.1) & (np.abs(z-hole[1]) < hole[2]/2-.1), y-1.0, y)
         gz, gx = np.gradient(y, a[1]-a[0]); s = 1/np.sqrt(1+gx*gx+gz*gz); o = put(grid_mesh(name, x, y, z), mat); c, e = look(x, z, y, s); paint(o, "col", c); paint(o, "emit", e); return o
-    a, b = patch("near", NEAR, near_n), patch("mid", MID, mid_n, NEAR)
+    patch("near", NEAR, near_n)
+    if mid: patch("mid", MID, mid_n, NEAR)
     # The light version for the game: no more than it needs, and nothing under the surface.
     out = []
-    for name, c, n, tris in (("near", NEAR, 260, 13000), ("mid", MID, 300, 9000)):
+    for name, c, n, tris in (("near", NEAR, 260, 13000), ("mid", MID, 300, 9000))[:1+mid]:
         cx, cz, w = c; t = np.linspace(-w/2, w/2, n); z, x = np.meshgrid(cz+t, cx+t, indexing="ij"); y = H(x, z)
         o = grid_mesh("low_"+name, x, y, z); import bmesh; bm = bmesh.new(); bm.from_mesh(o.data)
         if clip: bmesh.ops.bisect_plane(bm, geom=bm.verts[:]+bm.edges[:]+bm.faces[:], plane_co=(0, 0, floor), plane_no=(0, 0, 1), clear_inner=True)
@@ -188,7 +193,7 @@ def camera(): c = bpy.data.cameras.new("c"); o = link(bpy.data.objects.new("c", 
 def pano():
     o, c = camera(); c.type = "PANO"; o.location = W(EYE); o.rotation_euler = (math.pi/2, 0, 0)
     t = c if hasattr(c, "longitude_min") else c.cycles; t.panorama_type = "EQUIRECTANGULAR"; t.latitude_min, t.latitude_max = (math.radians(e) for e in EL)
-    s = math.radians(FRONT/2); t.longitude_min, t.longitude_max = -s, s; w = 3072 if WORLD in ("demon", "space") else 4096; render("far.jpg", w, round(w/FRONT*(EL[1]-EL[0])), 128)
+    s = math.radians(FRONT/2); t.longitude_min, t.longitude_max = -s, s; w = 3072 if WORLD in ("demon", "space") or WORLD in PLACES else 4096; render("far.jpg", w, round(w/FRONT*(EL[1]-EL[0])), 128)
     o.rotation_euler = (math.pi/2, 0, math.pi); s = math.radians((360-FRONT)/2); t.longitude_min, t.longitude_max = -s, s; w = w//2; render("back.jpg", w, round(w/(360-FRONT)*(EL[1]-EL[0])), 96)
 def above(lows, mid=True):
     for name, c in (("near", NEAR), ("mid", MID)):
@@ -325,6 +330,35 @@ def demon():
     lows = ground(H, look, material("dais", rough=.55, emit=True, bump=(8, .35, .05)), -7.5, mid_n=400); board(); return lows
 
 # ---------- The bin: rusted iron and a heap of rubbish ----------
+# Rubbish: real scanned things, plus crumpled paper, bags and card.
+def scanned():
+    MD = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "public", "tactica", "models")); kinds = []
+    for id_, size in (("trashbag", 4.2), ("cardboard_box_01", 3.6), ("can_rusted", 1.7), ("plastic_bottle_gallon", 3.0), ("bleach_bottle", 2.6), ("russian_food_cans_01", 2.2), ("spray_paint_bottles", 2.4), ("cigarette_pack", 1.5), ("wine_bottles_01", 3.6), ("long_life_food", 2.0), ("cement_bag", 3.8), ("pizza", 2.6)):
+        p = os.path.join(MD, id_, id_+".gltf")
+        if not os.path.exists(p): print("missing", id_); continue
+        before = set(bpy.data.objects); bpy.ops.import_scene.gltf(filepath=p); new = [o for o in bpy.data.objects if o not in before]; ms = [o for o in new if o.type == "MESH"]
+        if any("_LOD" in o.name for o in ms): ms = [o for o in ms if "_LOD1" in o.name] or ms[:1]
+        for o in ms:
+            co = np.array([(o.matrix_world @ Vector(b))[:] for b in o.bound_box]); kinds.append((o, size/max(np.ptp(co, 0).max(), 1e-4), co.mean(0)))
+        for o in new: o.hide_render = True
+    return kinds
+def crumple(kind, c, s, seed):
+    nn = 80; th, ph = np.meshgrid(np.linspace(0, math.pi, nn), np.linspace(0, 2*math.pi, nn*2, endpoint=False), indexing="ij"); d = np.stack([np.sin(th)*np.sin(ph), np.cos(th), np.sin(th)*np.cos(ph)]); c1 = cells(d[0]*2.6+seed+d[1]*1.3, d[2]*2.6+d[1]*1.9, .95, seed); c2 = cells(d[0]*5.5+seed-d[1]*2, d[2]*5.5+d[1]*3.7, .95, seed+4); k = .74+.20*c1[0]+.07*c2[0]+.42*(fbm(d[0]*1.6+seed, d[1]*1.6, d[2]*1.6)-.3)
+    o = grid_mesh("paper", c[0]+d[0]*k*s, c[1]+d[1]*k*s*.8, c[2]+d[2]*k*s, wrap=True); col = {"paper": C("#d9d0bd"), "foil": C("#b9bcc2"), "brown": C("#9a6d3e"), "red": C("#a3352a"), "green": C("#3f6a4a"), "news": C("#b9b3a2")}[kind]; sm = fbm(d[0]*6+seed, d[1]*6, d[2]*6); paint(o, "col", mix(col*.45, col, np.clip(sm*1.8-.3, 0, 1))); put(o, bpy.data.materials.get("p_"+kind) or material("p_"+kind, rough=.28 if kind == "foil" else .85, metal=1 if kind == "foil" else 0)); return o
+def lying(src, s, mid, x, y, z, turn, k):
+    from mathutils import Matrix, Euler
+    o = link(bpy.data.objects.new("junk", src.data)); o.matrix_world = Matrix.Translation(W((x, y, z))) @ Euler((rnd.uniform(-.7, .7)+(math.pi/2)*turn, rnd.uniform(-.6, .6), rnd.uniform(0, 6.28))).to_matrix().to_4x4() @ Matrix.Scale(s*k, 4) @ Matrix.Translation(-Vector(mid)) @ src.matrix_world; return o
+def seen_from_above(name, c, inside, top, tris, N=230, w=None):
+    """The heap's shape for the game: what a look straight down meets. inside(x, z): where to look; c: the picture it is laid on."""
+    cx, cz, wide = c; w = w or wide; dg = bpy.context.evaluated_depsgraph_get(); dg.update(); t = np.linspace(-w/2, w/2, N); z, x = np.meshgrid(cz+t, cx+t, indexing="ij"); y = np.full(x.shape, -99.); here = inside(x, z)
+    for i, j in zip(*np.nonzero(here)):
+        h, p, *_ = SC.ray_cast(dg, Vector((x[i, j], -z[i, j], 11)), Vector((0, 0, -1))); y[i, j] = min(p[2], top) if h else -99
+    ok = y > -90; yb = y.copy(); near_ = [np.where(ok[q], y[q], y[1:-1, 1:-1]) for q in ((slice(None, -2), slice(1, -1)), (slice(2, None), slice(1, -1)), (slice(1, -1), slice(None, -2)), (slice(1, -1), slice(2, None)))]
+    yb[1:-1, 1:-1] = np.where(ok[1:-1, 1:-1], y[1:-1, 1:-1]*.6+.1*sum(near_), -99)
+    o = grid_mesh(name, x, yb, z); import bmesh; bm = bmesh.new(); bm.from_mesh(o.data); bmesh.ops.delete(bm, geom=[f for f in bm.faces if min(v.co.z for v in f.verts) < -90], context="FACES"); bm.to_mesh(o.data); cnt = len(bm.faces)*2; bm.free()
+    md = o.modifiers.new("d", "DECIMATE"); md.ratio = min(1, tris/cnt); me = bpy.data.meshes.new_from_object(o.evaluated_get(bpy.context.evaluated_depsgraph_get())); o.modifiers.clear(); o.data = me; uv = me.uv_layers.new(name="UVMap")
+    li = np.zeros(len(me.loops), np.int32); me.loops.foreach_get("vertex_index", li); co = np.zeros(len(me.vertices)*3, np.float32); me.vertices.foreach_get("co", co); co = co.reshape(-1, 3)[li]; uv.data.foreach_set("uv", np.stack([(co[:, 0]-cx)/wide+.5, (co[:, 1]+cz)/wide+.5], -1).ravel().astype(np.float32)); o.hide_render = True; return o
+
 def bin_():
     R, LOW, TOP = 10.5, -4.2, 12; HOLE = np.array([-1.4, 5.4, -10.05]); hz = math.atan2(HOLE[0], -HOLE[2])
     wd = bpy.data.worlds.new("w"); SC.world = wd; wd.use_nodes = True; wd.node_tree.nodes["Background"].inputs[0].default_value = (.10, .14, .22, 1); wd.node_tree.nodes["Background"].inputs[1].default_value = .35
@@ -341,41 +375,18 @@ def bin_():
     lamp(HOLE+[.0, 0, .9], C("#ffcf8a"), 2600, .35, 1.5, (.3, 0, .8)); g = lamp(HOLE+[0, 0, .75], C("#ffb765"), 260, .3); lamp((0, 2.4, 0), C("#ffb878"), 420, 3); lamp((0, 9.5, 5), C("#a8c4e4"), 900, 3); lamp((-6, 1, 5), C("#ff9a52"), 90, 1.5); lamp((6.5, .8, -4), C("#7fb0c8"), 140, 1.5)
     mound = lambda x, z: np.maximum(LOW+.4, -.55-np.maximum(0, np.hypot(x, z)-4.8)*.30+.3*np.sin(x*1.3+1)*np.cos(z*1.1)*(np.hypot(x, z) > 4.8))
     a = np.linspace(-R, R, 300); z, x = np.meshgrid(a, a, indexing="ij"); base = grid_mesh("base", x, mound(x, z)-.35, z); paint(base, "col", mix(C("#2c2219"), C("#7a6040"), fbm(x*2, z*2))); put(base, material("base", rough=.9)); stuff = [base]
-    # Rubbish: real scanned things, plus crumpled paper, bags and card.
-    MD = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "public", "tactica", "models")); kinds = []
-    for id_, size in (("trashbag", 4.2), ("cardboard_box_01", 3.6), ("can_rusted", 1.7), ("plastic_bottle_gallon", 3.0), ("bleach_bottle", 2.6), ("russian_food_cans_01", 2.2), ("spray_paint_bottles", 2.4), ("cigarette_pack", 1.5), ("wine_bottles_01", 3.6), ("long_life_food", 2.0), ("cement_bag", 3.8), ("pizza", 2.6)):
-        p = os.path.join(MD, id_, id_+".gltf")
-        if not os.path.exists(p): print("missing", id_); continue
-        before = set(bpy.data.objects); bpy.ops.import_scene.gltf(filepath=p); new = [o for o in bpy.data.objects if o not in before]; ms = [o for o in new if o.type == "MESH"]
-        if any("_LOD" in o.name for o in ms): ms = [o for o in ms if "_LOD1" in o.name] or ms[:1]
-        for o in ms:
-            co = np.array([(o.matrix_world @ Vector(b))[:] for b in o.bound_box]); kinds.append((o, size/max(np.ptp(co, 0).max(), 1e-4), co.mean(0)))
-        for o in new: o.hide_render = True
-    def crumple(kind, c, s, seed):
-        nn = 80; th, ph = np.meshgrid(np.linspace(0, math.pi, nn), np.linspace(0, 2*math.pi, nn*2, endpoint=False), indexing="ij"); d = np.stack([np.sin(th)*np.sin(ph), np.cos(th), np.sin(th)*np.cos(ph)]); c1 = cells(d[0]*2.6+seed+d[1]*1.3, d[2]*2.6+d[1]*1.9, .95, seed); c2 = cells(d[0]*5.5+seed-d[1]*2, d[2]*5.5+d[1]*3.7, .95, seed+4); k = .74+.20*c1[0]+.07*c2[0]+.42*(fbm(d[0]*1.6+seed, d[1]*1.6, d[2]*1.6)-.3)
-        o = grid_mesh("paper", c[0]+d[0]*k*s, c[1]+d[1]*k*s*.8, c[2]+d[2]*k*s, wrap=True); col = {"paper": C("#d9d0bd"), "foil": C("#b9bcc2"), "brown": C("#9a6d3e"), "red": C("#a3352a"), "green": C("#3f6a4a"), "news": C("#b9b3a2")}[kind]; sm = fbm(d[0]*6+seed, d[1]*6, d[2]*6); paint(o, "col", mix(col*.45, col, np.clip(sm*1.8-.3, 0, 1))); put(o, bpy.data.materials.get("p_"+kind) or material("p_"+kind, rough=.28 if kind == "foil" else .85, metal=1 if kind == "foil" else 0)); return o
+    kinds = scanned()
     k = 0
     for i in range(460):
         a = rnd.uniform(0, 2*math.pi); d = math.sqrt(rnd.uniform(5.3**2, 10.2**2)); x, z = math.sin(a)*d, math.cos(a)*d; y = float(mound(np.array(x), np.array(z))); front = z > 4.4 and abs(x) < 6.5; y -= .55*front
         if not kinds or (i % 3 if not front else i % 4 == 0): stuff.append(crumple(rnd.choice(["paper", "paper", "news", "brown", "brown", "foil", "red", "green"]), (x, y+rnd.uniform(-.2, .15), z), rnd.uniform(.28, .8), i))
         else:
-            src, s, mid = kinds[k % len(kinds)]; k += 1; s = s*(1.35 if front else 1)*(.55 if front and max(src.dimensions)*s > 3.2 else 1); o = link(bpy.data.objects.new("junk", src.data)); from mathutils import Matrix, Euler
-            o.matrix_world = Matrix.Translation(W((x, y+.05, z))) @ Euler((rnd.uniform(-.7, .7)+(math.pi/2)*(i % 2), rnd.uniform(-.6, .6), rnd.uniform(0, 6.28))).to_matrix().to_4x4() @ Matrix.Scale(s*rnd.uniform(.8, 1.1)*(.5 if front else 1), 4) @ Matrix.Translation(-Vector(mid)) @ src.matrix_world; stuff.append(o)
+            src, s, mid = kinds[k % len(kinds)]; k += 1; s = s*(1.35 if front else 1)*(.55 if front and max(src.dimensions)*s > 3.2 else 1); stuff.append(lying(src, s, mid, x, y+.05, z, i % 2, rnd.uniform(.8, 1.1)*(.5 if front else 1)))
     # The pizza box under the board.
     bpy.ops.mesh.primitive_cube_add(size=1, location=(0, 0, -.47)); px = bpy.context.object; px.scale = (9.8, 9.8, .14); px.rotation_euler[2] = .06; put(px, material("card", C("#a9743f"), .9, bump=(4, .3, .04)))
-    bpy.context.view_layer.update(); dg = bpy.context.evaluated_depsgraph_get(); lid.hide_viewport = True
+    bpy.context.view_layer.update(); lid.hide_viewport = True
     for o, *_ in kinds: o.hide_viewport = True          # the originals, still at the middle
-    dg = bpy.context.evaluated_depsgraph_get(); dg.update()
-    N = 230; t = np.linspace(-12, 12, N); z, x = np.meshgrid(t, t, indexing="ij"); y = np.full(x.shape, -9.)
-    for i in range(N):
-        for j in range(N):
-            if math.hypot(x[i, j], z[i, j]) < R-.8:
-                h, p, *_ = SC.ray_cast(dg, Vector((x[i, j], -z[i, j], 11)), Vector((0, 0, -1))); y[i, j] = min(p[2], 1.6) if h else -9
-    ok = (y > -8); yb = y.copy()
-    yb[1:-1, 1:-1] = np.where(ok[1:-1, 1:-1], y[1:-1, 1:-1]*.6+.1*(np.where(ok[:-2, 1:-1], y[:-2, 1:-1], y[1:-1, 1:-1])+np.where(ok[2:, 1:-1], y[2:, 1:-1], y[1:-1, 1:-1])+np.where(ok[1:-1, :-2], y[1:-1, :-2], y[1:-1, 1:-1])+np.where(ok[1:-1, 2:], y[1:-1, 2:], y[1:-1, 1:-1])), -9)
-    global H_LOW; o = grid_mesh("low_near", x, yb, z); import bmesh; bm = bmesh.new(); bm.from_mesh(o.data); bmesh.ops.delete(bm, geom=[f for f in bm.faces if min(v.co.z for v in f.verts) < -8], context="FACES"); bm.to_mesh(o.data); cnt = len(bm.faces)*2; bm.free()
-    md = o.modifiers.new("d", "DECIMATE"); md.ratio = min(1, 26000/cnt); me = bpy.data.meshes.new_from_object(o.evaluated_get(bpy.context.evaluated_depsgraph_get())); o.modifiers.clear(); o.data = me; uv = me.uv_layers.new(name="UVMap")
-    li = np.zeros(len(me.loops), np.int32); me.loops.foreach_get("vertex_index", li); co = np.zeros(len(me.vertices)*3, np.float32); me.vertices.foreach_get("co", co); co = co.reshape(-1, 3)[li]; uv.data.foreach_set("uv", (co[:, :2]/24+.5).ravel().astype(np.float32)); o.hide_render = True
+    o = seen_from_above("low_near", NEAR, lambda x, z: np.hypot(x, z) < R-.8, 1.6, 26000)
     board(4.45, -.4); return [o]
 
 # ---------- Puzzle Rush: a rock adrift over a ringed giant ----------
@@ -448,10 +459,17 @@ def space():
         v = ss(.055, .012, d2-d1)*ss(.46, .66, fbm(x*.35+8, z*.35, n=3))*ss(4.7, 5.5, np.maximum(np.abs(x), np.abs(z)))*ss(.55, .85, s)*ss(-1.5, -.6, y); return c, v[..., None]*mix(C("#b030ff"), C("#40e0ff"), ss(.42, .6, fbm(x*.2, z*.2+4, n=2)))*1.7
     crystals(H); lows = ground(H, look, material("moonrock", rough=.8, emit=True, bump=(7, .45, .06)), -2.6, mid_n=60, clip=True); board(); return lows
 
-lows = {"ice": ice, "volcano": volcano, "demon": demon, "bin": bin_, "space": space}[WORLD]()
+WORLDS = {"ice": ice, "volcano": volcano, "demon": demon, "bin": bin_, "space": space}
+NO_MID = {"bin", "space"}
+if WORLD in PLACES: exec(compile(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "tactica-places.py")).read(), "tactica-places.py", "exec"))
+lows = WORLDS[WORLD]()
 grounds = [o for o in bpy.data.objects if o.name in ("near", "mid")]
-for o in grounds: o.hide_render = True
+if WORLD in PLACES:          # there, but not seen: a room's floor must still keep the light out
+    grounds = [o for o in bpy.data.objects if o.type in ("MESH", "CURVE") and o not in FAR_ONLY and o.visible_camera]
+    for o in grounds: o.visible_camera = False
+else:
+    for o in grounds: o.hide_render = True
 if "above" not in A: pano()
-for o in grounds: o.hide_render = False
+for o in grounds: o.hide_render, o.visible_camera = o.hide_render and WORLD in PLACES, True
 for o in FAR_ONLY: o.hide_render = True
-if "pano" not in A: above(lows, WORLD not in ("bin", "space"))
+if "pano" not in A: above(lows, WORLD not in NO_MID)

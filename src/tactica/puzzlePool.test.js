@@ -85,7 +85,7 @@ describe.runIf(existsSync(new URL("400.json", dir)))("the imported files", () =>
     expect(averages[0]).toBeLessThan(510);
     for (let i = 1; i < averages.length; i++) {
       expect(averages[i]).toBeGreaterThan(averages[i - 1]);
-      expect(averages[i] - averages[i - 1]).toBeLessThan(60);
+      expect(averages[i] - averages[i - 1]).toBeLessThan(80);
     }
   });
 

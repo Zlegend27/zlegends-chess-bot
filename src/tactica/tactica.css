@@ -129,11 +129,10 @@
 .tactica .tc-bar > i { display: block; height: 100%; border-radius: 99px; transition: width 500ms ease; }
 /* A boss's health, notched, under his name. */
 .tactica .tc-bosshealth { display: flex; gap: 2px; height: 10px; margin-top: 4px; min-width: 132px; border-radius: 99px; padding: 2.5px; background: #1a0d05; box-shadow: inset 0 0 0 1.5px var(--tc-brass); overflow: hidden; }
-.tactica .tc-bosshealth > i { flex: 1; background: linear-gradient(#ff7a68, #c0281f); transition: background-color 400ms ease, opacity 400ms ease; }
+.tactica .tc-bosshealth > i { flex: 1; overflow: hidden; background: rgba(192, 40, 31, 0.14); }
+.tactica .tc-bosshealth > i > b { display: block; height: 100%; background: linear-gradient(#ff7a68, #c0281f); transform-origin: 0 50%; transition: transform 400ms ease; }
 .tactica .tc-bosshealth > i:first-child { border-radius: 99px 0 0 99px; }
 .tactica .tc-bosshealth > i:last-child { border-radius: 0 99px 99px 0; }
-.tactica .tc-bosshealth > i:only-child { border-radius: 99px; }
-.tactica .tc-bosshealth > i[data-lost="true"] { opacity: 0.12; }
 /* The map's frame. */
 .tactica .tc-frame { border: 0; border-radius: 10px; padding: 4px; background: linear-gradient(#2a1608, var(--tc-lacquer)); box-shadow: inset 0 0 0 2px var(--tc-brass), 0 3px 0 #0d0603; }
 .tactica .tc-frame[aria-pressed="true"] { box-shadow: inset 0 0 0 2px var(--tc-gold-hi), 0 0 12px rgba(255, 200, 100, 0.5), 0 3px 0 #0d0603; }

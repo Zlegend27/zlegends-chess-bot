@@ -94,7 +94,9 @@ export async function fetchLeaderboard(duration, limit = 10, mode = "rush", sinc
 }
 
 /** A finished Chess Run (Chess Tactica), started from floor 1. Its
- *  score is floors cleared, a challenged floor counting double. Saved only
+ *  score is floors cleared, a challenged floor counting double. A finished
+ *  run is saved as floor 40, which is what the database knows as the end
+ *  (the run had 40 floors until 2026-12-26, and has 32 now). Saved only
  *  once supabase/010_run_leaderboard.sql has been run; quietly dropped
  *  before that. Never throws. */
 export async function submitRunScore({ score, floor, won = false, hard = false, displayName }) {
@@ -105,8 +107,8 @@ export async function submitRunScore({ score, floor, won = false, hard = false, 
       client_id: getClientId(),
       display_name: (displayName || "").trim().slice(0, 24) || null,
       score: Math.max(0, Math.min(100, Math.round(score))),
-      floor: Math.max(1, Math.min(40, Math.round(floor))),
-      won: !!won && floor >= 40,
+      floor: won ? 40 : Math.max(1, Math.min(40, Math.round(floor))),
+      won: !!won,
       hard: !!hard,
     });
   } catch {

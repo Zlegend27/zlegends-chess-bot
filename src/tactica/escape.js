@@ -217,7 +217,7 @@ export function seeded(seed) {
 /** How hard an escape floor is: the fewest moves it takes, growing slowly
  *  with the floor, plus one spare move on the early ones. */
 export function escapePar(floor) {
-  const par = Math.min(5, 3 + Math.floor(floor / 10));
+  const par = Math.min(5, 3 + Math.floor(floor / 8));
   return { par, spare: floor < 10 ? 1 : 0 };
 }
 
@@ -242,7 +242,7 @@ export function makeEscape(floor, random = Math.random) {
     const junkCount = 6 + Math.floor(random() * 6);
     for (let i = 0; i < junkCount; i++) { const sq = free(); junk.add(sq); taken.add(sq); }
     const guards = new Map();
-    const guardCount = 3 + Math.floor(random() * 3) + Math.min(2, Math.floor(floor / 10));
+    const guardCount = 3 + Math.floor(random() * 3) + Math.min(2, Math.floor(floor / 8));
     for (let i = 0; i < guardCount; i++) {
       const sq = pick(all.filter((s) => !taken.has(s) && rankOf(s) >= 2));
       guards.set(sq, pick([1, 1, 2, 3, 4, 5]));

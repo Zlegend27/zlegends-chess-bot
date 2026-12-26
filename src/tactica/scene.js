@@ -17,6 +17,7 @@ import { beatOf, speedAt } from "./pieces/timing.js";
 import { HitFx } from "./pieces/hitFx.js";
 import { play as playSound, ATTACK_CUES, buzz } from "./sound.js";
 import { artSettled } from "./sets/art.js";
+import { withBonesSent } from "./bones.js";
 import { sharpnessSteps, pickSharpness, PLAY_BUDGET } from "./sharpness.js";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { clone as cloneSkinned } from "three/examples/jsm/utils/SkeletonUtils.js";
@@ -2651,8 +2652,13 @@ export class TacticaScene {
   }
 
   render() {
-    if (this.post) this.composer.render();
-    else this.renderer.render(this.scene, this.camera);
+    this.scene.updateMatrixWorld();
+    this.scene.matrixWorldAutoUpdate = false;
+    withBonesSent(this.renderer, () => {
+      if (this.post) this.composer.render();
+      else this.renderer.render(this.scene, this.camera);
+    });
+    this.scene.matrixWorldAutoUpdate = true;
   }
 
   setSharpness(ratio) {

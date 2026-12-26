@@ -18,7 +18,7 @@ import EntryFilm from "./EntryFilm";
 import CreditsRoll from "./CreditsRoll";
 import {
   START_HEALTH, wrongMoveDamage, phasesForFloor, isStoryFloor, timerSeconds, ratingFor,
-  rushDamage, pickPuzzle, effectFloors, offer, choose, floorScore, maxPliesFor, minPliesFor, rememberSeen, isBonusAfter, HARD_MODE_RATING,
+  rushDamage, pickPuzzle, effectFloors, offer, choose, floorScore, maxPliesFor, minPliesFor, rememberSeen, isBonusAfter, HARD_MODE_RATING, clockTightens,
 } from "./binRun";
 import { loadStory, saveStory, isHard, beatStory } from "./story";
 import { loadRun, saveRun, forgetRun, carriedOn } from "./savedRun";
@@ -47,7 +47,7 @@ const HURT_MS = 800;
 /* How long the card of tactics stays between two floors, unless tapped. */
 const FLOOR_CARD_MS = 2400;
 
-/* The Chess Run: forty floors across four worlds (worlds.js), and
+/* The Chess Run: 32 floors across four worlds (worlds.js), and
    then the run is won. Each floor is a battle of a few real puzzles
    (phases), played as one colour, with one shared health bar for the whole
    run. A world's last floor can be a boss floor: one long puzzle. A run
@@ -114,11 +114,13 @@ function SparkBurst() {
   );
 }
 
-/** A boss's health: a red notch for every good move it still takes. */
-function BossHealth({ name, hits, total }) {
+/** What a boss has left: a piece of the bar for each round, which drains as
+ *  its moves are found. `lost` is in rounds. */
+function BossHealth({ name, rounds, lost }) {
+  const left = Math.max(0, rounds - lost);
   return (
-    <div className="tc-bosshealth" role="meter" aria-label={`${name}'s health`} aria-valuemin={0} aria-valuemax={total} aria-valuenow={Math.max(0, total - hits)}>
-      {Array.from({ length: total }, (_, i) => <i key={"notch" + i} data-lost={i >= total - hits} />)}
+    <div className="tc-bosshealth" role="meter" aria-label={`${name}'s health`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round((100 * left) / rounds)}>
+      {Array.from({ length: rounds }, (_, i) => <i key={"round" + i}><b style={{ transform: `scaleX(${Math.min(1, Math.max(0, left - i))})` }} /></i>)}
     </div>
   );
 }
@@ -196,7 +198,7 @@ export default function RunMode({ pieceImgSrc, sweetheart, best, onBest, display
   const runIdRef = useRef(0);
 
   const [stage, setStage] = useState("intro"); // intro | arrive | ending | omen | story | bossCard | playing | choice | cursed | defeat | over
-  /* How the run ended: null while it's on, then "won" (floor 40 cleared),
+  /* How the run ended: null while it's on, then "won" (the last floor cleared),
      "lost" (health ran out) or "quit". */
   const [ending, setEnding] = useState(null);
   /* The furthest world ever reached (0 to 3), kept on the device: a run can
@@ -272,7 +274,6 @@ export default function RunMode({ pieceImgSrc, sweetheart, best, onBest, display
   const floorCardRef = useRef(null);
   const [choices, setChoices] = useState(null);
   /* Good moves landed on this floor's boss, for his health bar. */
-  const [bossHits, setBossHits] = useState(0);
   /* He was already beaten when this run was picked up again. */
   const [bossGone, setBossGone] = useState(false);
   /* The run left unfinished, offered on the start screen (savedRun.js). */
@@ -411,10 +412,10 @@ export default function RunMode({ pieceImgSrc, sweetheart, best, onBest, display
     const live = stage !== "intro", w = worldIndex(floor);
     set.setSnow(live && w === 0 && isSnowFloor(floor));
     set.setIntense(live && isIntense(floor) && stage !== "omen");
-    /* The pizza monster: his eyes over the far edge on floor 9, all of him
-       on floor 10. The bear: far off, then on his way from the sixth floor,
+    /* The pizza monster: his eyes over the far edge on floor 7, all of him
+       on floor 8. The bear: far off, then on his way from the fifth floor,
        at the board on the tenth. (The omen moves them itself.) */
-    if (stage !== "omen") set.setBoss(!live || bossGone ? 0 : isBossFloor(floor) ? 2 : w === 0 ? (floorInWorld(floor) === 9 ? 1 : 0) : isIntense(floor) ? 1 : 0);
+    if (stage !== "omen") set.setBoss(!live || bossGone ? 0 : isBossFloor(floor) ? 2 : w === 0 ? (floorInWorld(floor) === FLOORS_PER_WORLD - 1 ? 1 : 0) : isIntense(floor) ? 1 : 0);
     /* With the boss over the board, the whole-board view makes room for him. */
     sceneRef.current?.setBossRoom(live && isBossFloor(floor) ? 1 : 0);
   }, [floor, stage, setKind, setReady, bossGone]);
@@ -480,7 +481,7 @@ export default function RunMode({ pieceImgSrc, sweetheart, best, onBest, display
   /* Arriving in a new world: its short film (EntryFilm, film3d/worldFilms.js)
      plays while the world's scenery builds behind it, then the world's
      card. A tap skips the film. */
-  /* The bin's sixth floor opens with an omen: something strikes the bin,
+  /* The bin's fifth floor opens with an omen: something strikes the bin,
      everything in it jumps, and two eyes show over the far edge. Then the
      card, and from here the bin is a worse place. */
   useEffect(() => {
@@ -787,7 +788,7 @@ export default function RunMode({ pieceImgSrc, sweetheart, best, onBest, display
    *  fetched. It's remembered so later runs show others. */
   const pickFor = async (f, phaseIndex, eff, s = null) => {
     const rating = ratingFor(f, phaseIndex, eff) + (hardRef.current ? HARD_MODE_RATING : 0);
-    const options = { seen: seenRef.current, maxPlies: maxPliesFor(f), minPlies: minPliesFor(f) };
+    const options = { seen: seenRef.current, maxPlies: maxPliesFor(f), minPlies: minPliesFor(f, phaseIndex) };
     let big = await poolNear(rating);
     /* A run opens with a show: a capture that is also checkmate. */
     if (f === 1 && phaseIndex === 0 && !hardRef.current) { const showy = showyRows(big.filter((r) => !usedRef.current.has(r.id) && !seenRef.current.includes(r.id))); if (showy.length) big = showy; }
@@ -820,7 +821,6 @@ export default function RunMode({ pieceImgSrc, sweetheart, best, onBest, display
       if (lines) { await showCard(worldOf(f).boss, [...lines.intro, ...recall], "dread"); if (run !== runIdRef.current) return; }
       /* No puzzle yet: the clock and the map stay away until there is. */
       setPuzzle(null);
-      setBossHits(0);
       setStage("playing");
       busyRef.current = true;
       setBusy(true);
@@ -870,7 +870,6 @@ export default function RunMode({ pieceImgSrc, sweetheart, best, onBest, display
     const mySide = p.fen.split(" ")[1] === "b" ? -1 : 1;
     setPuzzle(p);
     setPlayed(done);
-    setBossHits(Math.ceil(done.length / 2));
     setChosen(null);
     setPromoting(null);
     setMisses(0);
@@ -893,8 +892,10 @@ export default function RunMode({ pieceImgSrc, sweetheart, best, onBest, display
       }
       if (startView === "board") scene.showBoard();
     }
-    say(index > 0 ? `Phase ${index + 1}` : isBossFloor(f) ? `${worldOf(f).boss} · one long battle` : `Floor ${f}`, "info");
-    const peekFloor = worldIndex(f) === 0 ? floorInWorld(f) === 9 : isIntensify(f);
+    const rounds = phasesForFloor(f);
+    if (isBossFloor(f)) say(index + 1 === rounds ? "Last round" : `Round ${index + 1} of ${rounds}`, index + 1 === rounds ? "bad" : "info");
+    else say(index > 0 ? `Phase ${index + 1}` : `Floor ${f}`, "info", { sub: index === 0 && clockTightens(f) ? "Less time on the clock" : null });
+    const peekFloor = worldIndex(f) === 0 ? floorInWorld(f) === FLOORS_PER_WORLD - 1 : isIntensify(f);
     if (index === 0 && peekFloor && BOSS_STORY[worldOf(f).id]) { const run = runIdRef.current; setTimeout(() => { if (run === runIdRef.current) say(BOSS_STORY[worldOf(f).id].peek, "bad"); }, 1700); }
     if (p.before && !done.length) {
       const run = runIdRef.current;
@@ -940,7 +941,7 @@ export default function RunMode({ pieceImgSrc, sweetheart, best, onBest, display
   const nextAfterPhase = async () => {
     if (phase + 1 < phases) {
       playSound("chime", { volume: 0.8 });
-      say(runRef.current.guided ? "That's how it's done. Now you try one" : "Phase cleared", "good");
+      say(runRef.current.guided ? "That's how it's done. Now you try one" : isBossFloor(floor) ? `${worldOf(floor).boss} is hurt` : "Phase cleared", "good");
       runRef.current.guided = false;
       keep({ at: "phase", floor, phase: phase + 1, puzzle: null, played: [], score });
       const run = runIdRef.current;
@@ -948,6 +949,8 @@ export default function RunMode({ pieceImgSrc, sweetheart, best, onBest, display
       if (run !== runIdRef.current) return;
       const p = await pickFor(floor, phase + 1, effect, side);
       if (run !== runIdRef.current) return;
+      /* Down to his last round, a boss lets you know it. */
+      if (phase + 2 === phases && bossOn(floor)) { await bossOn(floor).roar(); if (run !== runIdRef.current) return; }
       await loadPhase(p, phase + 1, effect, false);
       return;
     }
@@ -1454,7 +1457,7 @@ export default function RunMode({ pieceImgSrc, sweetheart, best, onBest, display
       await landMove(move, await showing);
       if (gone()) return;
       /* On a boss floor every good move lands on him. */
-      if (isBossFloor(floor)) { bossOn(floor)?.hurt?.(verdict.solved ? 1.5 : 1); setBossHits((h) => h + 1); }
+      if (isBossFloor(floor)) { bossOn(floor)?.hurt?.(verdict.solved ? 1.5 : 1); }
       const afterMine = [...played, verdict.san];
       if (verdict.solved) {
         const ideas = ideasOf(puzzle.fen, afterMine);
@@ -1640,7 +1643,7 @@ export default function RunMode({ pieceImgSrc, sweetheart, best, onBest, display
                 <div>
                   <div className="tc-label tc-where">{escape ? "Bonus" : `${worldOf(floor).name} · Floor ${floor}`}</div>
                   <div className="tc-display text-[15px]">{escape ? "Escape to the light" : isBossFloor(floor) ? worldOf(floor).boss : `Phase ${phase + 1} of ${phases}`}</div>
-                  {!escape && isBossFloor(floor) && <BossHealth name={worldOf(floor).boss} hits={bossHits} total={puzzle ? Math.ceil(puzzle.moves.length / 2) : 1} />}
+                  {!escape && isBossFloor(floor) && <BossHealth name={worldOf(floor).boss} rounds={phases} lost={puzzle ? phase + Math.ceil(played.length / 2) / Math.ceil(puzzle.moves.length / 2) : 0} />}
                 </div>
               </div>
               {opened && <div role="timer" className={"tc-plate text-[26px] " + (low ? "tc-low" : "")}>{clock(timeLeft)}</div>}
@@ -1787,7 +1790,7 @@ export default function RunMode({ pieceImgSrc, sweetheart, best, onBest, display
           <p className="m-0 max-w-[30ch] text-base text-[var(--tc-cream-dim)]">
             {isWorldStart(floor)
               ? `Floors ${floor} to ${floor + 9}.${worldOf(floor).boss ? ` ${worldOf(floor).boss} waits on the last one.` : ""}`
-              : `${10 - floorInWorld(floor) + 1} floors left in this world.`}
+              : `${FLOORS_PER_WORLD - floorInWorld(floor) + 1} floors left in this world.`}
             {floor > runRef.current.from ? " Any reward or challenge ends here." : ""}
           </p>
           <BrassButton onClick={() => startBattle(floor, null)}>Continue</BrassButton>
