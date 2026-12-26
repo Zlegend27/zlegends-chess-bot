@@ -3,7 +3,7 @@ import sys,subprocess,numpy as np
 from concurrent.futures import ProcessPoolExecutor
 from multiprocessing import get_context
 from comp import grade
-CLIPS=dict(film=(('pour',40),('fall',54),('light',78),('eyes',48),('rise1',29),('rise2',22),('rise3',22),('rise4',21),('group',68)),hold=(('hold',48),),yes=(('yes',60),),refused=(('refused',48),))
+CLIPS=dict(climb=(('rim',62),('down',66),('away',76)),film=(('pour',40),('fall',54),('light',78),('eyes',48),('rise1',29),('rise2',22),('rise3',22),('rise4',21),('group',68)),hold=(('hold',48),),yes=(('yes',60),),refused=(('refused',48),))
 def one(a): return grade(*a).tobytes()
 if __name__=='__main__':
     out=sys.argv[1]

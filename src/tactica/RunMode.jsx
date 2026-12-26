@@ -15,6 +15,7 @@ import { noteTacticaChange } from "./accountSync.js";
 import { submitRunScore } from "../utils/leaderboard";
 import { wakeMemory, openMemories, lessonBefore } from "./memories";
 import EntryFilm from "./EntryFilm";
+import ClimbFilm, { fetchClimb } from "./ClimbFilm";
 import CreditsRoll from "./CreditsRoll";
 import {
   START_HEALTH, wrongMoveDamage, phasesForFloor, isStoryFloor, timerSeconds, ratingFor,
@@ -276,6 +277,8 @@ export default function RunMode({ pieceImgSrc, sweetheart, best, onBest, display
   /* Good moves landed on this floor's boss, for his health bar. */
   /* He was already beaten when this run was picked up again. */
   const [bossGone, setBossGone] = useState(false);
+  /* The climb out of the bin, before the icy lake's own film. */
+  const [climbing, setClimbing] = useState(false);
   /* The run left unfinished, offered on the start screen (savedRun.js). */
   const [savedRun, setSavedRun] = useState(loadRun);
   /* What `keep` last wrote, so each step only says what changed. */
@@ -379,6 +382,14 @@ export default function RunMode({ pieceImgSrc, sweetheart, best, onBest, display
     /* The bin is part of every mode; the other worlds' scenery loads only
        when the run reaches them, so opening Tactica stays quick. */
     let gone = false, bin = null;
+    /* A bonus escape's garbage is new to the scene: without this its first
+       picture stalled while its shaders were built. */
+    scene.ahead.push(() => {
+      const props = placeEscapeProps(scene, [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11], 12, setKind);
+      props.bury([13, 14]);
+      props.warn([15]);
+      return () => props.dispose();
+    });
     const dress = (make) => {
       if (gone) return;
       bin = make(scene);
@@ -414,7 +425,7 @@ export default function RunMode({ pieceImgSrc, sweetheart, best, onBest, display
     set.setIntense(live && isIntense(floor) && stage !== "omen");
     /* The pizza monster: his eyes over the far edge on floor 7, all of him
        on floor 8. The bear: far off, then on his way from the fifth floor,
-       at the board on the tenth. (The omen moves them itself.) */
+       at the board on the eighth. (The omen moves them itself.) */
     if (stage !== "omen") set.setBoss(!live || bossGone ? 0 : isBossFloor(floor) ? 2 : w === 0 ? (floorInWorld(floor) === FLOORS_PER_WORLD - 1 ? 1 : 0) : isIntense(floor) ? 1 : 0);
     /* With the boss over the board, the whole-board view makes room for him. */
     sceneRef.current?.setBossRoom(live && isBossFloor(floor) ? 1 : 0);
@@ -729,6 +740,7 @@ export default function RunMode({ pieceImgSrc, sweetheart, best, onBest, display
     if (isStoryFloor(f)) {
       /* A story floor ends any reward or challenge. */
       setEffect(null);
+      setClimbing(f === firstFloorOf(1));
       setStage(isIntensify(f) ? "omen" : isWorldStart(f) && f > 1 ? "arrive" : "story");
       return;
     }
@@ -996,6 +1008,7 @@ export default function RunMode({ pieceImgSrc, sweetheart, best, onBest, display
     setBusy(true);
     if (isBossFloor(floor)) {
       const fell = runIdRef.current;
+      if (worldIndex(floor) === 0) fetchClimb();
       /* Beating a boss wakes a memory (memories.js). */
       const memory = preview() ? null : wakeMemory(worldIndex(floor));
       if (memory) {
@@ -1778,7 +1791,8 @@ export default function RunMode({ pieceImgSrc, sweetheart, best, onBest, display
         </div>
       )}
 
-      {stage === "arrive" && <EntryFilm world={worldOf(floor).id} sceneRef={sceneRef} setRef={binRef} ready={builtKind === setKind && setReady > 0} onDone={() => setStage("story")} />}
+      {stage === "arrive" && climbing && <ClimbFilm onDone={() => setClimbing(false)} />}
+      {stage === "arrive" && !climbing && <EntryFilm world={worldOf(floor).id} sceneRef={sceneRef} setRef={binRef} ready={builtKind === setKind && setReady > 0} onDone={() => setStage("story")} />}
       {stage === "ending" && <EntryFilm world="ending" sceneRef={sceneRef} setRef={binRef} ready={builtKind === setKind && setReady > 0} onDone={() => setStage("credits")} />}
       {stage === "credits" && <CreditsRoll onDone={() => endRun("won")} />}
       {stage === "story" && (

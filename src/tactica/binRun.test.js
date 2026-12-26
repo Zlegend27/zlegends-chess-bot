@@ -40,7 +40,7 @@ describe("the Chess Run", () => {
   });
 
   test("puzzles stay short early on, and a boss's are long, his last the longest", () => {
-    expect([1, 3, 4, 7, 8, 9, 12, 13, 17].map(maxPliesFor)).toEqual([3, 3, 5, 5, Infinity, 5, 5, Infinity, Infinity]);
+    expect([1, 3, 4, 7, 8, 9, 12, 13, 16, 17, 24].map(maxPliesFor)).toEqual([3, 3, 5, 5, 7, 5, 5, Infinity, 9, Infinity, Infinity]);
     expect([7, 8, 32].map((f) => minPliesFor(f))).toEqual([0, BOSS_MIN_PLIES, BOSS_MIN_PLIES]);
     expect([minPliesFor(8, 3), minPliesFor(32, 4)]).toEqual([BOSS_LAST_PLIES, BOSS_LAST_PLIES]);
   });

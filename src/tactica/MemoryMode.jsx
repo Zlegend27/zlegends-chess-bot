@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from "react";
-import * as THREE from "three";
 import { createEngine, mFrom, mPromo, mTo, M120TO64, EMPTY } from "../engine/chessEngine";
 import { judgePuzzleMove } from "../utils/puzzleSession";
 import { loadSetting } from "../utils/storage";
@@ -12,7 +11,8 @@ import { MEMORIES, openMemories } from "./memories";
 import { loadStory } from "./story";
 import { levelsOf, loadBonds, recordMove, levelUpText, KIND_NAMES } from "./bonds";
 
-/* Memories: a famous game, played with ghost pieces in a pale mist. The
+/* Memories: a famous game, played with ghost pieces where it was played, as
+   the pieces half remember it (sets/places.js). The
    player plays one side's moves, the ghosts answer with the game's own.
    Nothing can be lost: a wrong move is just "not that", and after two the
    piece to move glows. At the end, what the pieces learned. */
@@ -60,11 +60,19 @@ export default function MemoryMode({ start = null, onExit }) {
     return list;
   };
 
-  /* The scene: the board in a dark blue mist, motes drifting, every piece a
-     ghost. */
+  /* The scene: the memory's own place, dim and blue, every piece a ghost. It
+     is built once a memory is picked, so it is usually there by the time its
+     words are read. */
   /* If the phone drops the 3D, rebuild on a fresh canvas (useLostRebuild). */
   const { epoch, onLost } = useLostRebuild(sceneRef);
+  const place = memory?.place ?? null;
+  const [built, setBuilt] = useState(null);
+  /* A rebuild mustn't cancel a ghost's reply on its way, as leaving does. */
+  const rebuilding = useRef(false);
+  const lastEpoch = useRef(epoch);
+  if (lastEpoch.current !== epoch) { lastEpoch.current = epoch; rebuilding.current = true; }
   useEffect(() => {
+    if (!place) return undefined;
     const scene = new TacticaScene(canvasRef.current, {
       onLost,
       flipped: false,
@@ -73,35 +81,30 @@ export default function MemoryMode({ start = null, onExit }) {
       onDoubleTap: (sq) => tapRef.current(sq),
       onDragStart: (sq) => dragStartRef.current(sq),
       onDrop: (sq) => dropRef.current(sq),
+      later: true,
     });
     sceneRef.current = scene;
-    scene.scene.fog = new THREE.FogExp2("#0b1322", 0.035);
-    scene.setLook?.({ glow: 0.5, glowFrom: 0.85, vignette: 0.75, tint: "#c6d8ff" });
     scene.setSpirits(true);
-    /* Motes of light drifting up through the mist. */
-    const N = 260, pos = new Float32Array(N * 3), motes = [];
-    for (let i = 0; i < N; i++) motes.push({ x: (Math.random() - 0.5) * 30, y: Math.random() * 10 - 2, z: (Math.random() - 0.5) * 30, s: 0.15 + Math.random() * 0.35 });
-    const geo = new THREE.BufferGeometry();
-    geo.setAttribute("position", new THREE.BufferAttribute(pos, 3));
-    const points = new THREE.Points(geo, new THREE.PointsMaterial({ color: "#bcdcff", size: 0.06, transparent: true, opacity: 0.6, depthWrite: false, blending: THREE.AdditiveBlending }));
-    points.frustumCulled = false;
-    scene.scene.add(points);
-    scene.everyFrame.push((dt) => {
-      for (let i = 0; i < N; i++) { const m = motes[i]; m.y += dt * m.s; if (m.y > 8) m.y = -2; pos[i * 3] = m.x; pos[i * 3 + 1] = m.y; pos[i * 3 + 2] = m.z; }
-      geo.attributes.position.needsUpdate = true;
-    });
-    /* A rebuild mid-memory puts the position back. */
-    if (epoch > 0 && stage === "playing") scene.setPieces(piecesNow());
-    else scene.setPieces([]);
+    let gone = false, set = null;
+    /* If the place can't be fetched, the memory still plays, in the dark. */
+    const open = () => { if (!gone) scene.open().then(() => { if (!gone) setBuilt(place); }); };
+    import("./sets/places").then((m) => {
+      if (gone) return;
+      set = m.dressPlace(scene, place);
+      scene.everyFrame.push((dt) => set.update(dt));
+      open();
+    }, open);
+    /* A rebuild mid-memory puts the position back; before one, the pieces
+       are already standing there. */
+    if (stage !== "playing") eng.loadFen(memory.fen);
+    scene.setFlipped(mySide === -1);
+    scene.setPieces(piecesNow());
     scene.showBoard();
     /* Leaving bumps the run on purpose, so a ghost reply still on its way is dropped. */
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    return () => { if (!epochChanging.current) runRef.current++; epochChanging.current = false; scene.dispose(); sceneRef.current = null; };
+    return () => { gone = true; setBuilt(null); if (!rebuilding.current) runRef.current++; rebuilding.current = false; set?.dispose?.(); scene.dispose(); sceneRef.current = null; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [epoch]);
-  const epochChanging = useRef(false);
-  const lastEpoch = useRef(epoch);
-  if (lastEpoch.current !== epoch) { lastEpoch.current = epoch; epochChanging.current = true; }
+  }, [epoch, place]);
 
   const begin = (m) => {
     runRef.current++;
@@ -219,7 +222,7 @@ export default function MemoryMode({ start = null, onExit }) {
     return false;
   };
 
-  const toList = () => { runRef.current++; busyRef.current = false; setPromoting(null); setSelected(null); setStage("list"); sceneRef.current?.setPieces([]); };
+  const toList = () => { runRef.current++; busyRef.current = false; setPromoting(null); setSelected(null); setStage("list"); };
   /* Back (the phone's, or Escape) from a memory goes to the list of them,
      not out to Tactica's menu. */
   useBackLayer(stage !== "list", toList);
@@ -231,6 +234,11 @@ export default function MemoryMode({ start = null, onExit }) {
       <div key={"canvas" + epoch} ref={canvasRef} className="absolute inset-0 block size-full touch-none" />
 
       {settingsOpen && <SettingsOverlay onClose={() => setSettingsOpen(false)} />}
+      {stage === "playing" && built !== place && (
+        <div className="tc-scrim pointer-events-none absolute inset-0 z-20 flex flex-col items-center justify-center text-center" role="status">
+          <p className="tc-title tc-pulse m-0 text-2xl">Remembering…</p>
+        </div>
+      )}
       {promoting != null && stage === "playing" && (
         <PromotionPicker onPick={(piece) => play(promoting, piece)} onCancel={() => setPromoting(null)} />
       )}

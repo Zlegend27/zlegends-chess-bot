@@ -363,4 +363,250 @@ def moon():
         for a in (-.5, 1.1): tr = np.maximum(tr, ss(.32, .2, np.abs((x-14*np.sin(z*.06+a*3)-a*9) % 200))*(oct_ > 9))
         c = c*(1-.35*tr)[..., None]; return c, ring[..., None]*C("#d94bf0")*2.6+((ss(.16, .05, np.abs(oct_-8.25)))*((np.arctan2(x, z)*9) % 1 < .3))[..., None]*C("#3ee7f5")*3
     FAR_ONLY.extend(o for o in bpy.data.objects if o.type in ("MESH", "CURVE")); lows = ground(H, look, material("regolith", rough=.9, emit=True, bump=(9, .35, .04)), -4); board(); return lows
-WORLDS.update(alley=alley, cave=cave, hoard=hoard, throne=throne, moon=moon)
+
+# ---------- The Opera Game: a box at the Paris opera, 1858 ----------
+def opera():
+    backdrop(.05, "#2a1408"); X, FL, ZS = 118, -62, -205; gold, dgold = plain("gold", "#d8a040", .32, 1), plain("dgold", "#8a5c22", .5, .8); red, deep = velvet("red", "#8a1018"), velvet("deep", "#4a080e"); cream = tex("cream", "#8a6a48", "#c4a274", scale=.2, rough=.6, bump=.15); flame = light_mat("flame", "#ffc070", 26); dark = plain("boxdark", "#1c0a08", .9)
+    # The stage: a painted forest behind a gold arch, lit, its curtain drawn up to the sides.
+    def paint_(x, y): h = ss(-50, 40, y+16*fbm(x*.03, 3)); c = mix(C("#2a5a4a"), C("#f0b070"), h); tr = ridged(x*.045, y*.012, n=5)*ss(70, -10, y); return mix(c, C("#16302a"), np.clip(tr*1.6-.3, 0, 1))
+    u, v = np.meshgrid(np.linspace(-78, 78, 500), np.linspace(-50, 76, 400), indexing="ij"); back = grid_mesh("scenery", u, v, 0*u+ZS-46); paint(back, "col", paint_(u, v)); paint(back, "emit", paint_(u, v)*.42); put(back, material("scenery", emit=True, rough=1))
+    for i, (x, w) in enumerate(((-62, 26), (60, 28), (-50, 14), (49, 13))): put(grid_mesh("wing", *(lambda a, b: (x+(a-.5)*w*(1+.5*np.sin(b*9+i)), -50+b*110, 0*a+ZS-32+i*4))(*np.meshgrid(np.linspace(0, 1, 12), np.linspace(0, 1, 60), indexing="ij"))), plain("wing%d" % (i % 2), ["#1e4a34", "#2c5a30"][i % 2], .9))
+    box((0, -52, ZS-20), (170, 4, 60), tex("stage", "#5a3218", "#8a5228", "plank", .5, .4, axis="z", size=(30, 4))); lamp((0, 50, ZS-20), C("#ffca88"), 95000, 8); lamp((-40, -30, ZS-10), C("#ff9a5a"), 30000, 4); lamp((40, -30, ZS-10), C("#ffb070"), 30000, 4)
+    for a in (-1, 1): drape(a*78, a*40, 78, -50, ZS+2, red, 9, 2.6, gather=.45); box((a*88, 14, ZS+3), (18, 130, 10), cream, bevel=1); [box((a*q, 14, ZS+9), (1.6, 128, 1.6), gold, bevel=.3) for q in (80, 96)]
+    drape(-80, 80, 84, 56, ZS+5, red, 22, 2.4); box((0, 88, ZS+3), (196, 18, 12), cream, bevel=1)
+    for x in np.linspace(-90, 90, 31): ball((x, 78, ZS+10), 1.5, gold)
+    lathe([(.01, 0), (7, 1), (9, 3), (7, 5), (.01, 6)], (0, 82, ZS+8), gold, 24)
+    for x in np.linspace(-66, 66, 23): ball((x, -48, ZS+9), .9, flame)
+    # Four tiers of boxes sweeping round both sides, each with its gold front, its lamp and its red curtains.
+    T_ = np.linspace(-.42, 1.02, 200)
+    for k, y in enumerate((-44, -17, 10, 37)):
+        for a in (-1, 1):
+            P = np.array([(a*X*math.cos(t), -96-112*math.sin(t)) for t in T_]); n_ = P/np.array([X, 112])+np.array([0, 96/112]); n_ /= np.linalg.norm(n_, axis=1)[:, None]
+            prof = np.array([(0, 0), (-1.6, 1), (-2.4, 3.6), (-1.4, 6.6), (-2.4, 7.4), (-2.4, 8.4), (0, 8.4)]); put(grid_mesh("front", P[:, :1]+n_[:, :1]*prof[None, :, 0], y+0*P[:, :1]+prof[None, :, 1], P[:, 1:]+n_[:, 1:]*prof[None, :, 0]), cream)
+            for o_, h_ in ((-2.7, 8), (-2.2, 1.2)): tube([(p[0]+q[0]*o_, y+h_, p[1]+q[1]*o_) for p, q in zip(P, n_)], .55, gold)
+            put(grid_mesh("inner", (P+n_*15)[:, :1]+0*prof[None, :2, 0], np.tile(np.array([[y-2, y+28]]), (len(P), 1)), (P+n_*15)[:, 1:]+0*prof[None, :2, 0]), deep); put(grid_mesh("deck", np.stack([P[:, 0], P[:, 0]+n_[:, 0]*16], 1), np.full((len(P), 2), y+.4), np.stack([P[:, 1], P[:, 1]+n_[:, 1]*16], 1)), dark)
+            for j in range(0, 200, 13):
+                p, q = P[j], n_[j]; box((p[0]+q[0]*.4, y+17, p[1]+q[1]*.4), (1.6, 18, 1.6), gold, turn=-math.atan2(q[0], q[1]), bevel=.3); m_ = P[min(j+6, 199)]; ball((m_[0]-n_[min(j+6, 199)][0]*3, y+4.4, m_[1]-n_[min(j+6, 199)][1]*3), 1.5, gold)
+                ball((p[0]-q[0]*3.4, y+15, p[1]-q[1]*3.4), 1.0, flame); tube([(p[0], y+13, p[1]), (p[0]-q[0]*3.4, y+13.6, p[1]-q[1]*3.4)], .25, gold)
+                for w_ in (1, 12):          # curtains either side of each opening
+                    e_ = P[min(j+w_, 199)]; f_ = n_[min(j+w_, 199)]; lathe([(1.3, 8), (1.9, 12), (1.0, 15), (2.2, 25)], (e_[0]+f_[0]*2, y, e_[1]+f_[1]*2), red, 9)
+                for w_ in (4, 8):           # someone watching
+                    e_ = P[min(j+w_, 199)]; f_ = n_[min(j+w_, 199)]
+                    if rnd.random() < .7: tone = plain("coat%d" % (j % 4), ["#17141c", "#5a3a5a", "#d8c8b0", "#27405a"][j % 4], .8); c_ = (e_[0]+f_[0]*4, y, e_[1]+f_[1]*4); lathe([(2.9, 6), (2.7, 10), (1.0, 13.2), (.8, 14)], c_, tone, 10); ball((c_[0], y+15.4, c_[2]), 1.7, plain("skin", "#c89878", .6))
+        lamp((0, y+16, -110), C("#ffb868"), 30000, 20)
+        edge = np.array([(1.5, 60), (-1.5, 63), (-1.5, 68), (-3, 70), (-3, 73), (2, 76), (2, 112)]); put(grid_mesh("cornice", P[:, :1]+n_[:, :1]*edge[None, :, 0], 0*P[:, :1]+edge[None, :, 1], P[:, 1:]+n_[:, 1:]*edge[None, :, 0]), cream); tube([(p[0]-q[0]*3.2, 71.5, p[1]-q[1]*3.2) for p, q in zip(P, n_)], .8, gold)
+    # The stalls below, row on row of heads, and the great chandelier.
+    box((0, FL-1, -110), (250, 2, 230), tex("stalls", "#3a0a0e", "#5a1218", scale=.2, axis="z"))
+    seat = made(lambda: box((0, FL+6, 0), (5.6, 12, 1.4), red, bevel=.5)); heads = [made(lambda t=t: (lathe([(2.6, 4), (2.6, 10), (1.0, 13), (.8, 14)], (0, FL, 0), plain("coat%d" % t, "#17141c", .8), 9), ball((0, FL+15, 0), 1.6, plain("skin", "#c89878", .6)))) for t in range(4)]
+    for i, z in enumerate(np.arange(-190, -34, 9.5)):
+        for x in np.arange(-88, 89, 6.6):
+            if abs(x) < 6 or (x/98)**2+((z+100)/104)**2 > 1: continue
+            copy(seat, np.array((x+(i % 2)*3, 0, z)))
+            if rnd.random() < .72: copy(heads[int(rnd.integers(4))], np.array((x+(i % 2)*3, 0, z-3)))
+    cz = -108; tube([(0, 110, cz), (0, 70, cz)], .6, gold)
+    for r_, y_, n in ((22, 52, 30), (15, 60, 20), (8, 67, 12)):
+        q = np.linspace(0, 2*math.pi, 50); tube([(math.sin(a)*r_, y_, cz+math.cos(a)*r_) for a in q], .7, gold)
+        for i in range(n): a = i/n*2*math.pi; lathe([(.5, 0), (.5, 2), (.3, 2.2), (.8, 3), (.1, 5)], (math.sin(a)*r_, y_, cz+math.cos(a)*r_), flame, 8); tube([(math.sin(a)*r_, y_, cz+math.cos(a)*r_), (math.sin(a)*r_*.4, y_+9, cz+math.cos(a)*r_*.4)], .12, plain("glassy", "#ffe8c8", .1, .3))
+    lathe([(.01, -8), (5, -3), (9, 6), (3, 14), (1, 20)], (0, 48, cz), light_mat("crystal", "#ffd09a", .9), 16); lamp((0, 44, cz), C("#ffc070"), 260000, 14)
+    put(grid_mesh("ceiling", *(lambda r, a: (np.sin(a)*r*142, 118-r*r*26, cz+np.cos(a)*r*136))(*np.meshgrid(np.linspace(0, 1, 20), np.linspace(0, 2*math.pi, 80, endpoint=False), indexing="ij")), wrap=True), tex("sky", "#4a5a78", "#d8a878", scale=.03, axis="z", contrast=2, bump=0))
+    for a in np.linspace(0, 2*math.pi, 17)[:-1]: tube([(math.sin(a)*r*142, 117-r*r*26, cz+math.cos(a)*r*136) for r in np.linspace(.12, 1, 14)], 1, gold)
+    # The box this board stands in: its rail in front, its curtains, two gilt chairs, opera glasses and a programme.
+    box((0, -8, -24), (76, 9, 3.4), cream, bevel=.4); box((0, -3, -24), (80, 1.8, 5), red, bevel=.7); [box((0, y, -22), (76, .6, .8), gold, bevel=.2) for y in (-5, -11)]
+    for a in (-1, 1): drape(a*46, a*27, 54, -14, -25, red, 6, 1.5, gather=.4); tube([(a*46, -8, -22), (a*46, 60, -22)], 1.6, gold)
+    drape(-46, 46, 58, 42, -24, red, 13, 1.4)
+    box((0, 14, 40), (110, 80, 3), tex("boxwall", "#4a0c12", "#7a1a22", scale=.5, contrast=3)); box((0, -18.5, 8), (110, 2, 70), tex("carpet", "#3a0a10", "#6a1a1e", scale=.4, axis="z")); [box((a*50, 14, 14), (3, 80, 60), tex("boxside", "#4a0c12", "#7a1a22", scale=.5, contrast=3, axis="y")) for a in (-1, 1)]
+    chair((-3, -17.6, 22), math.pi, gold, red, 1.05); chair((-21, -17.6, 2), 1.7, gold, red, 1.05); chair((21, -17.6, 0), -1.7, gold, red, 1.05)
+    for a in (-1, 1): lathe([(.4, 0), (.4, 3), (1, 4), (.1, 6.4)], (a*43, 14, 20), flame, 10); lamp((a*36, 18, 18), C("#ffb060"), 7000, 3)
+    lamp((0, 32, 14), C("#ffca90"), 9000, 8); lamp((-14, 20, -14), C("#ffc080"), 5000, 6)
+    def look(x, z, y, s):
+        r = np.hypot(x, z); n = fbm(x*5, z*5, n=4); c = mix(C("#5a0a12"), C("#8c1620"), n); rim = ss(.22, .1, np.abs(r-9.1)); rim2 = ss(.1, .04, np.abs(r-8.6)); a = np.arctan2(x, z); vine = ss(.13, .06, np.abs(r-7.9-.35*np.sin(a*22)))+ss(.2, .12, np.hypot(((a*22/math.pi+.5) % 1-.5)*1.15, r-7.9)); c = mix(c, C("#d8a040"), np.clip(rim+rim2+vine*.8, 0, 1))
+        on, u, v = patch_of(x, z, 6.7, 3.6, 2.0, 2.9, .35); c = np.where(on[..., None], mix(C("#d8c8a4"), C("#3a2a1c"), ss(.42, .4, np.abs(u))*(ss(.3, .2, np.abs((v*13) % 1-.5))*.65*(np.abs(v) < .4))), c); return c, none(x)
+    return table(lambda x, z: np.where(np.hypot(x, z) > 9.7, -9, -.45-.12*ss(9.3, 9.7, np.hypot(x, z))), look, material("cloth", rough=.85, bump=(14, .15, .02)))
+
+# ---------- The Immortal Game and its kind: a chess cafe, about 1851 ----------
+def cafe():
+    backdrop(.35, "#2a3a5c"); FL, X, ZB, ZF, TOP = -17.4, 62, -84, 44, 58; brass, flame = plain("brass", "#c08a3a", .28, 1), light_mat("flame", "#ffbe68", 24); wood = tex("wood", "#2c150b", "#5a3018", "wood", 1.4, .35, coat=.4, axis="x"); woody = tex("woody", "#2c150b", "#5a3018", "wood", 1.4, .35, coat=.4, axis="y"); up = tex("paper", "#5a2a1c", "#7c4028", scale=.25, rough=.8, contrast=2.4, bump=.1); upy = tex("papery", "#5a2a1c", "#7c4028", scale=.25, rough=.8, contrast=2.4, bump=.1, axis="y"); bent = plain("bent", "#33160b", .3, 0, .5); cane = plain("cane", "#b07a3c", .7); leather = plain("leather", "#6a2016", .4, 0, .3); marble = tex("marble", "#cfc6b8", "#f0eae0", "marble", .5, .15, axis="z", contrast=2.2, bump=0)
+    box((0, FL-1, (ZB+ZF)/2), (X*2, 2, ZF-ZB), tex("floor", "#3a2010", "#6a3e20", "plank", 1.2, .35, axis="z", size=(26, 4.4), bump=.2, coat=.3)); box((0, TOP+1, (ZB+ZF)/2), (X*2, 2, ZF-ZB), tex("ceil", "#8a6a44", "#b08c60", scale=.1, axis="z", bump=.05))
+    for x in np.linspace(-44, 44, 5): box((x, TOP-1.6, (ZB+ZF)/2), (4, 4, ZF-ZB), woody, bevel=.4)
+    # The street side: tall windows of small panes on a blue evening, a gas lamp outside.
+    for x in (-31, 31, 0):
+        for a in (-1, 1): box((x+a*12.5, 20, ZB), (3.4, 76, 3), wood, bevel=.4)
+        for i in range(1, 4): box((x-12+i*6, 23, ZB), (.7, 44, .9), wood)
+        for i in range(0, 6): box((x, 3+i*8, ZB), (24, .7, .9), wood)
+        box((x, -8, ZB), (25, 20, 2), wood, bevel=.3); box((x, -8, ZB+1.4), (19, 13, .8), wood, bevel=.6)
+        drape(x-12, x-4.5, 48, -1, ZB+3, velvet("curt", "#5a1a16"), 3, .8, gather=.45); drape(x+12, x+4.5, 48, -1, ZB+3, velvet("curt", "#5a1a16"), 3, .8, gather=.45); tube([(x-13, 48.6, ZB+3), (x+13, 48.6, ZB+3)], .5, brass)
+    box((0, 53, ZB), (86, 12, 3), up); [box((a*53, 20, ZB), (20, 80, 3), up) for a in (-1, 1)]; [box((a*15.5, 13, ZB), (8, 68, 2.6), up) for a in (-1, 1)]; [box((a*15.5, -5, ZB+.4), (5, 25, 3), wood, bevel=.3) for a in (-1, 1)]
+    for i in range(9): x = -120+i*30; h = rnd.uniform(50, 90); box((x, h/2-20, ZB-90), (29, h, 20), plain("house%d" % (i % 3), ["#2a3448", "#343c52", "#222a3e"][i % 3], .9)); [box((x+rnd.uniform(-10, 10), rnd.uniform(0, h-24), ZB-79.8), (3.4, 5.6, .3), light_mat("lit", "#ffb860", 3)) for _ in range(5)]
+    box((0, FL-2, ZB-60), (400, 2, 116), tex("street", "#1a2030", "#39435a", scale=.3, rough=.3, axis="z")); tube([(17, FL, ZB-22), (17, 28, ZB-22)], .7, plain("iron", "#14161a", .5, .6)); lathe([(1.4, 0), (2.6, 5), (.4, 7.4)], (17, 28, ZB-22), flame, 6, False); lamp((17, 31, ZB-19), C("#ffb050"), 22000, 2); lamp((-40, 60, ZB-30), C("#6a8ad0"), 40000, 20)
+    # Side walls: panelling, mirrors, portraits and brackets; the counter with its urns along the right.
+    for a in (-1, 1):
+        box((a*(X+1), 22, (ZB+ZF)/2), (2, 80, ZF-ZB), upy); box((a*(X-.3), -5, (ZB+ZF)/2), (1.4, 25, ZF-ZB), woody); box((a*(X-1), 8, (ZB+ZF)/2), (2.6, 1.6, ZF-ZB), woody, bevel=.3)
+        for z in np.arange(-76, 40, 15): box((a*(X-1.2), -6, z), (.9, 17, 11), woody, bevel=.35)
+        for z in (-52, -4): tube([(a*X, 26, z), (a*(X-6), 25, z), (a*(X-6), 28, z)], .35, brass); lathe([(1.4, 0), (2.3, 2.4), (1.5, 5)], (a*(X-6), 28, z), flame, 12); lamp((a*(X-9), 32, z), C("#ffb45e"), 6500, 2)
+    for z, w, h in ((-28, 26, 26),): box((-X+.4, 27, z), (.4, h, w), plain("mirror", "#c8c4bc", .03, 1)); [box((-X+1, 27+q*h/2, z), (1.8, 2, w+3), brass, bevel=.5) for q in (-1, 1)]; [box((-X+1, 27, z+q*w/2), (1.8, h+3, 2), brass, bevel=.5) for q in (-1, 1)]
+    picture_frame((-X+1, 27, 18), 14, 18, "y", brass, 3); picture_frame((X-1, 28, 20), 16, 13, "y", brass, 1, out=-1); picture_frame((X-1, 29, -70), 12, 15, "y", brass, 7, out=-1)
+    box((45, FL+11, -30), (12, 22, 56), woody, bevel=.4); box((45, FL+22.6, -30), (14, 1.4, 58), marble, bevel=.3)
+    for i in range(6): box((38.7, FL+11, -53+i*9.2), (.8, 16, 7), woody, bevel=.4)
+    for k in range(3): box((X-3.4, 14+k*9, -28), (5, .7, 44), woody); [lathe([(1.1, 0), (1.2, 3), (.45, 4.2), (.5, 6)], (X-3.4, 14.4+k*9, -48+i*2.9), plain("bot%d" % (i*7 % 4), ["#1e4a2a", "#5a2a10", "#8a6a2a", "#2a2a3a"][i*7 % 4], .1, .2), 10) for i in range(15)]
+    lathe([(3.6, 0), (3.2, 1), (4.4, 4), (4.6, 9), (3.4, 12), (1, 13.6), (.8, 15), (.01, 15.4)], (44, FL+23.3, -16), brass, 28)
+    for i in range(12): lathe([(.8, 0), (1.3, 1.6), (1.35, 1.9), (1.1, 1.6), (.01, .4)], (41+rnd.uniform(0, 6), FL+23.3, -54+i*2.7), plain("china", "#efe8dc", .2), 14)
+    # Other tables, other games; a stove; coats on a stand.
+    def mtable(x, z, seed, t):
+        lathe([(9, 0), (9.2, .5), (9.2, 1.1), (8.8, 1.4), (.01, 1.4)], (x, -2.2, z), marble, 36); tube([(x, FL, z), (x, -2, z)], .9, plain("iron", "#14161a", .5, .6)); [tube([(x, FL+4, z), (x+math.sin(q)*4, FL+2.6, z+math.cos(q)*4), (x+math.sin(q)*6.4, FL+.4, z+math.cos(q)*6.4)], .5, plain("iron", "#14161a", .5, .6)) for q in (0, 2.09, 4.19)]
+        chessmen((x, -.8, z), 1.25, seed, t); chair((x+math.sin(t)*14, FL, z+math.cos(t)*14), t+math.pi, bent, cane); chair((x-math.sin(t)*14, FL, z-math.cos(t)*14), t, bent, cane)
+        lathe([(1.0, 0), (.5, .4), (.4, 3.2), (.6, 3.4)], (x+7*math.cos(t), -.8, z-7*math.sin(t)), brass, 12); lathe([(.4, 0), (.4, 2.6), (.05, 2.8)], (x+7*math.cos(t), 2.5, z-7*math.sin(t)), plain("wax", "#ece0c4", .5), 10); lathe([(.05, 0), (.32, .6), (.05, 1.7)], (x+7*math.cos(t), 5.3, z-7*math.sin(t)), flame, 8); lamp((x+7*math.cos(t), 8, z-7*math.sin(t)), C("#ffa850"), 1500, .6)
+    mtable(-30, -40, 2, 1.2); mtable(4, -58, 5, .25); mtable(-40, 6, 8, .1); mtable(40, 20, 11, .5)
+    lathe([(5, 0), (5, 2), (4, 3), (4.4, 20), (5.4, 21), (3, 24), (1.6, 25), (1.6, 72)], (27, FL, -72), plain("stove", "#1a1a1e", .4, .7), 20); lamp((27, FL+8, -64), C("#ff6a20"), 2600, 2); box((27, FL+9, -67.3), (4, 4, .6), light_mat("embers", "#ff5a18", 7))
+    tube([(-54, FL, -66), (-54, 22, -66)], .7, bent); [tube([(-54, 18, -66), (-54+math.sin(q)*5, 19, -66+math.cos(q)*5), (-54+math.sin(q)*6, 22, -66+math.cos(q)*6)], .4, bent) for q in np.linspace(0, 5.2, 5)]; lathe([(2.6, 0), (2.5, .3), (1.6, .4), (1.7, 4.6), (.01, 4.8)], (-54, 22, -66), plain("hat", "#121216", .5), 20); lathe([(4.6, 0), (3.6, 12), (2.2, 17), (.4, 18)], (-51, 1, -63), velvet("coat", "#23304a"), 12)
+    # Gasoliers.
+    for x, z in ((-22, -30), (22, -30), (0, 24)):
+        tube([(x, TOP, z), (x, 34, z)], .4, brass); lathe([(.01, -2), (1.4, 0), (.6, 2)], (x, 33, z), brass)
+        for q in np.linspace(0, 2*math.pi, 6)[:-1]: e = (x+math.sin(q)*7, 34, z+math.cos(q)*7); tube([(x, 33, z), (x+math.sin(q)*4, 31, z+math.cos(q)*4), e], .3, brass); lathe([(1, 0), (2, 2.6), (1.7, 4.4)], e, flame, 12)
+        lamp((x, 28, z), C("#ffb460"), 12000, 5)
+    box((0, 20, ZF), (X*2, 80, 2), up); box((0, -5, ZF-1), (X*2, 25, 2), wood); picture_frame((-24, 26, ZF-1.4), 22, 16, "x", brass, 2, out=-1); picture_frame((22, 27, ZF-1.4), 15, 19, "x", brass, 4, out=-1); box((0, FL+6, ZF-7), (70, 12, 11), leather, bevel=1.4); box((0, 1, ZF-3), (70, 20, 4), leather, bevel=1.4)
+    chair((2, FL, 21), math.pi, bent, cane); chair((-3, FL, -19), .1, bent, cane)
+    def look(x, z, y, s):
+        r = np.hypot(x, z); w = fbm(x*.5+2, z*.5, n=6); v = ridged(x*.22+w*1.1, z*.3+w, n=6); c = mix(C("#e4ddd0"), C("#8a8278"), ss(.55, .95, v)*.75); c = mix(c, C("#c8b8a0"), fbm(x*.3, z*.3)*.5)
+        for cx, cz, q in ((7.4, 3.4, .95), (-7.6, -2.0, .8)): d = np.hypot(x-cx, z-cz); c = mix(c, C("#6a3a1c"), ss(.10, .04, np.abs(d-q))*.45*(fbm(x*2, z*2) > .4))
+        return np.where((r > 9.75)[..., None], C("#b0803a"), c), none(x)
+    return table(lambda x, z: np.where(np.hypot(x, z) > 10.4, -9, -.45-.14*ss(9.8, 10.3, np.hypot(x, z))), look, material("top", rough=.16, coat=.4))
+
+# ---------- The Game of the Century: a New York chess club at night, 1956 ----------
+def club():
+    backdrop(.2, "#141a30"); FL, X, ZB, ZF, TOP = -17.4, 58, -80, 44, 56; wood, woody = tex("wood", "#3c2010", "#744220", "wood", 1.4, .35, coat=.4), tex("woody", "#3c2010", "#744220", "wood", 1.4, .35, coat=.4, axis="y"); green, greeny = tex("wall", "#33483e", "#4a6254", scale=.15, bump=.05), tex("wally", "#33483e", "#4a6254", scale=.15, bump=.05, axis="y"); brass, white = plain("brass", "#c4963e", .3, 1), light_mat("shade", "#fff0d0", 5); iron = plain("iron", "#1a1c20", .5, .6)
+    box((0, FL-1, (ZB+ZF)/2), (X*2, 2, ZF-ZB), tex("lino", "#5a3a24", "#7c5434", "tile", .6, .25, axis="z", size=(9, 9), bump=.05, coat=.3)); box((0, TOP+1, (ZB+ZF)/2), (X*2, 2, ZF-ZB), tex("ceil", "#a8a090", "#c4bcaa", "tile", .3, .8, axis="z", size=(12, 12), bump=.2))
+    # Big sash windows over the city.
+    for x in (-34, 0, 34):
+        for a in (-1, 1): box((x+a*13.4, 20, ZB), (3, 52, 3), wood, bevel=.3)
+        for y in (-5.5, 20, 45.5): box((x, y, ZB+(.6 if y == 20 else 0)), (28, 2.4, 3.4), wood, bevel=.3)
+        box((x, 32, ZB), (.8, 24, 1), wood); box((x, 7, ZB), (.8, 24, 1), wood); box((x, -12, ZB), (28, 12, 3), green)
+        for i in range(12): tube([(x-10+i*1.8, FL+1, ZB+4), (x-10+i*1.8, FL+9.5, ZB+4)], .7, plain("radiator", "#8a8a80", .5, .4))
+        for i in range(9): box((x, 44-i*1.3, ZB+2.2), (24.4, .16, 1.4), plain("blind", "#d8ccb0", .7), tip=.35)
+    box((0, 52, ZB), (94, 12, 3), green); [box((a*54, 20, ZB), (14, 80, 3), green) for a in (-1, 1)]; [box((a*17, 20, ZB+.2), (8, 80, 3), green) for a in (-1, 1)]
+    lit = [light_mat("w%d" % i, c, p) for i, (c, p) in enumerate((("#ffd48a", 3), ("#ffc060", 2), ("#cfe0ff", 2), ("#ff9a50", 1.6)))]
+    for i in range(38):
+        layer = i % 3; z = ZB-(70, 130, 210)[layer]; x = rnd.uniform(-1, 1)*(110, 170, 240)[layer]; w = rnd.uniform(18, 34); h = rnd.uniform(30, 70)*(1, 1.5, 2.2)[layer]; t = plain("tower%d" % layer, ["#141826", "#1c2236", "#283050"][layer], .9); box((x, h/2-46, z), (w, h, 16), t); step = h*.18; box((x, h-46+step/2, z), (w*.6, step, 10), t)
+        for u in np.arange(-w/2+2, w/2-1, 3.4):
+            for v in np.arange(4, h-3, 5.2):
+                if rnd.random() < .34: box((x+u, v-46, z+8.2), (1.6, 2.6, .2), lit[int(rnd.integers(4))])
+    tw = (26, -46, ZB-215); [box((tw[0], tw[1]+h/2+b, tw[2]), (w, h, w), plain("tall", "#38425e", .8)) for w, h, b in ((40, 90, 0), (30, 60, 88), (20, 36, 146), (10, 16, 180))]; tube([(tw[0], tw[1]+194, tw[2]), (tw[0], tw[1]+230, tw[2])], .9, light_mat("mast", "#ffd8a0", 2)); [box((tw[0]+u, tw[1]+v, tw[2]+15.4+4.8*(v < 88)), (1.5, 2.8, .3), lit[0]) for u in np.arange(-12, 13, 4) for v in np.arange(8, 144, 6) if rnd.random() < .6]
+    neon = light_mat("neon", "#ff3a4a", 7); tube([(-44, 2, ZB-58), (-44, 34, ZB-58)], .7, neon); [tube([(-50, y, ZB-58), (-38, y, ZB-58)], .6, neon) for y in (4, 18, 32)]; lamp((-40, 18, ZB-30), C("#ff4a5a"), 9000, 8)
+    # Walls: shelves of chess books, champions' photographs, a clock, a demonstration board.
+    for a, m in ((-1, 0), (1, 0)): box((a*(X+1), 20, (ZB+ZF)/2), (2, 80, ZF-ZB), greeny); box((a*(X-.4), -8, (ZB+ZF)/2), (1.4, 19, ZF-ZB), woody); box((a*(X-1), 2, (ZB+ZF)/2), (2.4, 1.4, ZF-ZB), woody, bevel=.3)
+    books = [plain("bk%d" % i, c, .7) for i, c in enumerate(("#7a2a22", "#2a4a6a", "#3a5a34", "#8a6a2a", "#5a3a5a", "#c0b090", "#26262c"))]
+    for x0, z0, w in ((-X+4, -34, 60),):
+        for k in range(5):
+            box((x0, 2+k*8.6, z0), (7, .8, w), woody); z = z0-w/2+1
+            while z < z0+w/2-2:
+                t, h = rnd.uniform(.6, 1.5), rnd.uniform(5, 7.4)
+                if rnd.random() < .93: box((x0+.4, 2.4+k*8.6+h/2, z+t/2), (5, h, t*.94), books[int(rnd.integers(7))], bevel=.06)
+                z += t
+        for q in (-1, 0, 1): box((x0, 20, z0+q*w/2), (7.4, 45, 1), woody)
+    bw, bd = plain("dl", "#e0cfa0", .6), plain("dd", "#3a6a48", .6); bz = -34
+    for i in range(8):
+        for j in range(8): box((X-.8, 14+j*3.6, bz-12.6+i*3.6), (.5, 3.6, 3.6), bw if (i+j) % 2 else bd)
+        for j in (0, 1, 6, 7):
+            if rnd.random() < .75: ball((X-1.5, 14+j*3.6, bz-12.6+i*3.6), 1.05, plain("pw", "#f4ecd8", .4) if j < 4 else plain("pb", "#17120f", .4))
+    [box((X-1, 26.6+q*15, bz), (1.6, 1.4, 31), woody) for q in (-1, 1)]; [box((X-1, 26.6, bz+q*15), (1.6, 31, 1.4), woody) for q in (-1, 1)]
+    for i, (z, y) in enumerate(((2, 24), (14, 27), (26, 23), (-66, 26))): picture_frame((X-1, y, z), 9, 11.5, "y", iron, i+20, "#c8c4b8", out=-1)
+    for i, z in enumerate((14, 27)): picture_frame((-X+1, 24+i*2, z), 10, 13, "y", iron, i+30, "#c8c4b8")
+    # Long tables in rows, boards down each, chairs pushed in, green lamps over them.
+    for x, z, sd in ((-30, -44, 1), (30, -44, 4), (0, -56, 7), (-36, 8, 10), (38, 6, 13)):
+        box((x, -2, z), (24, 1.4, 15), wood, bevel=.3); [tube([(x+a*10, FL, z+b*6), (x+a*10, -2, z+b*6)], .7, wood) for a in (-1, 1) for b in (-1, 1)]; chessmen((x, -1.2, z), 1.3, sd, .02*sd); chair((x-2, FL, z+13), math.pi+.1*sd, wood, plain("seat", "#6a2a1c", .5)); chair((x+1, FL, z-13), .07*sd, wood, plain("seat", "#6a2a1c", .5))
+        box((x+9, .2, z), (4.4, 3, 1.8), woody, bevel=.3)
+    for x, z in ((-30, -44), (30, -44), (0, -56), (-34, 8), (36, 6), (0, 0)):
+        tube([(x, TOP, z), (x, 35, z)], .22, iron); lathe([(6.2, 0), (5.4, 1.8), (2, 3.6), (.6, 4.4)], (x, 31, z), plain("gshade", "#1f5a3c", .25, .3), 28); ball((x, 31.4, z), 1.9, light_mat("bulb", "#ffe0a8", 30)); lamp((x, 29, z), C("#ffdca0"), 9000 if z else 7000, 1.6)
+    box((0, 20, ZF), (X*2, 80, 2), green); box((0, -8, ZF-1), (X*2, 19, 2), wood); box((22, 4, ZF-1.6), (20, 43, 1), wood, bevel=.3); ball((14, 1, ZF-3), 1, brass); o = lathe([(.01, 1), (5.4, 1), (6, .6), (6, 0)], (0, 0, 0), plain("dial", "#f0e8d4", .4), 40); o.location = W((-10, 34, ZF-2)); o.rotation_euler = (-math.pi/2, 0, 0); box((-10, 35.8, ZF-3.2), (.4, 4, .2), iron); box((-8.8, 34, ZF-3.2), (2.8, .4, .2), iron)
+    chair((1, FL, 21), math.pi, wood, plain("seat", "#6a2a1c", .5)); chair((-2, FL, -20), .06, wood, plain("seat", "#6a2a1c", .5)); lamp((0, 40, -20), C("#c8d8ff"), 5000, 10)
+    def look(x, z, y, s):
+        c = grain(x, z, "#4a2812", "#8a5228"); on, u, v = patch_of(x, z, 8.6, 2.6, 3.0, 4.2, -.18); lines = ss(.32, .22, np.abs((v*15) % 1-.5))*(np.abs(u) < .4)*(np.abs(v) < .43); c = np.where(on[..., None], mix(C("#e8dfc8"), C("#2a3a5a"), lines*.55*(vn(x*7, v*15//1) > .3)), c)
+        on, u, v = patch_of(x, z, 8.5, 1.4, .16, 3.2, .7); c = np.where(on[..., None], C("#c8902a"), c); d = np.hypot(x+8.7, z+2.2); c = mix(c, C("#24120a"), ss(.12, .04, np.abs(d-1.1))*.4); return c, none(x)
+    return table(slab((11.4, 7.9)), look, material("top", rough=.3, coat=.5))
+
+# ---------- The king who walked two roads: a fork on the moor, at first light ----------
+def roads():
+    D = np.array([.34, .10, -.93]); D /= np.linalg.norm(D)
+    def f(dx, dy, dz):
+        b = dx*D[0]+dy*D[1]+dz*D[2]; c = mix(C("#e8a878"), C("#6a86b8"), ss(-.02, .30, dy)); c = mix(c, C("#1c2a56"), ss(.22, .85, dy)); c = c+(np.exp((b-1)*14)*.8)[..., None]*C("#ff9a50")+(np.exp((b-1)*220)*2.4)[..., None]*C("#ffd9a0"); n = fbm(dx*2.4/(np.abs(dy)+.22)+5, dz*2.4/(np.abs(dy)+.22), n=7); c = mix(c, mix(C("#5a5a88"), C("#ffb088"), ss(.2, 1, b)), ss(.50, .72, n)*.7*ss(.0, .1, dy)); return c+(stars(dx, dy, dz)*ss(.35, .8, dy))[..., None]*1.2
+    sky(f, .9); sun(D+np.array([0, .12, 0]), C("#ffb878"), 3.2, 3); hz = C("#c89a94")
+    path = lambda x, z: np.minimum(np.abs(x-3.2*np.sin(z*.05+.4)*ss(-4, -14, z)-np.maximum(-z-22, 0)**1.12*.62), np.abs(x-3.2*np.sin(z*.05+.4)*ss(-4, -14, z)+np.maximum(-z-22, 0)**1.1*.66))
+    base = lambda x, z: -1.0+5.5*(fbm(x*.022+3, z*.022, n=5)-.42)*ss(8, 42, np.hypot(x, z))
+    def H(x, z):
+        far = np.maximum(np.abs(x), np.abs(z)); p = np.where(z < 6, path(x, np.minimum(z, 6)), 99); on = ss(3.1, 1.7, p); y = base(x, z); rough_ = (.55*fbm(x*.7, z*.7)+.25*ridged(x*1.3, z*1.3))*(1-on); y = y+rough_-.35*on+.10*on*fbm(x*2, z*2)-.10*on*ss(.25, .0, np.abs(np.abs(p-.0)-.95)); st_ = cells(x*.9, z*.9, .9, 4); stone = np.maximum(0, .34-st_[0])*(st_[2] > .82)*1.7*(1-on)*(far > 6.4); y = y+stone; top = np.where(far < 5.35, -.44, -.44-(far-5.35)*1.6); return np.where(far < 6.4, np.maximum(top, np.minimum(y, -.5)), y)
+    def look(x, z, y, s):
+        far = np.maximum(np.abs(x), np.abs(z)); p = np.where(z < 6, path(x, np.minimum(z, 6)), 99); on = ss(3.0, 1.9, p+.7*(fbm(x*1.6, z*1.6)-.5)); n, m = fbm(x*1.3, z*1.3), fbm(x*.16+7, z*.16); g = mix(C("#3a3a1c"), C("#8a7a3a"), n); g = mix(g, C("#6a3a52"), ss(.5, .66, m)*ss(.35, .6, fbm(x*2.6, z*2.6))*.85); g = mix(g, C("#c0a860"), ss(.62, .85, fbm(x*7, z*2.4))*.5); d = mix(C("#6a5038"), C("#b0906a"), fbm(x*2.4, z*2.4)); d = mix(d, C("#8a8478"), ss(.6, .8, fbm(x*6, z*6))*.6); c = mix(g, d, on); st_ = cells(x*.9, z*.9, .9, 4); c = mix(c, C("#8c8880"), ss(.02, .1, (.34-st_[0])*(st_[2] > .82))*(1-on)*(far > 6.4))
+        q = cells(x*.42, z*.42, .75, 8); slab_ = mix(C("#6e6a62"), C("#9a948a"), q[2]*.6+.4*fbm(x*3, z*3)); slab_ = mix(slab_, C("#3a3c26"), ss(.07, .02, q[1]-q[0])); slab_ = mix(slab_, C("#5a6a34"), ss(.58, .75, fbm(x*.9+3, z*.9))*.7); return np.where((far < 6.0)[..., None], slab_, c), none(x)
+    # Hills to the horizon, the two roads running over them, dry stone walls, a few bare trees.
+    na, nr = int(2200*Q), int(620*Q); az = np.linspace(0, 2*math.pi, na, endpoint=False); r = 34*(520/34)**np.linspace(0, 1, nr); R, AZ = np.meshgrid(r, az, indexing="ij"); x, z = np.sin(AZ)*R, -np.cos(AZ)*R; y = base(x, z)+ss(50, 300, R)*(eroded(x*.006+2, z*.006, 7)*46-14)+.5*fbm(x*.5, z*.5)*ss(34, 60, R); p = np.where(z < 6, path(x, z), 99); on = ss(3.4+R*.006, 1.6+R*.006, p); o = grid_mesh("range", x, y-.3*on, z, wrap=True); m = fbm(x*.03+7, z*.03); c = mix(mix(C("#4a4a24"), C("#8a7a40"), fbm(x*.3, z*.3)), C("#6a3e58"), ss(.48, .62, m)*.8); paint(o, "col", mix(c, C("#c0a078"), on)); put(o, material("range", rough=.95, bump=(1.2, .5, .5), fog=(hz, 60, 420, .82)))
+    hh = lambda a, b: float(base(np.array(a), np.array(b)))+float(ss(50, 300, math.hypot(a, b)))*float(eroded(np.array(a*.006+2), np.array(b*.006), 7)*46-14)
+    post = tex("post", "#4a3a2a", "#8a7458", "wood", 2, .9, axis="x"); fz, fx = -25, 0; fy = hh(fx, fz); tube([(fx, fy-1, fz), (fx+.15, fy+13, fz)], .42, post)
+    for a, h in ((-1, 11.2), (1, 9.4)):
+        box((fx+a*3.2, fy+h, fz+.5), (6.4, 1.5, .3), post, turn=a*-.35, bevel=.06); k = box((fx+a*6.2, fy+h, fz-.5), (1.06, 1.06, .3), post, turn=a*-.35, roll=.785)
+    put(rock("mile", (-5.6, hh(-5.6, -17)+.9, -17), 1.7, 3.3, (.8, 1.3, .5), .2, 1.2, 90), tex("stone", "#6e6a62", "#a8a296", scale=1.4, rough=.95))
+    stone = tex("stone", "#6e6a62", "#a8a296", scale=1.4, rough=.95); some = [rock("drys", (0, 0, 0), 1, i*1.7, (1.25, .7, .9), .3, 1.3, 40) for i in range(6)]; [(put(o, stone), setattr(o, "hide_render", True)) for o in some]
+    for (x0, z0), (x1, z1) in (((-70, -26), (-22, -46)), ((24, -40), (80, -30)), ((-60, 30), (50, 44)), ((-22, -46), (-30, -120)), ((24, -40), (34, -130))):
+        n = int(math.hypot(x1-x0, z1-z0)/1.25)
+        for i in range(n):
+            for k in range(3): t = (i+(k % 2)*.5)/n; a, b = x0+(x1-x0)*t+rnd.uniform(-.2, .2), z0+(z1-z0)*t+3*math.sin(t*7); [setattr(o, "hide_render", False) for o in copy([some[int(rnd.integers(6))]], np.array((a, hh(a, b)+.4+k*.85, b)), rnd.uniform(0, 6), scale=rnd.uniform(.65, .95))]
+    def tree(x, z, s, seed):
+        r_ = np.random.default_rng(seed); bark = tex("bark", "#1c1612", "#3c3026", scale=1, rough=.95)
+        def limb(p, d, l, w, n):
+            q = [np.array(p)]; e = np.array(d, float)
+            for i in range(5): e = e+r_.normal(0, .16, 3)+np.array([.05, .02, 0]); e /= np.linalg.norm(e); q.append(q[-1]+e*l/5)
+            tube([tuple(v) for v in q], w, bark, 6)
+            if n:
+                for i in range(3+(n > 2)): k = q[2+i % 4]; dd = e+r_.normal(0, .62, 3)+np.array([0, .25, 0]); limb(k, dd/np.linalg.norm(dd), l*r_.uniform(.55, .78), w*.58, n-1)
+        limb((x, hh(x, z)-.5, z), (.12, 1, 0), 9*s, .62*s, 4)
+    tree(-27, -34, 1.35, 3); tree(38, -62, 1.6, 8); tree(-58, 10, 1.3, 5); tree(52, 24, 1.2, 12)
+    FAR_ONLY.extend(o for o in bpy.data.objects if o.type in ("MESH", "CURVE")); lows = ground(H, look, material("moor", rough=.95, bump=(6, .4, .05)), -6); board(); return lows
+
+# ---------- The ending: a table by a window, in the morning sun ----------
+def room():
+    def f(dx, dy, dz): n = fbm(dx*2/(np.abs(dy)+.25)+3, dz*2/(np.abs(dy)+.25), n=6); return mix(mix(C("#ffe8c4"), C("#7ab4ea"), ss(-.05, .6, dy)), C("#fffaf0"), ss(.5, .7, n)*.8)
+    sky(f, 1.5); sun((.50, .62, -.72), C("#ffdca0"), 9, .8); FL, X, ZB, ZF, TOP = -17.4, 58, -30, 48, 56
+    wall, wally = tex("wall", "#d8c098", "#e8d4b0", scale=.1, bump=.04), tex("wally", "#d8c098", "#e8d4b0", scale=.1, bump=.04, axis="y"); white, oak, oaky = plain("white", "#efe6d4", .45), tex("oak", "#7a4a24", "#b07a44", "wood", 1.3, .4, coat=.3), tex("oaky", "#7a4a24", "#b07a44", "wood", 1.3, .4, coat=.3, axis="y"); brass = plain("brass", "#c8983e", .3, 1)
+    box((0, FL-1, (ZB+ZF)/2), (X*2, 2, ZF-ZB), tex("floor", "#8a5a30", "#b88450", "plank", 1.2, .3, axis="z", size=(30, 5), bump=.15, coat=.3)); box((0, TOP+1, (ZB+ZF)/2), (X*2, 2, ZF-ZB), plain("ceil", "#e8dcc4", .9))
+    # The window: wide, small panes, its curtains blown a little, geraniums on the sill.
+    WX, W0, W1 = 25, 1.5, 44; box((0, (FL+W0)/2, ZB), (X*2, W0-FL, 3), wall); box((0, (TOP+W1)/2, ZB), (X*2, TOP-W1, 3), wall); [box((a*(X+WX)/2, 14, ZB), (X-WX, 90, 3), wall) for a in (-1, 1)]
+    for a in (-1, 1): box((a*WX, (W0+W1)/2, ZB+.4), (2.4, W1-W0+3, 4), white, bevel=.3)
+    for y in (W0, W1): box((0, y, ZB+.4), (WX*2+4, 2.4, 4), white, bevel=.3)
+    for i in range(1, 6): box((-WX+i*WX*2/6, (W0+W1)/2, ZB), (1.5 if i == 3 else .7, W1-W0, 1.2), white)
+    for i in range(1, 5): box((0, W0+i*(W1-W0)/5, ZB), (WX*2, .7, 1), white)
+    box((0, W0+.8, ZB+4), (WX*2+8, 1.2, 8), white, bevel=.4); cloth = material("cloth", C("#f6ead2"), .9); cloth.node_tree.nodes["Principled BSDF"].inputs["Transmission Weight"].default_value = 0; cloth.node_tree.nodes["Principled BSDF"].inputs["Subsurface Weight"].default_value = .5; cloth.node_tree.nodes["Principled BSDF"].inputs["Subsurface Radius"].default_value = (2, 2, 2)
+    for a in (-1, 1): drape(a*(WX+9), a*(WX-3.5), 47, FL+3, ZB+7, cloth, 6, 1.1, gather=.42)
+    tube([(-WX-12, 47.6, ZB+7), (WX+12, 47.6, ZB+7)], .6, brass); [ball((a*(WX+12), 47.6, ZB+7), 1.3, brass) for a in (-1, 1)]
+    clay, leaf = tex("clay", "#a8502c", "#c86c40", scale=1), plain("leaf", "#4a8a3a", .6)
+    for x, c_ in ((-17, "#e8344a"), (-10, "#f48aa0"), (17.5, "#f0503a")):
+        lathe([(1.9, 0), (2.5, 3.6), (2.8, 3.6), (2.8, 4.5), (2.2, 4.5), (.01, 4)], (x, W0+1.4, ZB+4.4), clay)
+        for i in range(60): a, h = rnd.uniform(0, 6.28), rnd.uniform(4, 9); q = rnd.uniform(.4, 3.4); o = lathe([(.01, 0), (.75, .15), (.8, .3), (.01, .2)], (0, 0, 0), leaf, 8); o.location = W((x+math.sin(a)*q, W0+1.4+h, ZB+4.4+math.cos(a)*q*.8)); o.rotation_euler = (rnd.uniform(-.8, .8), rnd.uniform(-.8, .8), 0)
+        for i in range(6): a = rnd.uniform(0, 6.28); q = rnd.uniform(.3, 2.8); hx, hy, hz_ = x+math.sin(a)*q, W0+1.4+rnd.uniform(9, 11.5), ZB+4.4+math.cos(a)*q*.7; tube([(x, W0+6, ZB+4.4), (hx, hy, hz_)], .1, leaf); [ball((hx+rnd.uniform(-.7, .7), hy+rnd.uniform(-.4, .5), hz_+rnd.uniform(-.7, .7)), .45, plain("petal"+c_, c_, .6)) for _ in range(9)]
+    # The garden outside: a lawn, a fence, an apple tree, hills.
+    u, v = np.meshgrid(np.linspace(-420, 420, 500), np.linspace(-700, ZB-6, 500), indexing="ij"); hill = -24+ss(-160, -560, v)*(60*fbm(u*.006+2, v*.006)+10)+fbm(u*.2, v*.2); g = grid_mesh("lawn", u, hill, v); paint(g, "col", mix(C("#4a8a2e"), C("#a8c858"), fbm(u*.05, v*.05))); put(g, material("lawn", rough=.95, fog=(C("#d8e4e8"), 160, 700, .7)))
+    for i in range(40): box((-118+i*6, -14, -120), (3.6, 17, 1), white, bevel=.3)
+    [box((0, y, -119), (240, 2, 1), white) for y in (-18, -10)]
+    bark = tex("bark", "#4a3424", "#7a5a40", scale=.6); tube([(-46, -24, -98), (-44, -6, -98), (-46, 10, -98)], 3, bark); [tube([(-45, 0, -98), (-45+a*12, 14, -98+b*8), (-45+a*22, 24, -98+b*14)], 1.3, bark) for a, b in ((-1, .4), (1, .6), (.4, -1), (-.3, 1))]
+    greens = [plain("ap%d" % i, c, .8) for i, c in enumerate(("#4a8a32", "#6aa844", "#8ac058"))]
+    leaves = [lathe([(.01, 0), (1.5, .5), (1.9, .3), (.01, -.2)], (0, 0, 0), g_, 6) for g_ in greens]
+    for i in range(2400): d = rnd.normal(0, 1, 3); d /= np.linalg.norm(d); q = rnd.uniform(.7, 1.05); c_, k = (((-45, 28, -98), 26), ((-62, 22, -92), 17), ((-28, 23, -92), 18))[i % 3]; copy([leaves[int(rnd.integers(3))]], np.array([c_[j]+d[j]*q*k*(1, .75, .9)[j] for j in range(3)]), rnd.uniform(0, 6), scale=rnd.uniform(.7, 1.5))
+    for i in range(26): d = rnd.normal(0, 1, 3); d /= np.linalg.norm(d); ball((-45+d[0]*24, 27+d[1]*16, -98+abs(d[2])*20), 1.5, plain("apple", "#d8342a", .4))
+    for i, x in enumerate((70, 98, 130)): lathe([(.01, 0), (13, 6), (16, 16), (12, 28), (.01, 36)], (x, -26, -170-i*20), greens[i], 24)
+    # Inside: a bookcase, a dresser, pictures, an armchair, a clock, a rug.
+    [box((a*(X+1), 18, (ZB+ZF)/2), (2, 80, ZF-ZB), wally) for a in (-1, 1)]; box((0, 18, ZF), (X*2, 80, 2), wall); [box((a*(X-.3), FL+2, (ZB+ZF)/2), (1, 4, ZF-ZB), white) for a in (-1, 1)]
+    books = [plain("bk%d" % i, c, .7) for i, c in enumerate(("#a83a2e", "#3a6a8a", "#4a7a4a", "#c8963a", "#7a4a7a", "#e0d0a8", "#3a3a48"))]
+    for k in range(6):
+        box((-X+4.5, FL+3+k*8.4, 8), (8, .8, 38), oaky); z = -10
+        while z < 25 and k < 5:
+            t, h = rnd.uniform(.7, 1.7), rnd.uniform(5, 7.2)
+            if rnd.random() < .9: box((-X+4.9, FL+3.4+k*8.4+h/2, z+t/2), (5.6, h, t*.94), books[int(rnd.integers(7))], bevel=.06)
+            z += t
+    [box((-X+4.5, FL+22, 8+q*19), (8.4, 46, 1), oaky) for q in (-1, 1)]
+    picture_frame((X-1, 22, 2), 22, 16, "y", brass, 2, "#6a9ab8", out=-1); picture_frame((X-1, 24, 26), 12, 15, "y", brass, 4, "#c8a070", out=-1); picture_frame((-42, 24, ZB+2), 13, 17, "x", brass, 3, "#8ab0a0"); picture_frame((43, 25, ZB+2), 14, 14, "x", brass, 1, "#d0a868"); picture_frame((0, 24, ZF-1.4), 30, 20, "x", brass, 6, "#7aa0b0", out=-1)
+    box((X-7, FL+9, 2), (12, 18, 34), oaky, bevel=.4); [box((X-13.2, FL+4+k*5.4, 2+q*8.4), (.8, 4.4, 15.6), oaky, bevel=.3) for k in range(3) for q in (-1, 1)]; lathe([(1.6, 0), (3, 3), (3.2, 7), (1.6, 10), (2, 11.4)], (X-7, FL+18, 8), plain("vase", "#4a86a8", .15, 0, .5))
+    for i in range(16): a = rnd.uniform(0, 6.28); e = (X-7+math.sin(a)*rnd.uniform(1, 5), FL+18+rnd.uniform(16, 23), 8+math.cos(a)*rnd.uniform(1, 5)); tube([(X-7, FL+28, 8), e], .13, leaf); [lathe([(.01, 0), (.8, .5), (1.1, .5), (.01, .1)], (e[0]+rnd.uniform(-.8, .8), e[1]+rnd.uniform(-.8, .8), e[2]+rnd.uniform(-.8, .8)), plain("daisy", "#fff6e0", .7), 9) for _ in range(3)]
+    arm = velvet("arm", "#3a6a5a"); box((-30, FL+5, 32), (17, 6, 16), arm, turn=-.5, bevel=1.6); box((-33.5, FL+14, 38.5), (17, 20, 4.5), arm, turn=-.5, bevel=1.8); [box((-30+a*8.8*math.cos(.5), FL+8.6, 32-a*8.8*math.sin(-.5)*-1), (3.6, 10, 16), arm, turn=-.5, bevel=1.4) for a in (-1, 1)]
+    lathe([(.01, 0), (26, 0), (26, .3), (.01, .3)], (0, FL+.05, 6), tex("rug", "#a83a2e", "#d8a868", scale=.35, axis="z", contrast=4), 64); chair((0, FL, 19), math.pi, oak, plain("cane", "#d0a060", .7)); chair((-1, FL, -17), 0, oak, plain("cane", "#d0a060", .7))
+    lamp((0, 36, 26), C("#ffe8c8"), 9000, 14); lamp((0, 20, ZB+10), C("#fff0d0"), 5000, 12)
+    def look(x, z, y, s):
+        c = grain(x, z, "#8a5426", "#c88c4c"); d = np.hypot(x-8.4, z+2.6); c = mix(c, C("#e8dcc4"), ss(1.75, 1.7, d)); c = mix(c, C("#4a86a8"), ss(.12, .05, np.abs(d-1.45))); c = mix(c, C("#f4ecdc"), ss(1.02, .98, d)); return mix(c, C("#5a2c10"), ss(.88, .84, d)), none(x)
+    return table(slab((11.4, 8.6)), look, material("top", rough=.35, coat=.4))
+WORLDS.update(alley=alley, cave=cave, hoard=hoard, throne=throne, moon=moon, opera=opera, cafe=cafe, club=club, roads=roads, room=room)

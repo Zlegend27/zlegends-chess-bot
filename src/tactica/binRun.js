@@ -33,10 +33,11 @@ export function phasesForFloor(floor) {
 
 /** The longest puzzle (in plies, both sides' moves) a floor uses: the
  *  warm-up floors keep to one or two moves of yours, the rest of the bin
- *  and the icy lake's first half to three, after that anything goes. */
+ *  and the icy lake's first half to three, after that anything goes. A round
+ *  of the first boss takes four at most, of the second five. */
 export function maxPliesFor(floor) {
-  if (isBossFloor(floor)) return Infinity;
   const world = worldIndex(floor);
+  if (isBossFloor(floor)) return [7, 9][world] ?? Infinity;
   if (world === 0) return floorInWorld(floor) <= 3 ? 3 : 5;
   if (world === 1 && !isIntense(floor)) return 5;
   return Infinity;

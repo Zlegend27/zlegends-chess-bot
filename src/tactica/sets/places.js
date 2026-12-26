@@ -12,7 +12,7 @@ import { bakedWorld } from "./baked.js";
 
 /* A room's walls: each point of the picture is laid where a line from the
    middle of the room meets them, so they stay put as the camera moves. */
-const inRoom = ([x0, y0, z0], [x1, y1, z1]) => (dir, eye) => {
+export const inRoom = ([x0, y0, z0], [x1, y1, z1]) => (dir, eye) => {
   const reach = (d, e, a, b) => (Math.abs(d) < 1e-6 ? Infinity : ((d > 0 ? b : a) - e) / d);
   const k = Math.min(reach(dir.x, eye[0], x0, x1), reach(dir.y, eye[1], y0, y1), reach(dir.z, eye[2], z0, z1));
   return new THREE.Vector3(...eye).addScaledVector(dir, k);

@@ -49,10 +49,10 @@ const memory = (title) => async (page) => {
 };
 const SCREENS = {
   "menu": async () => {},
-  "run bin": (p) => run(p, 4), "run bin boss": (p) => run(p, 10),
-  "run ice": (p) => run(p, 14), "run ice boss": (p) => run(p, 20),
-  "run volcano": (p) => run(p, 24), "run volcano boss": (p) => run(p, 30),
-  "run demon": (p) => run(p, 34), "run demon boss": (p) => run(p, 40),
+  "run bin": (p) => run(p, 4), "run bin boss": (p) => run(p, 8),
+  "run ice": (p) => run(p, 12), "run ice boss": (p) => run(p, 16),
+  "run volcano": (p) => run(p, 20), "run volcano boss": (p) => run(p, 24),
+  "run demon": (p) => run(p, 28), "run demon boss": (p) => run(p, 32),
   "rush": async (p) => { await click(p, "Puzzle Rush"); await p.waitForFunction(() => window.__blitz); await settled(p); await p.evaluate(() => window.__blitz.start()); await p.waitForTimeout(4500); },
   "bot dumb": bot(4), "bot 1000": bot(0), "bot 1500": bot(1), "bot 2000": bot(2), "bot engine": bot(3),
   "self": async (p) => { await click(p, "Regular Chess"); await click(p, "Play with yourself"); await p.waitForFunction(() => window.__bot?.stage === "playing"); },

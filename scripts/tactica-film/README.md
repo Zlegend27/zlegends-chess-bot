@@ -36,3 +36,11 @@ The narrator's lines so far:
 - Chess is a game with many minds and souls pursuing further knowledge.
 - Each piece is a fragmented reflection of what's within.
 - What bonds will you create, I wonder?
+
+# The climb out of the bin
+
+`climb.py` draws the film between the pizza monster and the icy lake, the same
+way (steps 1 and 3 to 5 above; it needs no `bin.py`): `rim` 62 frames, `down`
+66, `away` 76, all at `80 8`. Then `encode.py ../../public/tactica/film climb`.
+Its sounds are the game's own, timed in `src/tactica/ClimbFilm.jsx`: moving a
+cut means moving those.

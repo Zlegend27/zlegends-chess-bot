@@ -377,6 +377,10 @@ export class TacticaScene {
     /* Scenery that animates on its own (set dressing) gets called every
        drawn frame with the seconds since the last one. */
     this.everyFrame = [];
+    /* What a mode brings on later, to be drawn once out of sight beforehand:
+       each puts its things in the scene and returns a function that takes
+       them out again (see warmAll). */
+    this.ahead = [];
     /* Camera shake strength (board units), set during an enemy rush. */
     this.shake = 0;
     this.camera = new THREE.PerspectiveCamera(45, 1, 0.1, 100);
@@ -961,6 +965,12 @@ export class TacticaScene {
     this.renderer.shadowMap.needsUpdate = true;
     this.hits.warm(() => this.drawOnce(this.warmupGroup()));
     this.withCast(() => this.prewarmLive(true));
+    if (this.ahead.length) {
+      const undo = this.ahead.map((bring) => bring());
+      this.renderer.shadowMap.needsUpdate = true;
+      this.drawOnce(new THREE.Group());
+      for (const f of undo) f();
+    }
     this.wake();
   }
 

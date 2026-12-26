@@ -1,7 +1,7 @@
 import { describe, test, expect } from "vitest";
 import { existsSync, readFileSync } from "node:fs";
 import { BUCKETS, SETS, bucketOf, bucketsNear, lightRow, expandPuzzle } from "./puzzlePool";
-import { maxPliesFor, phasesForFloor, ratingFor } from "./binRun";
+import { maxPliesFor, minPliesFor, phasesForFloor, ratingFor } from "./binRun";
 import { createEngine } from "../engine/chessEngine";
 import { judgePuzzleMove } from "../utils/puzzleSession";
 
@@ -86,6 +86,14 @@ describe.runIf(existsSync(new URL("400.json", dir)))("the imported files", () =>
     for (let i = 1; i < averages.length; i++) {
       expect(averages[i]).toBeGreaterThan(averages[i - 1]);
       expect(averages[i] - averages[i - 1]).toBeLessThan(80);
+    }
+  });
+
+  test("every round of every boss has plenty of long puzzles, for both colours", () => {
+    const rows = BUCKETS.flatMap((b) => SETS.flatMap((set) => load(b, set))).map(lightRow);
+    for (const floor of [8, 16, 24, 32]) for (let round = 0; round < phasesForFloor(floor); round++) for (const side of [1, -1]) {
+      const fits = rows.filter((r) => r.side === side && r.plies >= minPliesFor(floor, round) && r.plies <= maxPliesFor(floor) && Math.abs(r.rating - ratingFor(floor, round)) <= 150);
+      expect(fits.length, `floor ${floor} round ${round + 1}`).toBeGreaterThan(60);
     }
   });
 
