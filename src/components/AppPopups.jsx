@@ -1,6 +1,7 @@
 import { MP3_PLAYLISTS } from "../utils/musicLibrary";
 import { PIECE_SETS, getPieceSet } from "../utils/pieceSets";
 import { BOARD_COLORS, getBoardColor } from "../utils/boardColors";
+import { SKINS, earnedSkins, howToEarn } from "../tactica/looks";
 import Modal from "./Modal";
 import PixelAvatar, { ZPAL, ZPIX } from "./PixelAvatar";
 
@@ -17,10 +18,28 @@ const JbIcon = ({ name, size = 20 }) => (
   <svg width={size} height={size} viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d={JB_ICONS[name]} /></svg>
 );
 
+/** A piece set or board in its picker. One that comes from Chess Tactica
+ *  (`item.skin`) stays locked, saying which boss gives it, until it's earned. */
+function PickRow({ item, chosen, earned, onPick, children }) {
+  const locked = item.skin && !earned.includes(item.skin) && !chosen;
+  return (
+    <button type="button" className="pickRow" aria-pressed={chosen} disabled={!!locked}
+      style={{ border: chosen ? "1px solid #F5D93E" : undefined }} onClick={() => onPick(item.id)}>
+      {children}
+      <div>
+        <div style={{ fontWeight: 700 }}>{item.label}{chosen ? " (selected)" : ""}</div>
+        {locked && <div style={{ fontSize: 12 }}>{howToEarn(SKINS.find((s) => s.id === item.skin))} in Chess Tactica</div>}
+      </div>
+    </button>
+  );
+}
+
 /* The Juice Box, Settings, Piece Designs and Board Colors popups. Loaded only
    when one of them is open (see App.jsx). Everything they read comes in as a
    prop, so this file holds no state of its own. */
-export default function AppPopups({ sweetheart, chooseTheme, sfxOn, toggleSfx, boardColorId, boardColorsOpen, chooseBoardColor, choosePieceSet, closeMusic, closeSettings, fmtTime, hideEvalBar, isMp3Source, jbDisabled, jbPlaying, jbTrackLabel, mp3Buffering, mp3CurrentTime, mp3Duration, mp3Idx, mp3Shuffle, mp3Tracks, musicOpen, musicSource, nextTrack, onVolume, pickMp3Track, pieceDesignsOpen, pieceImgSrc, pieceSetId, prevTrack, seekMp3, setBoardColorsOpen, setMusicSource, setPieceDesignsOpen, setSettingsOpen, settingsOpen, toggleEvalBar, showCoords, toggleCoords, pieceSpeed, choosePieceSpeed, toggleMusic, toggleShuffle, trackName, volume }) {
+export default function AppPopups({ allSkins = false, sweetheart, chooseTheme, sfxOn, toggleSfx, boardColorId, boardColorsOpen, chooseBoardColor, choosePieceSet, closeMusic, closeSettings, fmtTime, hideEvalBar, isMp3Source, jbDisabled, jbPlaying, jbTrackLabel, mp3Buffering, mp3CurrentTime, mp3Duration, mp3Idx, mp3Shuffle, mp3Tracks, musicOpen, musicSource, nextTrack, onVolume, pickMp3Track, pieceDesignsOpen, pieceImgSrc, pieceSetId, prevTrack, seekMp3, setBoardColorsOpen, setMusicSource, setPieceDesignsOpen, setSettingsOpen, settingsOpen, toggleEvalBar, showCoords, toggleCoords, pieceSpeed, choosePieceSpeed, toggleMusic, toggleShuffle, trackName, volume }) {
+  /* Read each time, so a boss just beaten counts. The creator has them all. */
+  const earned = allSkins ? SKINS.map((s) => s.id) : earnedSkins();
   return (
     <>
       <Modal open={musicOpen} onClose={closeMusic} closeLabel="Close Music"
@@ -183,15 +202,12 @@ export default function AppPopups({ sweetheart, chooseTheme, sfxOn, toggleSfx, b
             </div>
             <div className="rows" style={{ maxHeight: "none", fontFamily: "inherit", display: "flex", flexDirection: "column", gap: 10 }}>
               {PIECE_SETS.map(set => (
-                <button key={set.id} type="button" className="pickRow" aria-pressed={set.id === pieceSetId}
-                  style={{ border: set.id === pieceSetId ? "1px solid #F5D93E" : undefined }}
-                  onClick={() => choosePieceSet(set.id)}>
+                <PickRow key={set.id} item={set} chosen={set.id === pieceSetId} earned={earned} onPick={choosePieceSet}>
                   <div style={{ display: "flex", gap: 4, background: "#DDD6EA", borderRadius: 6, padding: 4 }}>
                     <img src={set.svgUrl(6, true)} alt="" style={{ width: 36, height: 36, objectFit: "contain" }} />
                     <img src={set.svgUrl(5, false)} alt="" style={{ width: 36, height: 36, objectFit: "contain" }} />
                   </div>
-                  <div style={{ fontWeight: 700 }}>{set.label}{set.id === pieceSetId ? " (selected)" : ""}</div>
-                </button>
+                </PickRow>
               ))}
             </div>
       </Modal>
@@ -202,15 +218,12 @@ export default function AppPopups({ sweetheart, chooseTheme, sfxOn, toggleSfx, b
             </div>
             <div className="rows" style={{ maxHeight: "none", fontFamily: "inherit", display: "flex", flexDirection: "column", gap: 10 }}>
               {BOARD_COLORS.map(bc => (
-                <button key={bc.id} type="button" className="pickRow" aria-pressed={bc.id === boardColorId}
-                  style={{ border: bc.id === boardColorId ? "1px solid #F5D93E" : undefined }}
-                  onClick={() => chooseBoardColor(bc.id)}>
+                <PickRow key={bc.id} item={bc} chosen={bc.id === boardColorId} earned={earned} onPick={chooseBoardColor}>
                   <div style={{ display: "grid", gridTemplateColumns: "16px 16px", gridTemplateRows: "16px 16px", borderRadius: 6, overflow: "hidden" }}>
                     <div style={{ background: bc.light }} /><div style={{ background: bc.dark }} />
                     <div style={{ background: bc.dark }} /><div style={{ background: bc.light }} />
                   </div>
-                  <div style={{ fontWeight: 700 }}>{bc.label}{bc.id === boardColorId ? " (selected)" : ""}</div>
-                </button>
+                </PickRow>
               ))}
             </div>
       </Modal>

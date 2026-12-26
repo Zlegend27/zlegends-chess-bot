@@ -1190,6 +1190,9 @@ html.noZoom, html.noZoom body, html.noZoom .tactica{ touch-action:pan-x pan-y; }
   background:transparent; color:inherit; font:inherit; text-align:left; cursor:pointer; }
 .pickRow:hover{ background:#8B2FC91A; }
 .pickRow:focus-visible{ outline:2px solid var(--cyan); outline-offset:2px; }
+/* Not earned yet (Chess Tactica's sets): the picture dims, the words stay readable. */
+.pickRow:disabled{ cursor:default; background:transparent; }
+.pickRow:disabled > :first-child{ opacity:.55; }
 :root[data-theme="sweetheart"] .pickRow{ border-color:#F06BAE66; }
 /* How to play's "collect the stars" drills (LessonBoard stars). */
 .drillStar{ position:absolute; inset:0; display:flex; align-items:center; justify-content:center; font-size:min(7vw,34px); color:var(--yellow);

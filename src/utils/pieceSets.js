@@ -20,11 +20,21 @@ export function loadPieceSet(id) {
 
 const lazySet = (id) => (type, isWhite) => (loaded[id] ?? pieceSvgUrl)(type, isWhite);
 
+/* Chess Tactica's skins as piece sets: its own characters, photographed by
+   scripts/tactica-piece-sets.mjs. Each is earned by beating a boss there;
+   `skin` is its id in tactica/looks.js, which knows which are earned. */
+const NAMES = { 1: "pawn", 2: "knight", 3: "bishop", 4: "rook", 5: "queen", 6: "king" };
+const skinSet = (id, label) => ({ id, label, skin: id, svgUrl: (type, isWhite) => `/pieces/${id}/${isWhite ? "w" : "b"}-${NAMES[type]}.webp` });
+
 export const PIECE_SETS = [
   { id: "classic", label: "Classic", svgUrl: pieceSvgUrl },
   { id: "standard", label: "Standard", svgUrl: cburnettPieceSvgUrl },
   { id: "wood", label: "Wood", svgUrl: lazySet("wood") },
   { id: "sweetheart", label: "Sweetheart", svgUrl: sweetheartPieceUrl },
+  skinSet("pizza", "Pizza"),
+  skinSet("ice", "Ice"),
+  skinSet("lava", "Lava"),
+  skinSet("demon", "Demon"),
 ];
 
 export function getPieceSet(id) {

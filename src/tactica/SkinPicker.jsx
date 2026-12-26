@@ -64,7 +64,7 @@ export function SkinEarned({ skin, onDone }) {
   return (
     <>
       <div className="tc-earned"><img src={pawnOf(skin.id)} alt="" width="256" height="256" /><Swatch id={skin.id} /></div>
-      <p className="m-0 max-w-[30ch] text-base">{skin.name} pieces and board. Yours to keep.</p>
+      <p className="m-0 max-w-[30ch] text-base">{skin.name} pieces and board. Yours to keep, in regular chess too.</p>
       <BrassButton onClick={() => { saveLooks({ pieces: skin.id, board: skin.id }); onDone(true); }}>Wear it</BrassButton>
       <button type="button" className="tc-link" onClick={() => onDone(false)}>Not now</button>
     </>
