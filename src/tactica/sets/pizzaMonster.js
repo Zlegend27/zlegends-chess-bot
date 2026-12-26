@@ -120,7 +120,8 @@ export function buildPizzaMonster(ts) {
       ts.wake?.();
     },
     setRise(level) {
-      if (level === rise) return;
+      /* Beaten, he stays down for the rest of his floor. */
+      if (level === rise || (melted && level === 2)) return;
       if (level > rise) playSound("rumble", { volume: level === 2 ? 0.9 : 0.4 });
       rise = level;
       melted = false;

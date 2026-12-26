@@ -6,14 +6,13 @@ Phase 3+ starts before Phases 0-2 are done.
 
 ## Where the December 2026 upgrade stands
 
-All of it is on the branch `claude/project-thread-rw82u9`, not live. The owner
-puts the whole Tactica update live once, when all of it is finished.
+All of it is live. Changes go live in one release at a time, on the owner's word.
 
 **Done:** faster captures, checks and threats; characters, the four worlds and
 the four bosses remade in Blender; the guided start, one-tap moves with undo,
 streaks, and why a move was wrong (Phases 1 and 2).
 
-**Front screen (branch `claude/project-thread-dwq8oj`):** the six characters
+**Front screen:** the six characters
 lined up in the world the run has reached (`src/tactica/menuStage.js`), in place
 of the pawn swinging at the queen.
 
@@ -31,6 +30,21 @@ draw, shape or shader. The team rings are paint and never change; only the
 player's own side wears a skin. After changing one, rerun
 `scripts/tactica-portraits.mjs` with `skin-<id>` for its picture in the picker.
 
+**The Chess Run's shape (2026-12-26, the owner's rules):** four worlds of
+eight floors. A world steps up on its fifth floor; its eighth is the boss, who
+is always longer and harder than the floors before him (four or five rounds,
+each with a full clock, `rounds` in `worlds.js`). Within a world puzzles get a
+little harder every floor and the clock a little shorter every two
+(`tighter`); it is full again for the boss and the next world. The first world
+stays easy. A run is saved as it goes (`savedRun.js`). A finished run still
+goes on the leaderboard as floor 40, which is what the database accepts.
+
+**Places (2026-12-26):** each bot in Regular Chess is a boss with a face and a
+place of his own (`bots.js`), and each Memory is played where it happened
+(`memories.js`). Both are lit in Blender like the worlds and dressed by
+`sets/places.js`. Between the bin and the icy lake a short Blender film shows
+the pieces climbing out (`ClimbFilm.jsx`).
+
 **Not done:** the abilities in Phase 3 (the owner picks them); none of the
 speed numbers come from a real iPhone.
 
@@ -41,9 +55,11 @@ speed numbers come from a real iPhone.
 | Characters | `scripts/tactica-pieces.py` | `public/tactica/pieces.glb` |
 | Weapons | `scripts/tactica-weapons.py` | `public/tactica/weapons.glb` |
 | Worlds | `scripts/tactica-worlds.py` | `public/tactica/worlds/` |
+| Bots' and memories' places, the ending's room | `scripts/tactica-places.py`, run by `tactica-worlds.py`; then `tactica-places-finish.py` | `public/tactica/worlds/` |
+| Climbing out of the bin | `scripts/tactica-film/climb.py` | `public/tactica/film/climb.mp4` |
 | Bosses | `scripts/tactica-bosses/build.py` | `public/tactica/bosses/` |
 | Opening film | `scripts/tactica-film/` | `public/tactica/film/` |
-| Character portraits (menu, Bonds) | `scripts/tactica-portraits.mjs` | `public/tactica/portraits/` |
+| Character, skin and bot portraits | `scripts/tactica-portraits.mjs` | `public/tactica/portraits/` |
 | Chess Run button | `scripts/tactica-run-art.py` | `public/tactica/portraits/run.webp` |
 
 Change a shape in its script, not in the game's code. Two more scripts keep new
@@ -62,6 +78,12 @@ phones. A mid-game board with 22 characters now takes 110 to 160 draws and
 300,000 to 425,000 triangles, depending on the world (it was 315 to 460, and
 590,000 to 890,000); keep new work near that.
 
+**How sharp it is:** `sharpness.js` picks the sharpest picture the phone can
+draw in time, from the real cost of drawing one (`findSharpness` in
+`scene.js`), never from the time between pictures: an iPhone in Low Power Mode
+shows web pages at 30 a second however fast it is, and that used to be taken
+for a slow phone and blurred the game for good.
+
 **How it stays fast:** each character is one shape with one material
 (`pieces/onePiece.js`), so a character costs one draw plus its shadow, and a
 lighter shape is used far away and for shadows. Glow, colour and tone are one
@@ -70,6 +92,9 @@ drawn in one go (`sets/billboards.js`). Scenery in the demon's realm casts no
 shadow. The first world's pictures are sent for while the code is still
 arriving (`headStart.js`). When changing a character's lighter shape, compare it
 close up with the full one: too light and the rook's battlements look dented.
+Every character's bones are sent to the graphics chip before a picture starts,
+never during it (`bones.js`): sending them midway made an iPhone's chip stop
+about 26 times a picture.
 One renderer serves every screen in turn (`stageRenderer.js`): a new one builds
 every shader again, which was nearly all of the wait between the menu and a
 game. The menu gets the rest ready while it is up (`scene.js` `open`), so
@@ -78,6 +103,12 @@ nothing is drawn, or the loading screen lifted, before its shaders exist.
 Anything that flies or glows in a fight goes through `pieces/hitFx.js`, never a
 mesh of its own: its two meshes are always in the scene, so a capture builds no
 shapes and no shaders.
+
+Nothing builds shaders during play. Something new that comes into the scene
+later is built ahead: a mesh through `scene.ahead`, a change of light (the snow
+on the bin's last floors) through `scene.buildAhead`, under a card. One more
+light makes every shader in the scene new. To check, count `compileShader`
+calls while playing a floor: there should be none.
 
 **The view:** a quick pinch (or the mouse wheel) goes in to a character or out
 to the whole board; two fingers that stay down (or the right mouse button)

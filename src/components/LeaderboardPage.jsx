@@ -135,7 +135,7 @@ export default function LeaderboardPage({ initialDuration = DEFAULT_RUSH_SECONDS
                   <span className="flex items-baseline gap-2">
                     {board === "run" && (
                       <span className={"text-xs " + T.dimText}>
-                        {row.won ? "all 40 floors" : `floor ${row.floor}`}{row.hard ? " · hard" : ""}
+                        {row.won ? "all floors" : `floor ${row.floor}`}{row.hard ? " · hard" : ""}
                       </span>
                     )}
                     <b className={accent ? accent.text : T.ink}>{row.solved}</b>

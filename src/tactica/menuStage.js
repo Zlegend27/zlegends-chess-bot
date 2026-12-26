@@ -32,7 +32,7 @@ const WIDTH = 3.55, HEIGHT = 2.35, MIDDLE = 0.82;
 const DRIFT = 0.11, DRIFT_SPEED = 0.22;
 /* The most pixels drawn: a big sharp monitor would otherwise draw five times
    what a phone does. */
-const MAX_PIXELS = 3e6;
+const MAX_PIXELS = 4.2e6;
 
 /** `lineUp` and `size` (how much room it needs, in board units, and the height
  *  of its middle) stand another cast there instead: the 1v1 lobby's two
@@ -70,7 +70,7 @@ export function menuStage(host, dressWorld, { sweetheart, onLost, lineUp = LINE_
     const wide = free.left > 0;
     scene.fov = wide ? 40 : 54;
     eye = wide ? 1.45 : 1.75;
-    const ratio = Math.min(window.devicePixelRatio || 1, 2, Math.sqrt(MAX_PIXELS / (w * h)));
+    const ratio = Math.min(window.devicePixelRatio || 1, Math.sqrt(MAX_PIXELS / (w * h)));
     if (ratio < scene.renderer.getPixelRatio()) scene.renderer.setPixelRatio(ratio);
     const k = Math.min((free.right - free.left) / size.width, (free.bottom - free.top) / size.height); // pixels a unit
     distance = Math.min(9.2, h / (2 * Math.tan((scene.fov * Math.PI) / 360) * k) + 0.4);

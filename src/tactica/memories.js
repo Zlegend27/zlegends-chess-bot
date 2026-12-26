@@ -6,7 +6,7 @@
    the Memories page to replay. It can't be failed: a wrong move gets a
    gentle "not that", and a hint after two.
 
-   Each: the position, whose moves the player plays, then the line in SAN,
+   Each: where it is played (sets/places.js), the position, whose moves the player plays, then the line in SAN,
    the player's moves and the ghosts' answers in turn (checked against the
    game's own engine in memories.test.js). All public-record games. */
 import { loadSetting, saveSetting } from "../utils/storage.js";
@@ -15,6 +15,7 @@ export const MEMORIES = [
   {
     id: "opera",
     world: 0,
+    place: "opera",
     title: "The Opera Game",
     where: "Paris, 1858",
     who: "Paul Morphy, in a box at the opera, against the Duke of Brunswick and Count Isouard.",
@@ -27,6 +28,7 @@ export const MEMORIES = [
   {
     id: "reti",
     world: 1,
+    place: "roads",
     title: "The King Who Walked Two Roads",
     where: "Richard Réti's study, 1921",
     who: "A king that looks hopelessly far from everything, and isn't.",
@@ -39,6 +41,7 @@ export const MEMORIES = [
   {
     id: "immortal",
     world: 2,
+    place: "cafe",
     title: "The Immortal Game",
     where: "London, 1851",
     who: "Adolf Anderssen against Lionel Kieseritzky, in an afternoon game.",
@@ -51,6 +54,7 @@ export const MEMORIES = [
   {
     id: "century",
     world: 3,
+    place: "club",
     title: "The Game of the Century",
     where: "New York, 1956",
     who: "Thirteen-year-old Bobby Fischer, as Black, against Donald Byrne.",
@@ -64,6 +68,7 @@ export const MEMORIES = [
      (bond level 3): one for each kind of piece. */
   {
     id: "saavedra", kind: "pawn", level: 3,
+    place: "roads",
     title: "The Pawn Who Chose Less",
     where: "The Saavedra position, 1895",
     who: "A lone pawn racing a rook to the last rank.",
@@ -74,6 +79,7 @@ export const MEMORIES = [
   },
   {
     id: "philidor", kind: "knight", level: 3,
+    place: "cafe",
     title: "Philidor's Legacy",
     where: "A pattern known since 1749",
     who: "A king hiding behind his own pieces, and a knight that knows the way in.",
@@ -84,6 +90,7 @@ export const MEMORIES = [
   },
   {
     id: "retitartakower", kind: "bishop", level: 3,
+    place: "cafe",
     title: "Réti's Twin Bishops",
     where: "Vienna, 1910",
     who: "Richard Réti against Savielly Tartakower, eleven moves in.",
@@ -94,6 +101,7 @@ export const MEMORIES = [
   },
   {
     id: "lucena", kind: "rook", level: 3,
+    place: "roads",
     title: "Building a Bridge",
     where: "The Lucena position, 1497",
     who: "A king trapped in front of his own pawn, and a rook that builds him a shelter.",
@@ -104,6 +112,7 @@ export const MEMORIES = [
   },
   {
     id: "paulsen", kind: "queen", level: 3,
+    place: "club",
     title: "Morphy's Queen",
     where: "New York, 1857",
     who: "Paul Morphy, as Black, against Louis Paulsen.",
@@ -114,6 +123,7 @@ export const MEMORIES = [
   },
   {
     id: "laskerthomas", kind: "king", level: 3,
+    place: "cafe",
     title: "The King Who Came to Fight",
     where: "London, 1912",
     who: "Edward Lasker against George Thomas, and a king hunt across the whole board.",

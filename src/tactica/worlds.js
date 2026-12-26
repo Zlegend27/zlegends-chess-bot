@@ -1,13 +1,15 @@
-/* The Chess Run's worlds: four places of ten floors each, forty floors
-   in all, and then the run is won. A world has two halves of five floors:
-   the second half is harder and (once the scenes are built) its background
-   steps up after a short animation. A world with a boss ends on a boss
-   floor: one long puzzle. Each world sets its own puzzle ratings, puzzles
-   per floor, timer and what a wrong move costs.
+/* The Chess Run's worlds: four places of eight floors each, 32 floors in
+   all, and then the run is won. From its fifth floor a world is harder and
+   its background steps up after a short animation, and its eighth is the
+   boss: a fight of several rounds (`rounds`), longer than any floor before
+   it. Each world sets its own puzzle ratings (its first floor's and its
+   seventh's), puzzles per floor before and after the step up, timer, how
+   much shorter the timer gets every two floors (`tighter`, in seconds; it is
+   back to full for the boss) and what a wrong move costs.
 
    Each world has its own scene (sets/). Names here are plain working
    names. */
-export const FLOORS_PER_WORLD = 10;
+export const FLOORS_PER_WORLD = 8;
 
 /* PLACEHOLDER STORY. Each boss's lines are stand-ins written by Claude for
    the creator to replace: `peek` when the boss is first seen close, `intro`
@@ -48,10 +50,10 @@ export const WORLD_STORY = {
 };
 
 export const WORLDS = [
-  { id: "bin", name: "The Bin", boss: "The pizza monster", rating: [400, 900], phases: [2, 3], baseSeconds: 30, secondsPerMove: 10, wrongMoveDamage: 25 },
-  { id: "ice", name: "The Icy Lake", boss: "The polar bear", rating: [950, 1350], phases: [3, 4], baseSeconds: 30, secondsPerMove: 10, wrongMoveDamage: 25 },
-  { id: "volcano", name: "The Volcano", boss: "The fire dragon", rating: [1500, 1900], phases: [4, 4], baseSeconds: 25, secondsPerMove: 8, wrongMoveDamage: 34 },
-  { id: "demon", name: "The Demon's Realm", boss: "The demon", rating: [1950, 2300], phases: [4, 5], baseSeconds: 25, secondsPerMove: 8, wrongMoveDamage: 34 },
+  { id: "bin", name: "The Bin", boss: "The pizza monster", rating: [400, 880], phases: [2, 3], rounds: 4, baseSeconds: 30, tighter: 4, secondsPerMove: 10, wrongMoveDamage: 25 },
+  { id: "ice", name: "The Icy Lake", boss: "The polar bear", rating: [1000, 1420], phases: [3, 3], rounds: 4, baseSeconds: 30, tighter: 4, secondsPerMove: 10, wrongMoveDamage: 25 },
+  { id: "volcano", name: "The Volcano", boss: "The fire dragon", rating: [1550, 1950], phases: [3, 4], rounds: 5, baseSeconds: 25, tighter: 3, secondsPerMove: 8, wrongMoveDamage: 34 },
+  { id: "demon", name: "The Demon's Realm", boss: "The demon", rating: [2050, 2300], phases: [4, 4], rounds: 5, baseSeconds: 25, tighter: 3, secondsPerMove: 8, wrongMoveDamage: 34 },
 ];
 
 /** The floor that ends the run. */
@@ -60,24 +62,24 @@ export const LAST_FLOOR = WORLDS.length * FLOORS_PER_WORLD;
 /** Which world a floor is in (0 to 3). Floors past the end count as the last. */
 export const worldIndex = (floor) => Math.min(WORLDS.length - 1, Math.floor((Math.max(1, floor) - 1) / FLOORS_PER_WORLD));
 export const worldOf = (floor) => WORLDS[worldIndex(floor)];
-/** A floor's place within its world, 1 to 10. */
+/** A floor's place within its world, 1 to 8. */
 export const floorInWorld = (floor) => ((Math.max(1, floor) - 1) % FLOORS_PER_WORLD) + 1;
 export const firstFloorOf = (index) => index * FLOORS_PER_WORLD + 1;
 
 export const isWorldStart = (floor) => floorInWorld(floor) === 1;
-/** The floor where a world steps up: its sixth. */
-export const isIntensify = (floor) => floorInWorld(floor) === 6;
+/** The floor where a world steps up: its fifth. */
+export const isIntensify = (floor) => floorInWorld(floor) === 5;
 /** The harder second half of a world. */
-export const isIntense = (floor) => floorInWorld(floor) >= 6;
+export const isIntense = (floor) => floorInWorld(floor) >= 5;
 /** A world's last floor: its boss. */
 export const isBossFloor = (floor) => floorInWorld(floor) === FLOORS_PER_WORLD && !!worldOf(floor).boss;
 /** The bin's last two floors: the lid is open and it's snowing. The second
  *  is where the pizza monster is fought. */
-export const isSnowFloor = (floor) => worldIndex(floor) === 0 && floorInWorld(floor) >= 9;
+export const isSnowFloor = (floor) => worldIndex(floor) === 0 && floorInWorld(floor) >= FLOORS_PER_WORLD - 1;
 
 /* Music under play: a file in public/tactica/music/ (credits in Settings >
    Credits and public/tactica/music/README.txt). A world plays a calmer
-   track for floors 1-5 and a harder one after the omen (the same track
+   track for floors 1-4 and a harder one after the omen (the same track
    where there's only one), and its boss his own:
      bin      Wasteland Overdrive, no choir / with choir; the pizza monster
               Dark Descent
