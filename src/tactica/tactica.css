@@ -324,6 +324,6 @@
 
 /* The bots of Regular Chess: each boss's face beside his name. */
 .tactica .tc-plank.tc-bot { min-height: 54px; gap: 12px; padding: 4px 14px 4px 6px; text-align: left; }
-.tactica .tc-bot .tc-portrait, .tactica .tc-face .tc-portrait { display: block; flex: none; width: 46px; height: 46px; border-radius: 50%; background: radial-gradient(circle at 50% 35%, #5a3a22, #1c100a); box-shadow: 0 0 0 2px var(--tc-brass); }
+.tactica .tc-bot .tc-portrait, .tactica .tc-bot-face .tc-portrait { display: block; flex: none; width: 46px; height: 46px; border-radius: 50%; background: radial-gradient(circle at 50% 35%, #5a3a22, #1c100a); box-shadow: 0 0 0 2px var(--tc-brass); }
 .tactica .tc-bot-rating { color: var(--tc-gold-hi); font-size: 15px; }
-.tactica .tc-face { flex: none; }
+.tactica .tc-bot-face { flex: none; }

@@ -582,7 +582,7 @@ export default function BotMode({ pieceImgSrc, sweetheart, onExit, self = false 
           <div className="pointer-events-none absolute inset-x-0 top-0 flex items-start justify-between gap-3 bg-gradient-to-b from-black/80 to-transparent p-3 pb-10">
             <div className="flex items-center gap-2.5">
               <MenuButton open={menuOpen} onClick={() => setMenuOpen((o) => !o)} />
-              {!self && <span className="tc-face"><Portrait kind={`bot-${who.face}`} /></span>}
+              {!self && <span className="tc-bot-face"><Portrait kind={`bot-${who.face}`} /></span>}
               <div>
                 <div className="tc-label">{self ? "Play with yourself" : `vs ${who.name}`}</div>
                 <div className="tc-display text-[15px]" aria-live="polite">{inCheck ? "Check!" : self ? `${mover === 1 ? "White" : "Black"} to move` : thinking ? "His move" : "Your move"}</div>
