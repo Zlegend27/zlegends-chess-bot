@@ -123,9 +123,14 @@ async function playGame(bot, predict, engineMove, player, state, botWhite) {
       /* How likely a person of about his level is to play this. */
       const human = await predict({ fen, selfElo: Math.max(1000, player.elo + 200), oppoElo: player.elo, ucis: all });
       const { v, mode, phase, lead, after, rank, step, totalMs, cost, playerElo } = res.note;
-      eng.make(eng.moveFromUci(uci));
+      /* The most he could win for free here, and whether he took it. */
+      const free = bot.hangingPieces(eng);
+      const offer = Math.max(0, ...Object.values(free));
+      const move = eng.moveFromUci(uci);
+      const took = offer > 0 && (free[bot.M120TO64[bot.mTo(move)]] ?? 0) >= offer - 1;
+      eng.make(move);
       const hung = Math.max(0, ...Object.values(bot.hangingPieces(eng)));
-      notes.push({ hung, ply, v, mode, phase, lead, after, rank, step, ms: totalMs, cost, playerElo, human: human[uci], top: Math.max(...Object.values(human)), legal: all.length,
+      notes.push({ hung, offer, took, check: eng.inCheckNow(), ply, v, mode, phase, lead, after, rank, step, ms: totalMs, cost, playerElo, human: human[uci], top: Math.max(...Object.values(human)), legal: all.length,
         mat: material(botWhite ? -1 : 1) });
     } else {
       uci = player.engine ? await engineMove(fen, player.elo) : Math.random() < player.slip ? all[(Math.random() * all.length) | 0]

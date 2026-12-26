@@ -29,6 +29,10 @@ function summarize(games) {
     "up 5+ points": pct(each.filter((g) => g.material >= 5).length, each.length),
     /* Moves of his that left a whole piece for free with better ones around. */
     hungPerGame: (moves.filter((n) => n.hung >= 3 && n.rank !== 1).length / each.length).toFixed(1),
+    /* A free piece, or a queen, he saw and left alone though it wasn't best. */
+    refusedPiecePerGame: (moves.filter((n) => n.offer >= 3 && !n.took && n.rank !== 1).length / each.length).toFixed(2),
+    refusedQueenPerGame: (moves.filter((n) => n.offer >= 5 && !n.took && n.rank !== 1).length / each.length).toFixed(2),
+    checksPerGame: (moves.filter((n) => n.check).length / each.length).toFixed(1),
     /* The ragebait moment: winning, then lost. */
     comebacks: pct(botWon.filter((g) => g.lead >= WINNING_CP).length, each.length),
     medianBestLead: median(each.map((g) => g.lead)),

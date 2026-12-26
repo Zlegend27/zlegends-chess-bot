@@ -4,7 +4,9 @@
    Below that it stops being human and plays the engine's best moves until
    it's back in front. Mid-game (design 5) he puts on a show: he makes the
    mistakes a person makes until the player is clearly winning, lets them
-   enjoy it, then takes it back with traps (design 6). The numbers come from 1,500 real games and
+   enjoy it, then takes it back with traps (design 6). Design 7: whatever the
+   phase, he takes what's free and answers the obvious the way a person does,
+   and he likes to attack. The numbers come from 1,500 real games and
    from simulated games in scripts/review-lab (rankbot-maia-sim.mjs). */
 import { MATE_EVAL } from "./reviewScoring.js";
 
@@ -39,8 +41,8 @@ const CLOSE_PLY_MAX = 100;
    him play the engine's first choice every move. For these plies the bar is
    "about level", and he picks the most human of the moves near the best. */
 const OPENING_PLIES = 20;
-const OPENING_FLOOR = -10;
-const OPENING_GIVE = 40;
+const OPENING_FLOOR = -80;
+const OPENING_GIVE = 70;
 /* Design 5, the show (2026-12-23). The ragebait moment is a player who was
    winning and still lost. Design 4 only allowed a lead: it lowered his bar
    and waited, but by move 15 he was usually so far ahead that nothing he was
@@ -49,8 +51,8 @@ const OPENING_GIVE = 40;
    toward the player's lead. From around move 9 he picks, out of the moves a
    person of the player's own level would play, the ones that hand the game
    over. Once the player has been ahead for a few turns, he takes it back. */
-const SHOW_PLY_MIN = 16;
-const SHOW_PLY_MAX = 24;
+const SHOW_PLY_MIN = 12;
+const SHOW_PLY_MAX = 20;
 const SHOW_TURNS_MIN = 3;
 const SHOW_TURNS_MAX = 6;
 /* The lead the player is given, in steps: enough to feel won, and smaller
@@ -73,9 +75,48 @@ const SWINDLE_GIVE = 70;
 /* A show that hasn't worked gets this many plies past his usual closing move. */
 const SHOW_OVERTIME = 20;
 /* Turns of trying before he cares as much about the lead as he ever will. */
-const SHOW_URGENT_AFTER = 8;
-/* A move counts as human if people play it this often here. */
-const HUMAN_CHANCE = 0.03;
+const SHOW_URGENT_AFTER = 4;
+/* A move counts as human if people play it this often here, and not far less
+   often than the move most of them would play. */
+const HUMAN_CHANCE = 0.06;
+const HUMAN_SHARE = 0.15;
+/* Design 7 (2026-12-26). Players said he plays like an engine and then ignores
+   a free queen. The logs agreed: to bring a big lead down he passed up a free
+   queen for three moves running, choosing 5% moves where 58% of people take
+   it. In simulated games against a newcomer it was 3.5 times a game. So: a free queen
+   or rook is always taken, a free piece whenever people would notice it, and
+   when nearly everyone would play one move, so does he. He gives a lead back
+   only with mistakes a person makes, and never more than this at once. */
+const BIG_PRIZE = 5;
+const PRIZE = 3;
+const NOTICED = 0.15;
+/* Taking it may be this much worse than the best move, so he doesn't grab a
+   poisoned piece. */
+const TAKE_SLACK = 120;
+const OBVIOUS_MOVE = 0.55;
+const OBVIOUS_SLACK = 150;
+const MATE_NOTICED = 0.2;
+/* Past this, winning is winning: a queen for free beats finding a mate. */
+const WON_CP = 700;
+const MOST_GIVEN = 220;
+/* In the show it takes a real mistake, up to about a rook. */
+const MOST_GIVEN_SHOW = 550;
+/* He may leave a piece hanging in the show, the way people do, but only this
+   many a game, never a queen, and only where people really would. */
+const SLIPS = 4;
+const SLIP_CHANCE = 0.06;
+const SLIP_MOST = 5;
+/* Mistakes come more easily in the show too: rarer moves count, and he has to
+   be surer before a move is too obvious to miss. */
+const SHOW_HUMAN_SHARE = 0.1;
+const SHOW_OBVIOUS_MOVE = 0.65;
+/* A player this far behind early on gets their show at once, or the game is
+   over before it starts. */
+const EARLY_SHOW_CP = 250;
+const EARLY_SHOW_PLY = 8;
+/* How much he likes a move for being an attack: a check, or a piece brought
+   near their king. */
+const ATTACK_PULL = 0.35;
 /* How much the most human move is preferred, calm and urgent. Lower means
    less. */
 const HUMAN_PULL = 0.5;
@@ -130,6 +171,8 @@ export const newGameState = ({ recent = [], peakElo = 0, pace = 1 } = {}, random
      the two turning points he has already remarked on. */
   peak: { lead: 0, move: 0 },
   said: { ahead: false, turned: false },
+  /* Pieces he has left hanging this game. */
+  slips: 0,
   /* Positions he has already left behind, so he doesn't repeat a won game
      into a draw. */
   seen: [],
@@ -240,6 +283,11 @@ export function phaseFor(ply, state, pieces) {
   return isOpening(ply) ? "opening" : "middle";
 }
 
+/** Starts the show early for a player who is already losing badly. */
+export function hurryShow(state, best, ply) {
+  if (best >= EARLY_SHOW_CP && ply >= EARLY_SHOW_PLY) state.showPly = Math.min(state.showPly, ply);
+}
+
 /** Notes how the show is going: a turn the player spent clearly ahead, or
  *  another one spent trying to get them there. */
 export function countShowTurn(state, best, step) {
@@ -252,9 +300,9 @@ const isShowReached = (best, step) => best <= -SHOW_REACHED * showLead(step);
 
 /** The score he steers toward, from his side: level in the opening, a step
  *  ahead in the middle, and the player's lead in the show. */
-export function targetFor(step, phase) {
-  if (phase === "show") return -showLead(step);
-  return phase === "opening" ? 0 : step;
+export function targetFor(step, phase, best = null) {
+  const target = phase === "show" ? -showLead(step) : phase === "opening" ? 0 : step;
+  return best == null ? target : Math.max(target, best - (phase === "show" ? MOST_GIVEN_SHOW : MOST_GIVEN));
 }
 
 /** The lead he has to keep: a step, about level in the opening, or in the
@@ -264,9 +312,10 @@ export function barFor(step, phase = "middle", best = null) {
   if (phase === "opening") return OPENING_FLOOR;
   if (phase === "show") {
     const deepest = -SHOW_SLACK * showLead(step);
+    if (best != null && !isShowReached(best, step)) return Math.max(deepest, best - MOST_GIVEN_SHOW);
     return best != null && isShowReached(best, step) ? Math.max(deepest, best - HOLD_GIVE) : deepest;
   }
-  return step;
+  return best == null ? step : Math.max(step, best - MOST_GIVEN);
 }
 
 /** Behind his bar in position or (outside the show) in material, even after
@@ -294,9 +343,14 @@ export const swindleOptions = (lines, hangs) =>
 export const rankSwindles = (options, traps) =>
   [...options].sort((a, b) => (b.score + (traps[b.uci] ?? 0)) - (a.score + (traps[a.uci] ?? 0)));
 
+/** Whether he may leave `hung` points hanging with a move people play this
+ *  often here. */
+export const maySlip = (state, hung, chance) => state.slips < SLIPS && hung <= SLIP_MOST && chance >= SLIP_CHANCE;
+
 /** Which of `chances` ({ uci: chance }) a person would really play here. */
-export const humanMoves = (chances) => {
-  const least = Math.min(HUMAN_CHANCE, Math.max(...Object.values(chances)));
+export const humanMoves = (chances, phase) => {
+  const top = Math.max(...Object.values(chances));
+  const least = Math.min(top, Math.max(HUMAN_CHANCE, (phase === "show" ? SHOW_HUMAN_SHARE : HUMAN_SHARE) * top));
   return Object.keys(chances).filter((uci) => chances[uci] >= least);
 };
 
@@ -308,10 +362,34 @@ export const humanPull = (showTries) => HUMAN_PULL - (HUMAN_PULL - URGENT_PULL) 
  *  most likely move), and how far it brings the game toward `target`. `reply`
  *  is what the player is expected to lose answering, since a gift they won't
  *  spot gives nothing. */
-export function steerValue(option, best, target, share, pull, reply = 0) {
+export function steerValue(option, best, target, share, pull, reply = 0, attack = 0) {
   const lands = Math.max(target, option.score + reply);
   const progress = best <= target ? 0 : Math.max(0, best - lands) / (best - target);
-  return share ** pull * (STILL_VALUE + progress);
+  return share ** pull * (STILL_VALUE + progress + ATTACK_PULL * attack);
+}
+
+/** The moves a person wouldn't think twice about, best first, or [] when
+ *  there's a real choice: a mate they'd see, a free piece, or the one move
+ *  nearly everyone plays. `prize(uci)` is what a move wins for free, in points,
+ *  `chances` Maia's { uci: chance } (null before it's loaded). `slack` is how
+ *  far below the best an obvious move may be. */
+export function plainMoves(lines, prize, chances, { slack = OBVIOUS_SLACK, phase } = {}) {
+  const best = lines[0];
+  const seen = (l) => chances?.[l.uci] ?? 0;
+  if (best.score >= MATE_EVAL && (!chances || seen(best) >= MATE_NOTICED)) return [best];
+  const level = Math.min(best.score, WON_CP);
+  const takes = lines.filter((l) => l.score >= level - TAKE_SLACK && prize(l.uci) >= PRIZE);
+  const most = Math.max(0, ...takes.map((l) => prize(l.uci)));
+  const top = takes.filter((l) => prize(l.uci) >= most - 1).sort((a, b) => seen(b) - seen(a));
+  if (most >= BIG_PRIZE || (most >= PRIZE && (!chances || top.reduce((sum, l) => sum + seen(l), 0) >= NOTICED))) return top;
+  return lines.filter((l) => seen(l) >= (phase === "show" ? SHOW_OBVIOUS_MOVE : OBVIOUS_MOVE) && l.score >= level - slack);
+}
+
+/** One of the opening `options`, the way people choose: mostly the popular
+ *  moves, not the same one every game. */
+export function pickOpening(options, chances, random = Math.random) {
+  let r = random() * options.reduce((sum, o) => sum + chances[o.uci], 0);
+  return options.find((o) => (r -= chances[o.uci]) <= 0) ?? options[0];
 }
 
 /** The moves worth choosing between, out of `lines` ({ uci, score, material },
@@ -330,7 +408,7 @@ export function optionsFor(lines, step, hangs, phase = "middle") {
     return lines.filter((l, i) => i === 0 || (l.score >= floor && l.material >= 0 && !hangs(l.uci)));
   }
   const bar = barFor(step, phase);
-  const floor = Math.max(bar, best.score - Math.max(MIN_GIVE_BACK, GIVE_BACK_SHARE * (best.score - bar)));
+  const floor = Math.max(bar, best.score - Math.min(MOST_GIVEN, Math.max(MIN_GIVE_BACK, GIVE_BACK_SHARE * (best.score - bar))));
   const safe = lines.filter((l, i) => i === 0 || (l.score >= floor && l.material >= 0 && !hangs(l.uci)));
   const lowest = safe[safe.length - 1].score;
   const reach = Math.max(30, step / 2);

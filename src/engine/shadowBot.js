@@ -4,14 +4,14 @@
    since a move that looks fine at first can turn out to lose the lead. If Maia
    fails, the bot plays on without it. Loaded only once someone plays Rank Bot,
    so nobody else fetches any of this. */
-import { createEngine, MATE } from "./chessEngine";
+import { createEngine, fileOf, M120TO64, M64TO120, MATE, mTo, rankOf } from "./chessEngine";
 import { uciOf } from "../utils/chessMoves";
 import { hangingPieces } from "../utils/gradeGame";
 import { PTS } from "../utils/material";
 import { MATE_EVAL } from "../utils/reviewScoring";
 import {
-  barFor, countShowTurn, expectedReplyLoss, humanMoves, humanPull, isLeadLost, isNewGame, isSwindling, isTrusted, learnFromMove, levelsFor, mistakeFor,
-  newGameState, nextPace, noteTurn, optionsFor, phaseFor, rankOptions, rankSwindles, soundOptions, steerValue, stepFor,
+  barFor, countShowTurn, expectedReplyLoss, hurryShow, humanMoves, humanPull, isLeadLost, isNewGame, isSwindling, isTrusted, learnFromMove, levelsFor, maySlip, mistakeFor,
+  newGameState, nextPace, noteTurn, optionsFor, phaseFor, pickOpening, plainMoves, rankOptions, rankSwindles, soundOptions, steerValue, stepFor,
   swindleOptions, targetFor, thinkTimeFor,
 } from "../utils/rankBotShadow";
 import { isMaiaReady, maiaChances, restMaia, warmMaia } from "./maiaEngine";
@@ -21,7 +21,7 @@ export { restMaia, warmMaia };
 
 /* Saved with every move, so results can be compared across rule changes.
    Raise it when the rules change. */
-const DESIGN_VERSION = 6;
+const DESIGN_VERSION = 7;
 
 const SEARCH_NODES = 90000;
 const SEARCH_LINES = 18;
@@ -39,6 +39,12 @@ const TRAP_TIME_LIMIT_MS = 3000;
 /* How much worse than the best move a careful one may turn out on a deeper look. */
 const CAREFUL_SLACK = 45;
 const SWINDLE_SLACK = 100;
+/* An obvious move only has to survive the deeper look roughly, and how big
+   the lead was past a clear win doesn't matter. */
+const PLAIN_SLACK = 200;
+const PLAIN_LEVEL = 700;
+/* His first moves vary, though most people would play the same one. */
+const VARIED_PLIES = 4;
 /* The most he gives up to avoid repeating a position. */
 const REPEAT_GIVE = 150;
 /* Behind by more than this, a draw is a good result. */
@@ -102,28 +108,48 @@ async function trapValues(fen, options, levels, started, pace) {
   return traps;
 }
 
-/** What a person of the player's own level would play here, ordered by how
+const KING = 6;
+/** How much a move is an attack, 0 to 1: a check, or a piece landing near the
+ *  enemy king. */
+function attackOf(fen, uci) {
+  const eng = at(fen);
+  const side = eng.getSide();
+  const move = eng.moveFromUci(uci);
+  const to = mTo(move);
+  eng.make(move);
+  if (eng.inCheckNow()) return 1;
+  const piece = Math.abs(eng.pieceAt(M120TO64[to]));
+  if (piece === KING) return 0;
+  for (let i = 0; i < 64; i++) {
+    if (eng.pieceAt(i) !== -side * KING) continue;
+    const king = M64TO120[i];
+    const away = Math.max(Math.abs(fileOf(king) - fileOf(to)), Math.abs(rankOf(king) - rankOf(to)));
+    return away <= 2 ? 0.6 : away === 3 ? 0.3 : 0;
+  }
+  return 0;
+}
+
+/** What a person a little above the player's level would play here, ordered by how
  *  well each brings the game to `target` in a way the player will find. He
  *  passes up a mate while there's another human move, or the show never
- *  happens. A move that leaves a whole piece for free never counts: it reads
- *  as a gift, and he can't win it back. */
-async function steerOptions(fen, lines, target, bar, pull, levels, hangs, started, pace) {
-  const legal = at(fen).legalMoves().map(uciOf);
-  const chances = await maiaChances(fen, levels.elo, levels.elo, legal);
-  const human = humanMoves(chances);
+ *  happens. Moves where `hangs(uci)` says he gives a piece away for free
+ *  don't count. */
+async function steerOptions(fen, lines, chances, target, bar, pull, levels, hangs, started, pace) {
+  const human = humanMoves(chances, target < 0 ? "show" : "middle");
   const listed = new Set(lines.map((l) => l.uci));
   const missing = human.filter((uci) => !listed.has(uci));
   const extra = missing.length
     ? linesFrom(await stockfishAnalyze(fen, { nodes: Math.round(EXTRA_NODES * pace), multiPv: missing.length, searchMoves: missing }), fen)
     : [];
   const options = [...lines, ...extra].filter((l) => human.includes(l.uci) && l.score >= bar && l.score < MATE_EVAL && (l.uci === lines[0].uci || !hangs(l.uci)));
-  if (!options.length) return { options: [lines[0]], ranked: [lines[0]], chances, traps: {} };
+  if (!options.length) return { options: [lines[0]], ranked: [lines[0]], traps: {} };
   const best = lines[0].score;
   const likeliest = Math.max(...options.map((o) => chances[o.uci]));
-  const value = (o, reply) => steerValue(o, best, target, chances[o.uci] / likeliest, pull, reply);
+  const attack = Object.fromEntries(options.map((o) => [o.uci, attackOf(fen, o.uci)]));
+  const value = (o, reply) => steerValue(o, best, target, chances[o.uci] / likeliest, pull, reply, attack[o.uci]);
   const ranked = [...options].sort((a, b) => value(b) - value(a));
   const traps = await trapValues(fen, ranked.slice(0, TRAP_OPTIONS), { ...levels, potential: levels.elo }, started, pace);
-  return { options, chances, traps, ranked: ranked.slice(0, TRAP_OPTIONS).sort((a, b) => value(b, traps[b.uci]) - value(a, traps[a.uci])) };
+  return { options, traps, ranked: ranked.slice(0, TRAP_OPTIONS).sort((a, b) => value(b, traps[b.uci]) - value(a, traps[a.uci])) };
 }
 
 /** The first of `ranked` that still holds the lead when searched deeper, if
@@ -157,6 +183,7 @@ export async function chooseShadowMove(fen, ply, state) {
   const levels = levelsFor(state);
   const pieces = pieceCount(at(fen));
   const moment = noteTurn(state, lines[0].score, step, ply);
+  hurryShow(state, lines[0].score, ply);
   if (phaseFor(ply, state, pieces) === "show") countShowTurn(state, lines[0].score, step);
   const phase = phaseFor(ply, state, pieces);
   const leadLost = isLeadLost(lines[0], step, phase);
@@ -167,11 +194,12 @@ export async function chooseShadowMove(fen, ply, state) {
   let traps = {};
   let optionCount = 1;
   let rejected = 0;
-  const hangs = (uci) => {
+  const hungBy = (uci) => {
     const probe = at(fen);
     probe.make(probe.moveFromUci(uci));
-    return Math.max(0, ...Object.values(hangingPieces(probe))) >= REAL_PIECE;
+    return Math.max(0, ...Object.values(hangingPieces(probe)));
   };
+  const hangs = (uci) => hungBy(uci) >= REAL_PIECE;
   const careful = leadLost || phase === "closing";
   /* A move back to a position he has already been in is a step toward a
      draw. Unless he's clearly worse, he plays on. */
@@ -183,10 +211,29 @@ export async function chooseShadowMove(fen, ply, state) {
   let ranked = lines;
   /* The lowest score the chosen move may turn out to have. */
   let bar = barFor(step, phase, lines[0].score);
+  /* What each move wins for free, from what the player has left hanging. */
+  const free = hangingPieces(at(fen));
+  const prize = (uci) => free[M120TO64[mTo(at(fen).moveFromUci(uci))]] ?? 0;
   try {
-    if (!careful && isMaiaReady()) {
+    /* He sees the board as someone a little better than the player. */
+    if (isMaiaReady()) chances = await maiaChances(fen, phase === "show" ? levels.elo : levels.potential, levels.elo, at(fen).legalMoves().map(uciOf));
+    const plain = plainMoves(lines, prize, chances, { phase, slack: careful ? CAREFUL_SLACK : ply < VARIED_PLIES ? -Infinity : undefined });
+    if (plain.length) {
+      options = plain;
+      ranked = plain;
+      bar = Math.min(lines[0].score, PLAIN_LEVEL) - PLAIN_SLACK;
+      mode = "plain";
+    } else if (!careful && phase === "opening" && chances) {
+      const human = humanMoves(chances);
+      const near = optionsFor(lines, step, hangs, phase);
+      options = near.filter((l) => human.includes(l.uci));
+      if (!options.length) options = near.slice(0, 1);
+      ranked = [pickOpening(options, chances)];
+      mode = "human";
+    } else if (!careful && chances) {
+      const gift = (uci) => hangs(uci) && !(phase === "show" && maySlip(state, hungBy(uci), chances[uci]));
       const pull = humanPull(phase === "show" ? state.showTries : 0);
-      ({ options, ranked, chances, traps } = await steerOptions(fen, lines, targetFor(step, phase), bar, pull, levels, hangs, started, pace));
+      ({ options, ranked, traps } = await steerOptions(fen, lines, chances, targetFor(step, phase, lines[0].score), bar, pull, levels, gift, started, pace));
       mode = phase === "show" ? "show" : "human";
     } else if (isSwindling(lines[0].score, phase) && isMaiaReady()) {
       options = swindleOptions(lines, hangs);
@@ -224,6 +271,7 @@ export async function chooseShadowMove(fen, ply, state) {
     if (!check.sound) mode = "best";
   }
   state.seen = [...state.seen.filter((s) => s.ply < ply), { ply, left: leavesFen(pick.uci) }];
+  if (mode === "show" && pick.uci !== lines[0].uci && hangs(pick.uci)) state.slips++;
   state.expected = pick.score;
   state.expectedPly = ply;
   const topChance = chances ? Math.max(...Object.values(chances)) : null;
