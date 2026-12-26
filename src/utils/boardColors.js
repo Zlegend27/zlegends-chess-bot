@@ -12,6 +12,13 @@ export const BOARD_COLORS = [
   { id: "sweetheart", label: "Sweetheart", light: "#FDE2ED", dark: "#C23B4E" },
   { id: "blue", label: "Blue", light: "#ffffff", dark: "#96dbff" },
   { id: "green", label: "Green", light: "#fff2d4", dark: "#8cc936" },
+  /* Chess Tactica's boards, in its own colours (BOARDS in
+     tactica/pieces/skins.js; a test keeps them the same). Each is earned
+     with the piece set of the same name: `skin` is its id in looks.js. */
+  { id: "pizza", label: "Pizza", light: "#f4d58c", dark: "#94351d", skin: "pizza" },
+  { id: "ice", label: "Ice", light: "#e3eef4", dark: "#4f7d99", skin: "ice" },
+  { id: "lava", label: "Lava", light: "#b3a69c", dark: "#5c4840", skin: "lava" },
+  { id: "demon", label: "Demon", light: "#c3b2cc", dark: "#553063", skin: "demon" },
 ];
 
 export function getBoardColor(id) {
