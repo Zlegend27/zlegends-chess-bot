@@ -55,7 +55,7 @@ speed numbers come from a real iPhone.
 | Characters | `scripts/tactica-pieces.py` | `public/tactica/pieces.glb` |
 | Weapons | `scripts/tactica-weapons.py` | `public/tactica/weapons.glb` |
 | Worlds | `scripts/tactica-worlds.py` | `public/tactica/worlds/` |
-| Bots' and memories' places, the ending's room | `scripts/tactica-places.py`, run by `tactica-worlds.py` | `public/tactica/worlds/` |
+| Bots' and memories' places, the ending's room | `scripts/tactica-places.py`, run by `tactica-worlds.py`; then `tactica-places-finish.py` | `public/tactica/worlds/` |
 | Climbing out of the bin | `scripts/tactica-film/climb.py` | `public/tactica/film/climb.mp4` |
 | Bosses | `scripts/tactica-bosses/build.py` | `public/tactica/bosses/` |
 | Opening film | `scripts/tactica-film/` | `public/tactica/film/` |
@@ -103,6 +103,12 @@ nothing is drawn, or the loading screen lifted, before its shaders exist.
 Anything that flies or glows in a fight goes through `pieces/hitFx.js`, never a
 mesh of its own: its two meshes are always in the scene, so a capture builds no
 shapes and no shaders.
+
+Nothing builds shaders during play. Something new that comes into the scene
+later is built ahead: a mesh through `scene.ahead`, a change of light (the snow
+on the bin's last floors) through `scene.buildAhead`, under a card. One more
+light makes every shader in the scene new. To check, count `compileShader`
+calls while playing a floor: there should be none.
 
 **The view:** a quick pinch (or the mouse wheel) goes in to a character or out
 to the whole board; two fingers that stay down (or the right mouse button)
