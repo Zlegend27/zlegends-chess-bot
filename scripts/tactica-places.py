@@ -268,6 +268,8 @@ def hoard():
     FAR_ONLY.extend(o for o in bpy.data.objects if o.type == "MESH"); lows = ground(H, look, material("coins", rough=.3, metal=.85), -6); board(); return lows
 
 # ---------- The demon's: his throne hall ----------
+# Its pictures in the game were brightened afterwards: dark parts lifted (value ** .72),
+# and a faint purple floor put in where the step hides it.
 def throne():
     backdrop(.12, "#30101c"); FL, X, ZB, ZF, TOP = -.7, 38, -92, 44, 62
     st = tex("stone_x", "#1c1822", "#3f384a", "brick", .6, .8, size=(9, 4.4), mortar="#0e0c12", bump=.5, depth=.15); sy = tex("stone_y", "#1c1822", "#3f384a", "brick", .6, .8, axis="y", size=(9, 4.4), mortar="#0e0c12", bump=.5, depth=.15); plainst = tex("trim", "#2a2432", "#5a5066", scale=.4, rough=.6, bump=.3)
@@ -320,13 +322,14 @@ def throne():
             lamp((a*11.5, 17, z), C("#ff9a4a"), 1700, 1)
     for a in (-1, 1): lamp((a*13, 17, 12), C("#ff9a4a"), 1300, 1); lamp((a*30, 26, -30), C("#ff2a34"), 4200, 5); lamp((a*30, 26, 12), C("#a03aff"), 2600, 5)
     lamp((0, 34, -60), C("#ff3a30"), 6500, 8); lamp((0, 30, 10), C("#c8a0e0"), 3400, 8)
+    lamp((0, 20, -13), C("#ffa870"), 2600, 5); lamp((0, 20, 17), C("#ff9ab0"), 1500, 5)
     tube([(0, 64, -30), (0, 44, -30)], .3, iron); q = np.linspace(0, 2*math.pi, 40); tube([(math.sin(a)*8, 40, -30+math.cos(a)*8) for a in q], .6, iron)
     for a in q[::4]: tube([(0, 45, -30), (math.sin(a)*8, 40, -30+math.cos(a)*8)], .15, iron); lathe([(.05, 0), (.5, .7), (.05, 2.2)], (math.sin(a)*8, 41, -30+math.cos(a)*8), flame, 8)
     lamp((0, 38, -30), C("#ffa050"), 5200, 3)
     def H(x, z):
         far = np.maximum(np.abs(x), np.abs(z)); s1 = -.42-.14*(far > 6.0)-.14*(far > 7.4); return np.where(far > 8.8, -9, s1-.02*ss(.05, 0, np.abs(far-5.4)))
     def look(x, z, y, s):
-        far = np.maximum(np.abs(x), np.abs(z)); near_ = np.minimum(np.abs(x), np.abs(z)); n = ridged(x*.35+fbm(x*.6, z*.6), z*.35, n=6); c = mix(C("#120e18"), C("#3a3046"), n**2*1.3); band = (far > 5.0) & (far < 5.75); u = (near_*1.25) % 1; dia = np.abs(u-.5)+np.abs(far-5.38)*1.5; c = np.where(band[..., None], np.where((dia < .36)[..., None], C("#d09a3a"), C("#4a0c12")), c); c = np.where((np.abs(far-5.0) < .05)[..., None] | (np.abs(far-5.75) < .05)[..., None], C("#d09a3a"), c); return c, none(x)
+        far = np.maximum(np.abs(x), np.abs(z)); near_ = np.minimum(np.abs(x), np.abs(z)); n = ridged(x*.35+fbm(x*.6, z*.6), z*.35, n=6); c = mix(C("#2c2438"), C("#6e5c82"), n**2*1.3); band = (far > 5.0) & (far < 5.75); u = (near_*1.25) % 1; dia = np.abs(u-.5)+np.abs(far-5.38)*1.5; c = np.where(band[..., None], np.where((dia < .36)[..., None], C("#d09a3a"), C("#4a0c12")), c); c = np.where((np.abs(far-5.0) < .05)[..., None] | (np.abs(far-5.75) < .05)[..., None], C("#d09a3a"), c); return c, none(x)
     return table(H, look, material("dais", rough=.25, coat=.3, bump=(8, .1, .02)))
 
 # ---------- Zlegend2700's: a base on the moon ----------
