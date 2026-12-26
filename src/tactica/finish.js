@@ -17,6 +17,10 @@ const VERTEX = "varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(pos
    the finish to add, instead of being blended over the whole frame. */
 class Glow extends UnrealBloomPass {
   get texture() { return this.renderTargetsHorizontal[0].texture; }
+  /* A blur shows nothing finer than this: on the sharpest screens it is
+     made at the size it has at twice the page's pixels, which also keeps it
+     as wide there as everywhere else. */
+  setSize(w, h) { const k = Math.min(1, 2 / this.sharpness); super.setSize(Math.round(w * k), Math.round(h * k)); }
   draw(renderer, material, target) {
     this._fsQuad.material = material;
     renderer.setRenderTarget(target);
@@ -87,6 +91,12 @@ class Finish extends Pass {
       this.edges.uniforms.tDiffuse.value = this.picture.texture;
     }
   }
+  /** Leaves the glow out from now on, on a phone that can't keep up. */
+  dim(glow) {
+    glow.enabled = false;
+    this.noGlow ??= new THREE.DataTexture(new Uint8Array(4), 1, 1);
+    this.noGlow.needsUpdate = true;
+  }
   setSize(w, h) {
     this.picture?.setSize(w, h);
     this.edges?.uniforms.resolution.value.set(1 / w, 1 / h);
@@ -98,12 +108,13 @@ class Finish extends Pass {
   }
   render(renderer, writeBuffer, readBuffer) {
     this.uniforms.tDiffuse.value = readBuffer.texture;
-    this.uniforms.tGlow.value = this.glow.texture;
+    this.uniforms.tGlow.value = this.noGlow ?? this.glow.texture;
     this.uniforms.toneMappingExposure.value = renderer.toneMappingExposure;
     this.draw(renderer, this.material, this.picture ?? null);
     if (this.picture) this.draw(renderer, this.edges, null);
   }
   dispose() {
+    this.noGlow?.dispose();
     this.picture?.dispose();
     this.edges?.dispose();
     this.material.dispose();
@@ -116,7 +127,9 @@ class Finish extends Pass {
  *  over multisampling. */
 export function finishing(renderer, scene, camera, smooth) {
   const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: smooth ? 0 : 4 }));
-  const bloom = new Glow(new THREE.Vector2(256, 256), 0.45, 0.7, 0.9), grade = new Finish(bloom, smooth);
+  const bloom = new Glow(new THREE.Vector2(256, 256), 0.45, 0.7, 0.9);
+  Object.defineProperty(bloom, "sharpness", { get: () => renderer.getPixelRatio() });
+  const grade = new Finish(bloom, smooth);
   composer.addPass(new RenderPass(scene, camera));
   composer.addPass(bloom);
   composer.addPass(grade);

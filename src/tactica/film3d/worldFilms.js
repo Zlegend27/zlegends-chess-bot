@@ -230,6 +230,11 @@ async function demon(f) {
   set.setIntense?.(true);
   f.lend.zoom(0.42);
   const lordAt = V(-12, 7, -58);
+  /* The two in the middle step apart, so he is seen between their shoulders
+     and not behind one's back. */
+  const row = [...heroes].sort((a, b) => a.group.position.x - b.group.position.x);
+  row.slice(0, 3).forEach((e) => { e.group.position.x -= 0.1; });
+  row.slice(3).forEach((e) => { e.group.position.x += 0.8; });
   f.cut(V(1.2, 1.2, 4.2), lordAt);
   f.glide(V(0.9, 1.1, 3.2), lordAt.clone().add(V(0, 1, 0)), 5);
   playSound("drone", { volume: 0.7 });

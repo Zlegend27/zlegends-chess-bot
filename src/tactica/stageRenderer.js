@@ -27,11 +27,11 @@ export function takeRenderer(host) {
     const renderer = new THREE.WebGLRenderer({ canvas, antialias: (window.devicePixelRatio || 1) < 1.5, powerPreference: "low-power" });
     /* Asking for a shader's error log makes the page wait for it to finish. */
     renderer.debug.checkShaderErrors = !!import.meta.env.DEV;
-    kit = { renderer, canvas, skies: new Map(), slow: null, left: null };
+    kit = { renderer, canvas, skies: new Map(), sharpness: null, left: null };
   }
   const { renderer, canvas } = kit;
   renderer.setRenderTarget(null);
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2, kit.slow?.ratio ?? 2));
+  renderer.setPixelRatio(kit.sharpness ?? Math.min(window.devicePixelRatio || 1, 2));
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 0.85;
   /* Shadows are redrawn every other frame (see scene.js loop), not every

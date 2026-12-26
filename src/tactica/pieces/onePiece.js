@@ -60,6 +60,11 @@ export const skinNumbers = ({ wood = [1, 1, 1], metal = [-1, -1, -1], glow = [0,
 const PLAIN = skinNumbers();
 const patch = (source, swaps) => swaps.reduce((s, [from, to]) => s.replace(from, () => to), source);
 
+/* A line of light round a dark character's edge, so it stands out from a dark
+   square or a dark world seen from high above. Light wood needs none. */
+const EDGE = `float pieceDark = 1.0 - smoothstep(0.03, 0.22, max(diffuseColor.r, max(diffuseColor.g, diffuseColor.b)));
+totalEmissiveRadiance += vec3(0.50, 0.36, 0.30) * pieceDark * pow(1.0 - saturate(dot(normalize(vViewPosition), normal)), 2.4) * (0.55 + 0.45 * normal.y);`;
+
 export class PieceMaterial extends THREE.MeshPhysicalMaterial {
   constructor(params) {
     super({ vertexColors: true, clearcoat: 1, ...params });
@@ -78,7 +83,7 @@ export class PieceMaterial extends THREE.MeshPhysicalMaterial {
       VARYING, GRAIN, METAL,
       ["#include <roughnessmap_fragment>", "bool skinned = vFinish.y < -0.5 && skinFinish.x >= 0.0;\nfloat roughnessFactor = skinned ? skinFinish.x : vFinish.x;"],
       ["#include <metalnessmap_fragment>", "bool blade = vFinish.y < -0.1 && vFinish.y > -0.5;\nfloat metalnessFactor = blade ? 0.45 : max(vFinish.y, 0.0);"],
-      ["#include <emissivemap_fragment>", "totalEmissiveRadiance += skinLit;\nif (blade) totalEmissiveRadiance += diffuseColor.rgb * 0.34;"],
+      ["#include <emissivemap_fragment>", "totalEmissiveRadiance += skinLit;\nif (blade) totalEmissiveRadiance += diffuseColor.rgb * 0.34;\n" + EDGE],
       ["#include <lights_physical_fragment>", THREE.ShaderChunk.lights_physical_fragment
         .replace("material.clearcoat = clearcoat;", "material.clearcoat = skinned ? skinFinish.y : vFinish.z;")
         .replace("material.clearcoatRoughness = clearcoatRoughness;", "material.clearcoatRoughness = vFinish.w;")],

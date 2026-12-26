@@ -17,6 +17,7 @@ import { beatOf, speedAt } from "./pieces/timing.js";
 import { HitFx } from "./pieces/hitFx.js";
 import { play as playSound, ATTACK_CUES, buzz } from "./sound.js";
 import { artSettled } from "./sets/art.js";
+import { sharpnessSteps, pickSharpness, PLAY_BUDGET } from "./sharpness.js";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { clone as cloneSkinned } from "three/examples/jsm/utils/SkeletonUtils.js";
 
@@ -33,7 +34,7 @@ const TAP_HEIGHT = { pawn: 1.1, knight: 1.4, bishop: 1.55, rook: 1.25, queen: 1.
 /* The chess set's colours (Dubrovnik II): squares and the board frame. */
 export const SET_BOARD = BOARDS.wood;
 /* Idle breathing only needs about 30 frames a second. */
-const IDLE_FRAME_MS = 33;
+const IDLE_FRAME_MS = 30;
 /* The shortest gap between drawn frames (a little under 1/60 s, so a 60 Hz
    screen still gets every frame). */
 const MIN_FRAME_MS = 15;
@@ -426,7 +427,7 @@ export class TacticaScene {
   /** The finishing passes: bright things glow (the light through the hole,
    *  lava, lightning, glowing squares), then the grade (finish.js). If the phone
    *  can't set this up, or later can't keep up (see adaptResolution), the
-   *  scene is drawn plainly, as it always was. */
+   *  glow goes. */
   setupPost() {
     this.post = false;
     try {
@@ -774,7 +775,7 @@ export class TacticaScene {
     await this.ready(() => (aside ? [this.compileFor(this.scene)] : this.compileAll()));
     if (!this.running) return;
     letGo(this.kit, leftovers(this.scene, new Set([...this.pieces.values()].map((e) => e.group))));
-    if (!aside) this.warmAll();
+    if (!aside) { this.warmAll(); this.findSharpness(); }
     this.waiting = false;
     this.lastDraw = undefined;
     this.wake();
@@ -797,6 +798,7 @@ export class TacticaScene {
       await breath();
     }
     if (this.running) await this.warm();
+    if (this.running) this.findSharpness();
   }
 
   /** warmAll without the pause: the shaders are built off to the side first. */
@@ -1446,18 +1448,20 @@ export class TacticaScene {
     const probe = this.probe ??= new THREE.PerspectiveCamera();
     probe.fov = this.camera.fov; probe.aspect = this.camera.aspect; probe.near = 0.1; probe.far = 100;
     probe.updateProjectionMatrix();
-    const edge = BOARD_EDGE;
+    /* On a phone the squares fill the screen from side to side; the frame's
+       near corners may touch its edges. */
+    const edge = this.camera.aspect < 1 ? BOARD_EDGE - 0.25 : BOARD_EDGE;
     const corners = [[-edge, -edge], [edge, -edge], [-edge, edge], [edge, edge]].map(([x, z]) => new THREE.Vector3(x, 0, z));
     const middle = new THREE.Vector3();
     const from = (pull) => turnAround(middle, look.clone().addScaledVector(away, pull), turn), at = turnAround(middle, look, turn);
     let pull = 1;
-    for (; pull < MAX_BOARD_PULL; pull += 0.04) {
+    for (; pull < MAX_BOARD_PULL; pull += 0.02) {
       probe.position.copy(from(pull));
       probe.lookAt(at);
       probe.updateMatrixWorld();
       const fits = corners.every((c) => {
         const p = c.clone().project(probe);
-        return Math.abs(p.x) <= 0.95 && p.y >= -0.8 && p.y <= 0.74 - lift * 0.5;
+        return Math.abs(p.x) <= 0.99 && p.y >= -0.8 && p.y <= 0.74 - lift * 0.5;
       });
       if (fits) break;
     }
@@ -2633,54 +2637,80 @@ export class TacticaScene {
     this.wake();
   }
 
-  /** Keeps motion smooth on slower phones: if frames while something moves
-   *  average slower than about 40 a second, the 3D view renders at a lower
-   *  resolution, a step at a time down to 1x; if it is still slow there, the
-   *  finishing passes (glow and grade) are dropped for the rest of the
-   *  visit. With plenty of headroom the resolution steps back up toward the
-   *  screen's own. Checked every ~1.5 seconds of motion, never more than
-   *  once every 3 seconds. */
+  /** Draws one frame and waits for it to be finished: what a frame really
+   *  costs here, in ms, whatever pace the screen is refreshed at. */
+  frameCost() {
+    const gl = this.renderer.getContext(), pixel = new Uint8Array(4);
+    const finish = () => gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
+    this.renderer.setRenderTarget(null);
+    finish();
+    const start = performance.now();
+    this.render();
+    finish();
+    return performance.now() - start;
+  }
+
+  render() {
+    if (this.post) this.composer.render();
+    else this.renderer.render(this.scene, this.camera);
+  }
+
+  setSharpness(ratio) {
+    if (this.renderer.getPixelRatio() === ratio) return;
+    this.renderer.setPixelRatio(ratio);
+    this.resize();
+  }
+
+  /** The sharpness this phone can afford, found by drawing a few frames
+   *  while something still covers the screen (sharpness.js). A step it could
+   *  not keep up with in play isn't tried again this visit. */
+  findSharpness() {
+    const { clientWidth: w, clientHeight: h } = this.canvas.parentElement ?? {};
+    if (!w || !h) return;
+    const steps = sharpnessSteps(window.devicePixelRatio, w, h).filter((r, i, all) => r <= (this.kit.most ?? Infinity) || i === all.length - 1);
+    const cost = (ratio) => {
+      this.setSharpness(ratio);
+      this.frameCost(); // the first at a new size also makes its buffers
+      const one = this.frameCost();
+      return one > 40 ? one : Math.min(one, this.frameCost());
+    };
+    try { this.setSharpness(pickSharpness(steps, cost)); } catch { /* the context is gone */ }
+    this.kit.sharpness = this.renderer.getPixelRatio();
+  }
+
+  /** Keeps motion smooth on a phone that can't keep up: when frames while
+   *  something moves average slower than about 36 a second, a few of them are
+   *  measured, and only if drawing itself is what takes long does the
+   *  picture get a step less sharp; past the last step, the glow goes. A
+   *  phone that shows pages at 30 frames a second to save power is left
+   *  alone: nothing drawn faster would show. */
   adaptResolution(dt, now) {
     /* Only ever down, and only after two slow stretches in a row: every
-       change resizes every buffer (a frame of 80 ms or more), and the old
-       way, up when fast and down when slow, kept changing back and forth
-       every few seconds on a 120 Hz phone. */
-    const a = (this.adapt ??= { sum: 0, n: 0, changedAt: 0, slow: 0 });
+       change resizes every buffer, a frame of 80 ms or more. */
+    const a = (this.adapt ??= { sum: 0, n: 0, changedAt: 0, slow: 0, costs: null });
+    if (a.costs) {
+      a.costs.push(this.frameCost());
+      if (a.costs.length < 5) return;
+      const cost = a.costs.sort((x, y) => x - y)[2];
+      a.costs = null;
+      a.changedAt = now;
+      if (cost <= PLAY_BUDGET) { a.changedAt = now + 20000; return; }
+      const w = this.canvas.clientWidth, h = this.canvas.clientHeight, ratio = this.renderer.getPixelRatio();
+      const next = sharpnessSteps(window.devicePixelRatio, w, h).find((r) => r < ratio - 0.01);
+      if (next) { this.kit.most = this.kit.sharpness = next; this.setSharpness(next); }
+      else if (this.post) this.grade.dim(this.bloom);
+      return;
+    }
     a.sum += dt;
     a.n++;
-    if (a.n < 90) return;
+    if (a.n < 60) return;
     const avg = a.sum / a.n;
     a.sum = 0;
     a.n = 0;
     a.slow = avg > 28 ? a.slow + 1 : 0;
     if (a.slow < 2 || now - a.changedAt < 4000) return;
     a.slow = 0;
-    a.changedAt = now;
-    const ratio = this.renderer.getPixelRatio();
-    if (ratio > 1) {
-      this.renderer.setPixelRatio(Math.max(1, ratio - 0.25));
-      /* The next screen starts from here, not from full and slow again. */
-      this.kit.slow = { ratio: this.renderer.getPixelRatio() };
-      this.resize();
-    } else if (this.post) this.dropPost();
-  }
-
-  /** Stops the finishing passes. Drawn straight to the screen, every material
-   *  needs another shader (see compileFor): built all at once by the next
-   *  frame, they froze the game for seconds, on just the slow phones this is
-   *  for. So they are built in the background first, and the switch waits. */
-  async dropPost() {
-    if (this.dropping) return;
-    this.dropping = true;
-    const target = this.renderer.getRenderTarget();
-    const built = [];
-    this.renderer.setRenderTarget(null);
-    try {
-      built.push(this.renderer.compileAsync(this.scene, this.camera));
-      built.push(this.renderer.compileAsync(this.warmupGroup(), this.camera, this.scene));
-    } catch { /* the context is gone */ } finally { this.renderer.setRenderTarget(target); }
-    await Promise.allSettled(built);
-    if (this.running) { this.post = false; this.wake(); }
+    a.costs = [];
   }
 
   /** Average frame time while something is moving, for the test readout. */
@@ -2790,11 +2820,10 @@ export class TacticaScene {
       this.reportView();
       /* The shadow map costs as much as the scene itself (every character's
          every part drawn again): redrawn every other frame, a lag no one can
-         see, it nearly halves the work per frame. */
-      this.shadowFrame = !this.shadowFrame;
+         see at 60 frames a second, it nearly halves the work per frame. */
+      this.shadowFrame = !this.shadowFrame || dt > 24;
       if (this.shadowFrame) this.renderer.shadowMap.needsUpdate = true;
-      if (this.post) this.composer.render();
-      else this.renderer.render(this.scene, this.camera);
+      this.render();
       if (busy && dt < 200) this.adaptResolution(dt, now);
     }
     this.lastFrame = now;
