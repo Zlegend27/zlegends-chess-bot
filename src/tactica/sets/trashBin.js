@@ -419,7 +419,7 @@ export function dressTrashBin(ts) {
   ts.setLook?.(BIN_LOOK);
   const hemi = [];
   scene.traverse((o) => { if (o.isHemisphereLight) hemi.push(o); });
-  /* From the bin's sixth floor something has woken in it: the air turns
+  /* From the bin's fifth floor something has woken in it: the air turns
      sickly and the light through the hole gutters. */
   const INTENSE_LOOK = { glow: 0.34, glowFrom: 1.2, vignette: 0.64, tint: "#eef2d2" };
   let snow = null, snowing = false, intense = false, monster = null;
@@ -458,7 +458,7 @@ export function dressTrashBin(ts) {
     },
     /** Where the light comes in, for the films' camera. */
     holeAt: HOLE.clone(),
-    /** The harder second half of the bin (floors 6 to 10). */
+    /** The harder second half of the bin (from its fifth floor). */
     setIntense(on) {
       if (on === intense) return;
       intense = on;
@@ -479,7 +479,7 @@ export function dressTrashBin(ts) {
         set.rotation.z = Math.sin(k * 21) * 0.012 * (1 - k);
       }, () => { ts.shake = 0; set.position.y = 0; set.rotation.z = 0; resolve(); }));
     },
-    /** The bin's sixth floor: something strikes the bin, everything jumps,
+    /** The bin's fifth floor: something strikes the bin, everything jumps,
      *  and two eyes show over the far edge, then sink away. */
     async omen() {
       await this.jolt();
@@ -513,6 +513,21 @@ export function dressTrashBin(ts) {
       hole.dust.material.opacity = 0.8 * k;
       fill.intensity = 60 * (0.12 + 0.88 * k);
       ts.wake?.();
+    },
+    /** Has the snow ready before it falls: its daylight is one more light, so
+     *  every shader in the bin is new under it. */
+    readySnow() {
+      if (snow) return null;
+      snow = buildSnow();
+      snow.group.visible = false;
+      scene.add(snow.group);
+      /* The monster shows himself in the snow. */
+      const all = [snow.group, this.monster.group];
+      return ts.buildAhead(() => {
+        const was = all.map((g) => g.visible);
+        for (const g of all) g.visible = true;
+        return () => all.forEach((g, i) => { g.visible = was[i]; });
+      });
     },
     /** The bin's last two floors: the lid comes off and it snows. Daylight
      *  from above takes over from the light through the hole, the dark lifts

@@ -13,6 +13,8 @@ import * as THREE from "three";
 import { play as playSound } from "../sound";
 import { toonify, outline } from "./anime";
 import { buildHand } from "./hand";
+import { bakedWorld } from "../sets/baked";
+import { inRoom } from "../sets/places";
 import { V, ease, easeOut, castHeroes, stand, abreast, walk, huddle, eyesOf, glowSprite } from "./kit";
 
 const NORTH = V(0, 0, -1);
@@ -54,7 +56,7 @@ async function ice(f) {
   playSound("wind", { volume: 0.5 });
   await f.wait(0.8);
   f.glide(V(0, 4.2, 10.5), V(0, 0.4, 0.8), 2.6);
-  await f.line("Out of the bin and into the snow.", 3.2);
+  await f.wait(2.4);
   if (!f.alive()) return;
 
   f.shot("march");
@@ -230,6 +232,11 @@ async function demon(f) {
   set.setIntense?.(true);
   f.lend.zoom(0.42);
   const lordAt = V(-12, 7, -58);
+  /* The two in the middle step apart, so he is seen between their shoulders
+     and not behind one's back. */
+  const row = [...heroes].sort((a, b) => a.group.position.x - b.group.position.x);
+  row.slice(0, 3).forEach((e) => { e.group.position.x -= 0.1; });
+  row.slice(3).forEach((e) => { e.group.position.x += 0.8; });
   f.cut(V(1.2, 1.2, 4.2), lordAt);
   f.glide(V(0.9, 1.1, 3.2), lordAt.clone().add(V(0, 1, 0)), 5);
   playSound("drone", { volume: 0.7 });
@@ -291,29 +298,19 @@ function dawnSky() {
   return new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide, transparent: true, opacity: 0, depthWrite: false, fog: false }));
 }
 
-/** A room in the sun: a table, a wall with a window, a shaft of light, dust. */
-function sunnyRoom() {
-  const room = new THREE.Group();
-  const wood = new THREE.MeshStandardMaterial({ color: "#8a5a34", roughness: 0.7 });
-  const wall = new THREE.MeshStandardMaterial({ color: "#d9c3a2", roughness: 0.95 });
-  const table = new THREE.Mesh(new THREE.BoxGeometry(14, 0.5, 11), wood);
-  table.position.y = -0.66; table.receiveShadow = true;
-  const back = new THREE.Mesh(new THREE.PlaneGeometry(40, 24), wall);
-  back.position.set(0, 6, -8);
-  const sky = new THREE.Mesh(new THREE.PlaneGeometry(9, 5.4), new THREE.MeshBasicMaterial({ color: "#cfe6fa", fog: false, toneMapped: false }));
-  sky.position.set(0, 4.4, -7.95);
-  const frameMat = new THREE.MeshStandardMaterial({ color: "#f3ead9", roughness: 0.6 });
-  room.add(table, back, sky);
-  for (const [w, h, x, y] of [[9.6, 0.35, 0, 7.1], [9.6, 0.5, 0, 1.6], [0.35, 5.8, -4.6, 4.4], [0.35, 5.8, 4.6, 4.4], [0.2, 5.4, 0, 4.4], [9, 0.18, 0, 4.4]]) {
-    const bar = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.3), frameMat);
-    bar.position.set(x, y, -7.85);
-    room.add(bar);
-  }
-  const shaftGeo = new THREE.CylinderGeometry(2.6, 4.6, 11, 24, 1, true);
-  const shaft = new THREE.Mesh(shaftGeo, new THREE.MeshBasicMaterial({ color: "#ffe2b0", transparent: true, opacity: 0.07, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false }));
-  shaft.position.set(0, 3.2, -3.6);
-  shaft.rotation.x = -0.95;
-  room.add(shaft);
+/* The ending's room: a table by a window in the morning, lit in Blender
+   (scripts/tactica-places.py) and laid on the room's walls, with dust in the
+   sun. Made at the film's start, so its pictures are in by the time it shows. */
+function sunnyRoom(scene) {
+  const world = bakedWorld(scene, "room", { eye: [0, 6, 3], el: [-62, 50], mid: false, at: inRoom([-46, -17.4, -28.5], [46, 46, 42]) });
+  const room = world.group;
+  room.visible = false;
+  /* The pieces' shadows, on a table that is only a picture. */
+  const shade = new THREE.Mesh(new THREE.PlaneGeometry(22, 16), new THREE.ShadowMaterial({ opacity: 0.4 }));
+  shade.rotation.x = -Math.PI / 2;
+  shade.position.y = -0.44;
+  shade.receiveShadow = true;
+  room.add(shade);
   const N = 160, pos = new Float32Array(N * 3), seeds = [];
   for (let i = 0; i < N; i++) seeds.push([(Math.random() - 0.5) * 7, Math.random() * 5, -6 + Math.random() * 8, Math.random() * 6]);
   const geo = new THREE.BufferGeometry();
@@ -324,6 +321,7 @@ function sunnyRoom() {
   let t = 0;
   room.userData.update = (dt) => {
     t += dt;
+    world.update(dt);
     seeds.forEach(([x, y, z, ph], i) => { pos[i * 3] = x + Math.sin(t * 0.3 + ph) * 0.3; pos[i * 3 + 1] = y + Math.sin(t * 0.2 + ph * 2) * 0.3; pos[i * 3 + 2] = z + Math.cos(t * 0.25 + ph) * 0.3; });
     geo.attributes.position.needsUpdate = true;
   };
@@ -342,6 +340,8 @@ async function ending(f) {
   const sky = f.lend.add(dawnSky());
   const sun = f.lend.add(glowSprite("#ffd49a", 34, 0));
   sun.position.set(0, -8, -66);
+  const room = f.lend.add(sunnyRoom(scene));
+  f.lend.onFrame(room.userData.update);
   await f.ready();
   if (!f.alive()) return;
   f.score("wonder");
@@ -381,8 +381,7 @@ async function ending(f) {
   sky.visible = sun.visible = false;
   scene.setPieces(START);
   for (const e of scene.pieces.values()) { toonify(e.model); outline(e.model, { width: 0.012 }); }
-  const room = f.lend.add(sunnyRoom());
-  f.lend.onFrame(room.userData.update);
+  room.visible = true;
   const hand = f.lend.add(buildHand(1));
   hand.rotation.y = Math.PI;
   hand.visible = false;
@@ -394,7 +393,7 @@ async function ending(f) {
     if (l.isHemisphereLight) l.groundColor.set("#6b4a2e");
   }
   scene.setLook({ glow: 0.18, glowFrom: 1.05, vignette: 0.62, tint: "#fff1dc", contrast: 1.06, saturation: 1.08 });
-  scene.renderer.toneMappingExposure = 0.78;
+  scene.renderer.toneMappingExposure = 0.9;
   scene.warmAll();
   f.cut(V(2.2, 1.6, 7.6), V(0, 0.5, 0.2));
   f.glide(V(1.6, 1.3, 6.4), V(0.2, 0.5, 0.6), 4);
@@ -411,8 +410,8 @@ async function ending(f) {
   hand.visible = true;
   hand.userData.grip(0);
   /* From the side, so the hand and the pawn are both in the picture. */
-  f.cut(V(6.4, 2.5, 4.4), V(0.4, 0.6, 1.4));
-  f.glide(V(5.9, 2.3, 3.9), V(0.4, 0.6, 1.4), 3);
+  f.cut(V(4.6, 2.4, 6.6), V(0.1, 0.9, 0.4));
+  f.glide(V(4.1, 2.2, 6.0), V(0.1, 0.9, 0.4), 3);
   const said = f.line("And someone sat down to play.", 3.4);
   playSound("cloth2", { volume: 0.6 });
   const entry = over(e2).add(V(0.3, 2.4, 4.5));
@@ -439,7 +438,7 @@ async function ending(f) {
   playSound("cheer", { volume: 0.4 });
   const front = [...scene.pieces.values()].filter((e) => e.colour === "white");
   front.forEach((e, i) => setTimeout(() => { if (!f.alive()) return; scene.squash(e, -0.14, 300); scene.tween(380, (k) => { e.group.position.y = Math.sin(k * Math.PI) * 0.3; }); }, 300 + i * 70));
-  f.glide(V(0, 3.4, 9.2), V(0, 0.4, 0), 3);
+  f.glide(V(0, 3.2, 9.4), V(0, 1.5, -1), 3);
   setTimeout(() => { if (f.alive()) for (const e of front.slice(8)) scene.sparks(e.group.position.clone(), "#ffcf6a"); }, 900);
   await f.line("The soul of chess was never in the pieces. It was in playing them together.", 3.6);
   await f.line("Thank you for playing with us.", 2.6);

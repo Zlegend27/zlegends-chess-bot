@@ -280,7 +280,7 @@ export function LearnHints({ close }) {
   if (!id) return null;
   const h = HINTS[id];
   return (
-    <div key={id} className={`tc-swipe-hint tc-panel pointer-events-none absolute inset-x-0 bottom-24 mx-auto flex w-max items-center gap-2 px-3 py-1.5 text-sm`} role="status">
+    <div key={id} className={`tc-swipe-hint tc-panel pointer-events-none absolute inset-x-0 bottom-24 mx-auto flex w-max items-center gap-3.5 px-3.5 py-1.5 text-sm`} role="status">
       <span className={`${h.hand} text-[var(--tc-gold-hi)]`} aria-hidden="true"><Glyph kind={id} /></span>
       {h.text}
     </div>
@@ -367,11 +367,11 @@ export function ConfirmMovesSetting() {
   return (
     <div className="flex flex-col gap-1.5">
       <div className="flex items-center justify-between gap-3">
-        <span className="tc-display text-sm">Tap twice to move</span>
+        <span className="tc-display text-sm">Tap twice in Chess Run</span>
         <button type="button" className="tc-plank tc-center tc-small" style={{ width: 96 }} aria-pressed={on}
           onClick={() => { setOn(!on); saveSetting("tacticaConfirmMoves", !on); }}>{on ? "On" : "Off"}</button>
       </div>
-      <p className="m-0 text-xs text-[var(--tc-cream-dim)]">{on ? "In Chess Run, the first tap shows the move and the second plays it." : "In Chess Run, one tap plays the move, with a moment to undo it."}</p>
+      <p className="m-0 text-xs text-[var(--tc-cream-dim)]">{on ? "The first tap shows the move and the second plays it." : "One tap plays the move, with a moment to undo it."}</p>
     </div>
   );
 }
