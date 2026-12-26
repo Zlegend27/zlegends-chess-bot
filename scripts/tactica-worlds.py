@@ -187,7 +187,7 @@ def render(name, w, h, samples):
         for d in p.devices: d.use = d.type == "OPTIX"
         SC.cycles.device = "GPU"
     except Exception as e: print("no gpu", e)
-    SC.cycles.samples = int(samples*(.3 if QUICK else .4 if WORLD == "space" else .5 if WORLD in PLACES else 1)); SC.cycles.use_denoising = True; SC.cycles.denoiser = "OPENIMAGEDENOISE"; SC.cycles.max_bounces = 5; SC.cycles.sample_clamp_indirect = 4
+    SC.cycles.samples = int(samples*(.3 if QUICK else .4 if WORLD == "space" else .4 if WORLD in PLACES else 1)); SC.cycles.use_denoising = True; SC.cycles.denoiser = "OPENIMAGEDENOISE"; SC.cycles.max_bounces = 5; SC.cycles.sample_clamp_indirect = 4
     SC.view_settings.view_transform = "Standard"; r.resolution_x, r.resolution_y = int(w*Q), int(h*Q); r.image_settings.file_format = "JPEG"; r.image_settings.quality = 86; r.filepath = os.path.join(OUT, name); bpy.ops.render.render(write_still=True)
 def camera(): c = bpy.data.cameras.new("c"); o = link(bpy.data.objects.new("c", c)); SC.camera = o; c.clip_end = 3000; return o, c
 def pano():
@@ -198,7 +198,7 @@ def pano():
 def above(lows, mid=True):
     for name, c in (("near", NEAR), ("mid", MID)):
         if name == "mid" and not mid: continue
-        o, k = camera(); k.type = "ORTHO"; k.ortho_scale = c[2]; o.location = W((c[0], 60, c[1])); o.rotation_euler = (0, 0, 0); render(name+".jpg", 2048, 2048, 160)
+        o, k = camera(); k.type = "ORTHO"; k.ortho_scale = c[2]; o.location = W((c[0], 60, c[1])); o.rotation_euler = (0, 0, 0); n = 1280 if WORLD in PLACES else 2048; render(name+".jpg", n, n, 120 if WORLD in PLACES else 160)
     bpy.ops.object.select_all(action="DESELECT")
     for o in lows:
         if len(o.data.polygons): o.hide_render = False; o.select_set(True); o.data.materials.clear()

@@ -58,7 +58,7 @@ const SCREENS = {
   "self": async (p) => { await click(p, "Regular Chess"); await click(p, "Play with yourself"); await p.waitForFunction(() => window.__bot?.stage === "playing"); },
   "memory opera": memory("The Opera Game"), "memory reti": memory("The King Who Walked Two Roads"),
   "memory immortal": memory("The Immortal Game"), "memory century": memory("The Game of the Century"),
-  "tutorial": async (p) => { await click(p, "Tutorial"); await p.waitForTimeout(1500); if (await p.getByText("Skip").count()) await click(p, "Skip"); },
+  "tutorial": async (p) => { await click(p, "Tutorial"); await p.waitForTimeout(1500); await settled(p); },
 };
 
 const results = existsSync(out) ? JSON.parse(readFileSync(out, "utf8")) : {};
