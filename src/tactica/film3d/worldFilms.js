@@ -410,8 +410,8 @@ async function ending(f) {
   hand.visible = true;
   hand.userData.grip(0);
   /* From the side, so the hand and the pawn are both in the picture. */
-  f.cut(V(6.4, 2.5, 4.4), V(0.4, 0.6, 1.4));
-  f.glide(V(5.9, 2.3, 3.9), V(0.4, 0.6, 1.4), 3);
+  f.cut(V(4.6, 2.4, 6.6), V(0.1, 0.9, 0.4));
+  f.glide(V(4.1, 2.2, 6.0), V(0.1, 0.9, 0.4), 3);
   const said = f.line("And someone sat down to play.", 3.4);
   playSound("cloth2", { volume: 0.6 });
   const entry = over(e2).add(V(0.3, 2.4, 4.5));
@@ -438,7 +438,7 @@ async function ending(f) {
   playSound("cheer", { volume: 0.4 });
   const front = [...scene.pieces.values()].filter((e) => e.colour === "white");
   front.forEach((e, i) => setTimeout(() => { if (!f.alive()) return; scene.squash(e, -0.14, 300); scene.tween(380, (k) => { e.group.position.y = Math.sin(k * Math.PI) * 0.3; }); }, 300 + i * 70));
-  f.glide(V(0, 3.4, 9.2), V(0, 0.4, 0), 3);
+  f.glide(V(0, 3.2, 9.4), V(0, 1.5, -1), 3);
   setTimeout(() => { if (f.alive()) for (const e of front.slice(8)) scene.sparks(e.group.position.clone(), "#ffcf6a"); }, 900);
   await f.line("The soul of chess was never in the pieces. It was in playing them together.", 3.6);
   await f.line("Thank you for playing with us.", 2.6);
