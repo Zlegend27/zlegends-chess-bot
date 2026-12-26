@@ -44,6 +44,11 @@ if WORLD == "roads":             # earth where the ground near the board is left
         m = Image.fromarray((k * 255).astype(np.uint8)).filter(ImageFilter.MaxFilter(3)).filter(ImageFilter.GaussianBlur(1.2)); m = np.asarray(m).astype(np.float32)[..., None] / 255
         save(f, a * (1 - m) + np.array([62, 50, 40]) * (.7 + .4 * noise(h, w, 20, 40, 2)) * m)
     for f in ("near", "mid"): lift(f, .74)
+if WORLD == "cave":              # the thin line where the close ground was cut out of the wide one
+    a = load("mid"); h = a.shape[0]
+    for b, at in ((a, (.4445, .776)), (a.swapaxes(0, 1), (.334, .6656))):
+        for c in at: i, t = int(c * h), np.linspace(0, 1, 11)[:, None, None]; b[i-5:i+6] = b[i-6] * (1 - t) + b[i+6] * t
+    save("mid", a)
 if WORLD == "cafe":
     for f in ("far", "back"): lift(f, .68)
 if WORLD == "club":

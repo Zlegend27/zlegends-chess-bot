@@ -29,9 +29,9 @@ export const PLACES = {
     look: { glow: 0.3, glowFrom: 1.2, vignette: 0.45, tint: "#fff3e4" }, air: { colour: "#ffd9a0", size: 0.05, count: 90, rise: 0.1, drift: 0.25, opacity: 0.5 },
   },
   cave: {
-    eye: [0, 4, 3], el: [-12, 60], mid: true, sky: "ice", wind: 0.25,
+    eye: [0, 4, 3], el: [-12, 60], mid: true, sky: "ice", wind: 0.25, ground: 0.42, far: 0.9,
     key: ["#eaf4ff", 1.2, [-4, 12, 6]], rim: ["#ffd0a0", 1.1, [4, 6, -10]], ambient: ["#d6ecff", "#2c5a78", 0.6], env: 0.5,
-    look: { glow: 0.2, glowFrom: 1.3, vignette: 0.5, tint: "#e6f1ff" }, air: { colour: "#eef8ff", size: 0.07, count: 220, rise: -0.45, drift: 0.3, opacity: 0.7 },
+    look: { glow: 0.12, glowFrom: 1.4, vignette: 0.55, tint: "#eef5ff" }, air: { colour: "#eef8ff", size: 0.07, count: 220, rise: -0.45, drift: 0.3, opacity: 0.7 },
   },
   hoard: {
     eye: [0, 4, 3], el: [-12, 56], mid: true, sky: "volcano",
