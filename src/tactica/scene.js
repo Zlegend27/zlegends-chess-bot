@@ -1444,7 +1444,8 @@ export class TacticaScene {
     into.add(mesh);
   }
 
-  /** Makes room in the whole-board view for a boss (0 none, 1 full). */
+  /** Makes room in the whole-board view for a boss, or for the place behind
+   *  the board (0 none, 1 full). */
   setBossRoom(k) {
     if ((this.bossRoom ?? 0) === k) return;
     this.bossRoom = k;

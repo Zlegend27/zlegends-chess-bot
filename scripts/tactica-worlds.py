@@ -188,13 +188,13 @@ def render(name, w, h, samples):
         for d in p.devices: d.use = d.type == "OPTIX"
         SC.cycles.device = "GPU"
     except Exception as e: print("no gpu", e)
-    SC.cycles.samples = int(samples*(.3 if QUICK else .4 if WORLD == "space" else .25 if WORLD in PLACES else 1)); SC.cycles.adaptive_threshold = .05 if WORLD in PLACES else .01; SC.cycles.use_denoising = True; SC.cycles.denoiser = "OPENIMAGEDENOISE"; SC.cycles.max_bounces = 5; SC.cycles.sample_clamp_indirect = 4
+    SC.cycles.samples = int(samples*(.3 if QUICK else .4 if WORLD == "space" else .16 if WORLD in ("cafe", "club", "roads", "opera") else .25 if WORLD in PLACES else 1)); SC.cycles.adaptive_threshold = .05 if WORLD in PLACES else .01; SC.cycles.use_denoising = True; SC.cycles.denoiser = "OPENIMAGEDENOISE"; SC.cycles.max_bounces = 5; SC.cycles.sample_clamp_indirect = 4
     SC.view_settings.view_transform = "Standard"; r.resolution_x, r.resolution_y = int(w*SIZE), int(h*SIZE); r.image_settings.file_format = "JPEG"; r.image_settings.quality = 86; r.filepath = os.path.join(OUT, name); bpy.ops.render.render(write_still=True)
 def camera(): c = bpy.data.cameras.new("c"); o = link(bpy.data.objects.new("c", c)); SC.camera = o; c.clip_end = 3000; return o, c
 def pano():
     o, c = camera(); c.type = "PANO"; o.location = W(EYE); o.rotation_euler = (math.pi/2, 0, 0)
     t = c if hasattr(c, "longitude_min") else c.cycles; t.panorama_type = "EQUIRECTANGULAR"; t.latitude_min, t.latitude_max = (math.radians(e) for e in EL)
-    s = math.radians(FRONT/2); t.longitude_min, t.longitude_max = -s, s; w = 3072 if WORLD in ("demon", "space") or WORLD in PLACES else 4096; render("far.jpg", w, round(w/FRONT*(EL[1]-EL[0])), 128)
+    s = math.radians(FRONT/2); t.longitude_min, t.longitude_max = -s, s; w = 2560 if WORLD in ("cafe", "club", "roads", "opera") else 3072 if WORLD in ("demon", "space") or WORLD in PLACES else 4096; render("far.jpg", w, round(w/FRONT*(EL[1]-EL[0])), 128)
     o.rotation_euler = (math.pi/2, 0, math.pi); s = math.radians((360-FRONT)/2); t.longitude_min, t.longitude_max = -s, s; w = w//2; render("back.jpg", w, round(w/(360-FRONT)*(EL[1]-EL[0])), 96)
 def above(lows, mid=True):
     for name, c in (("near", NEAR), ("mid", MID)):

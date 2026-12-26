@@ -58,7 +58,7 @@ export const PLACES = {
 /* A memory is a place half remembered: dimmer, bluer, with light drifting
    up through it. */
 const MEMORY = {
-  far: 0.62, ground: 0.72, tint: "#c3d2f0", rim: ["#9fc8ff", 1.0, [3, 7, -10]], ambient: ["#bcd0ff", "#1a2036", 0.45], env: 0.4,
+  far: 1.05, ground: 1, tint: "#cfdaf2", sight: 1.5, rim: ["#9fc8ff", 1.0, [3, 7, -10]], ambient: ["#bcd0ff", "#1a2036", 0.45], env: 0.4,
   look: { glow: 0.5, glowFrom: 0.85, vignette: 0.7, tint: "#d6e2ff" }, air: { colour: "#bcdcff", size: 0.06, count: 220, rise: 0.3, drift: 0, opacity: 0.6, glow: true },
 };
 
@@ -102,7 +102,7 @@ function specks({ colour, size, count, rise, drift, opacity, glow = false }) {
 
 export function dressPlace(ts, id) {
   const place = PLACES[id].memory ? { ...MEMORY, ...PLACES[id] } : PLACES[id];
-  const { eye, el, room, mid = false, far = 1, ground = 1, tint = "#ffffff", key, rim, ambient, env, look, air } = place;
+  const { sight = 0.5, eye, el, room, mid = false, far = 1, ground = 1, tint = "#ffffff", key, rim, ambient, env, look, air } = place;
   const scene = ts.scene;
   scene.background = new THREE.Color("#07080c");
   scene.fog = null;
@@ -128,6 +128,8 @@ export function dressPlace(ts, id) {
   rimLight.position.set(...rim[2]);
   scene.add(keyLight, keyLight.target, rimLight);
   ts.setLook?.(look);
+  /* The whole-board view sits low enough to see the place behind the board. */
+  ts.setBossRoom(sight);
   const dust = air && specks(air);
   if (dust) scene.add(dust.points);
   setFlies(!!place.flies);

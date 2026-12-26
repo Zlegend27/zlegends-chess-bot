@@ -1,3 +1,4 @@
+import * as THREE from "three";
 import { useEffect, useRef, useState } from "react";
 import { createEngine, mFrom, mPromo, mTo, M120TO64, EMPTY } from "../engine/chessEngine";
 import { judgePuzzleMove } from "../utils/puzzleSession";
@@ -105,6 +106,19 @@ export default function MemoryMode({ start = null, onExit }) {
     return () => { gone = true; setBuilt(null); if (!rebuilding.current) runRef.current++; rebuilding.current = false; set?.dispose?.(); scene.dispose(); sceneRef.current = null; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [epoch, place]);
+
+  /* A memory opens on where it happened, then comes down to the board. */
+  useEffect(() => {
+    const scene = sceneRef.current;
+    if (stage !== "playing" || !built || built !== place || !scene) return undefined;
+    const out = mySide === -1 ? -1 : 1;
+    scene.camPos.set(0, 6.5, 9 * out);
+    scene.camLook.set(0, 9, -30 * out);
+    scene.moveCamera(new THREE.Vector3(0, 6, 7.5 * out), new THREE.Vector3(0, 9, -30 * out), 1.6);
+    const t = setTimeout(() => scene.showBoard(), 1500);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [built, stage, memory]);
 
   const begin = (m) => {
     runRef.current++;
