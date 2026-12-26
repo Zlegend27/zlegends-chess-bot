@@ -105,7 +105,7 @@ export function dressPlace(ts, id) {
   const { sight = 0.5, eye, el, room, mid = false, far = 1, ground = 1, tint = "#ffffff", key, rim, ambient, env, look, air } = place;
   const scene = ts.scene;
   scene.background = new THREE.Color("#07080c");
-  scene.fog = null;
+  scene.fog = new THREE.FogExp2("#07080c", 0);
   scene.environmentIntensity = env;
   if (place.sky) sky(ts, place.sky);
   const world = bakedWorld(ts, id, { eye, el, mid, far, ground, tint, ...(room && { at: inRoom(...room) }) });
@@ -117,16 +117,21 @@ export function dressPlace(ts, id) {
   ts.renderer.shadowMap.type = THREE.PCFShadowMap;
   ts.renderer.toneMappingExposure = 1;
   for (const tile of ts.tiles) tile.receiveShadow = true;
-  const keyLight = new THREE.DirectionalLight(key[0], key[1]);
-  keyLight.position.set(...key[2]);
+  scene.traverse((o) => { if (o.isMesh && o.geometry?.type === "BoxGeometry" && o.position.y < -0.1) o.receiveShadow = true; });
+  /* The same kinds of light as in the bin (trashBin.js), and a fog that hides
+     nothing: a character's shaders are made for the lights around it, so the
+     menu has already built the ones used here. With others, a place took
+     three times as long to open. */
+  const keyLight = new THREE.SpotLight(key[0], key[1], 0, 0.36, 0.25, 0);
+  keyLight.position.set(...key[2]).setLength(24);
   keyLight.castShadow = true;
   keyLight.shadow.mapSize.set(1024, 1024);
-  Object.assign(keyLight.shadow.camera, { left: -7, right: 7, top: 7, bottom: -7, near: 2, far: 28 });
-  keyLight.shadow.bias = -0.0006;
+  Object.assign(keyLight.shadow.camera, { near: 10, far: 40 });
+  keyLight.shadow.bias = -0.0005;
   keyLight.shadow.normalBias = 0.02;
   const rimLight = new THREE.DirectionalLight(rim[0], rim[1]);
   rimLight.position.set(...rim[2]);
-  scene.add(keyLight, keyLight.target, rimLight);
+  scene.add(keyLight, keyLight.target, rimLight, new THREE.SpotLight("#ffffff", 0), new THREE.PointLight("#ffffff", 0));
   ts.setLook?.(look);
   /* The whole-board view sits low enough to see the place behind the board. */
   ts.setBossRoom(sight);
