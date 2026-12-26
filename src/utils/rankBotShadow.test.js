@@ -2,7 +2,7 @@ import { describe, test, expect } from "vitest";
 import { MATE_EVAL } from "./reviewScoring";
 import {
   eloFor, expectedReplyLoss, isClosing, isLeadLost, isSwindling, isTrusted, learnFromMove, levelsFor, mistakeFor, newGameState, rankSwindles, swindleOptions,
-  nextPace, optionsFor, phaseFor, barFor, rankOptions, stepFor, countShowTurn, humanMoves, humanPull, isNewGame,
+  nextPace, optionsFor, phaseFor, pickOpening, plainMoves, barFor, rankOptions, stepFor, countShowTurn, humanMoves, humanPull, isNewGame,
   lostLeadMove, noteTurn, showLead, soundOptions, steerValue, targetFor, thinkTimeFor,
 } from "./rankBotShadow";
 
@@ -141,11 +141,11 @@ describe("choosing what to consider", () => {
 
   test("far ahead, the lead comes down but not all at once", () => {
     const lines = [line("a", 500), line("b", 420), line("c", 330), line("d", 200), line("e", 50)];
-    expect(optionsFor(lines, 60, safe).map((l) => l.uci)).toEqual(["d"]);
+    expect(optionsFor(lines, 60, safe).map((l) => l.uci)).toEqual(["c"]);
   });
 
   test("in the opening, about level is enough, and every sound move near the best is an option", () => {
-    const lines = [line("a", 30), line("b", 10), line("c", -5), line("d", -40)];
+    const lines = [line("a", 30), line("b", 10), line("c", -5), line("d", -60)];
     /* Outside the opening, +30 is short of a step, so only the best move. */
     expect(optionsFor(lines, 60, safe).map((l) => l.uci)).toEqual(["a"]);
     expect(optionsFor(lines, 60, safe, "opening").map((l) => l.uci)).toEqual(["a", "b", "c"]);
@@ -154,7 +154,7 @@ describe("choosing what to consider", () => {
   });
 
   test("in the opening he still plays the best move when worse or down material", () => {
-    expect(optionsFor([line("a", -30), line("b", -35)], 60, safe, "opening").map((l) => l.uci)).toEqual(["a"]);
+    expect(optionsFor([line("a", -90), line("b", -95)], 60, safe, "opening").map((l) => l.uci)).toEqual(["a"]);
     expect(optionsFor([line("a", 40, -1), line("b", 35)], 60, safe, "opening").map((l) => l.uci)).toEqual(["a"]);
   });
 
@@ -281,6 +281,57 @@ describe("not giving it all away (design 6)", () => {
     const lines = [line("a", -300), line("b", -340)];
     expect(rankSwindles(lines, { a: 20, b: 150 })[0].uci).toBe("b");
     expect(rankSwindles(lines, { a: 20, b: 40 })[0].uci).toBe("a");
+  });
+});
+
+describe("playing like a person (design 7)", () => {
+  const free = (uci, points) => (u) => (u === uci ? points : 0);
+  const uci = (moves) => moves.map((l) => l.uci);
+
+  test("a free queen is taken, however big the lead and however few would see it", () => {
+    const lines = [line("mate", MATE_EVAL), line("queen", 900), line("quiet", 100)];
+    expect(uci(plainMoves(lines, free("queen", 9), { mate: 0.02, queen: 0.05, quiet: 0.5 }))).toEqual(["queen"]);
+    expect(uci(plainMoves(lines.slice(1), free("queen", 9), null))).toEqual(["queen"]);
+  });
+
+  test("a free knight can be missed, but only if most people would miss it", () => {
+    const lines = [line("knight", 300), line("quiet", 20)];
+    expect(plainMoves(lines, free("knight", 3), { knight: 0.05, quiet: 0.3 })).toEqual([]);
+    expect(uci(plainMoves(lines, free("knight", 3), { knight: 0.3, quiet: 0.3 }))).toEqual(["knight"]);
+  });
+
+  test("he leaves a poisoned piece alone", () => {
+    expect(plainMoves([line("quiet", 50), line("queen", -400)], free("queen", 9), { quiet: 0.4, queen: 0.4 })).toEqual([]);
+  });
+
+  test("he plays the move nearly everyone would, unless it's a real mistake", () => {
+    const chances = { a: 0.1, b: 0.7 };
+    expect(uci(plainMoves([line("a", 60), line("b", 0)], () => 0, chances))).toEqual(["b"]);
+    expect(plainMoves([line("a", 60), line("b", -200)], () => 0, chances)).toEqual([]);
+    expect(plainMoves([line("a", 60), line("b", 0)], () => 0, chances, { slack: 45 })).toEqual([]);
+  });
+
+  test("a big lead comes down with small mistakes, never all at once", () => {
+    expect(targetFor(60, "show", 600)).toBe(50);
+    expect(targetFor(60, "show", 0)).toBe(-240);
+    expect(barFor(60, "show", 600)).toBe(50);
+    expect(barFor(60, "middle", 600)).toBe(380);
+    expect(barFor(60, "middle", 100)).toBe(60);
+  });
+
+  test("rare moves don't count as human when one move is far more popular", () => {
+    expect(humanMoves({ a: 0.7, b: 0.08, c: 0.12 })).toEqual(["a", "c"]);
+  });
+
+  test("an attack beats an equally human quiet move", () => {
+    const value = (attack) => steerValue(line("a", 100), 120, 60, 0.6, 0.5, 0, attack);
+    expect(value(1)).toBeGreaterThan(value(0));
+  });
+
+  test("openings vary, leaning to the popular moves", () => {
+    const options = [line("a", 30), line("b", 25)];
+    expect(pickOpening(options, { a: 0.6, b: 0.2 }, () => 0.5).uci).toBe("a");
+    expect(pickOpening(options, { a: 0.6, b: 0.2 }, () => 0.9).uci).toBe("b");
   });
 });
 
