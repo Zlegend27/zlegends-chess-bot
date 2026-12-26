@@ -1807,7 +1807,7 @@ export default function RunMode({ pieceImgSrc, sweetheart, best, onBest, display
           {isWorldStart(floor) && WORLD_STORY[worldOf(floor).id] && <p className="m-0 max-w-[32ch] text-base italic text-[var(--tc-cream)]">{WORLD_STORY[worldOf(floor).id]}</p>}
           <p className="m-0 max-w-[30ch] text-base text-[var(--tc-cream-dim)]">
             {isWorldStart(floor)
-              ? `Floors ${floor} to ${floor + 9}.${worldOf(floor).boss ? ` ${worldOf(floor).boss} waits on the last one.` : ""}`
+              ? `Floors ${floor} to ${floor + FLOORS_PER_WORLD - 1}.${worldOf(floor).boss ? ` ${worldOf(floor).boss} waits on the last one.` : ""}`
               : `${FLOORS_PER_WORLD - floorInWorld(floor) + 1} floors left in this world.`}
             {floor > runRef.current.from ? " Any reward or challenge ends here." : ""}
           </p>

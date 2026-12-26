@@ -218,7 +218,7 @@ export function seeded(seed) {
  *  with the floor, plus one spare move on the early ones. */
 export function escapePar(floor) {
   const par = Math.min(5, 3 + Math.floor(floor / 8));
-  return { par, spare: floor < 10 ? 1 : 0 };
+  return { par, spare: floor <= 8 ? 1 : 0 };
 }
 
 /** Builds a solvable escape level for `floor`. Tries random layouts until
