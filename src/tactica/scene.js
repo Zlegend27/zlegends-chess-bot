@@ -812,6 +812,24 @@ export class TacticaScene {
     if (this.running) this.warmAll();
   }
 
+  /** Builds every shader for how the scene is about to change (a light that
+   *  comes on makes every shader new), while it still looks as it does.
+   *  `bring` makes the change and returns a function that undoes it. Off to
+   *  the side first, then one draw out of sight; call it under a card. */
+  async buildAhead(bring) {
+    await this.ready(() => { const undo = bring(); try { return this.compileAll(); } finally { undo(); } });
+    if (!this.running) return;
+    const undo = bring();
+    try {
+      this.renderer.shadowMap.needsUpdate = true;
+      this.withCast(() => { this.drawOnce(new THREE.Group()); this.prewarmLive(true); });
+    } finally {
+      undo();
+      this.renderer.shadowMap.needsUpdate = true;
+      this.wake();
+    }
+  }
+
   /** Starts building shaders (`start` returns promises) and waits for them,
    *  though never for long: a phone that drops the 3D never answers. */
   async ready(start) {
@@ -825,7 +843,8 @@ export class TacticaScene {
     const built = [this.compileFor(this.scene)];
     this.asFaded(() => built.push(this.compileFor(this.scene)));
     built.push(this.compileFor(this.warmupGroup(), this.scene));
-    this.withCast(() => built.push(this.prewarmLive()));
+    /* The characters as they stand, then faded. */
+    this.withCast(() => built.push(this.compileFor(this.scene), this.prewarmLive()));
     return built;
   }
 
@@ -964,7 +983,8 @@ export class TacticaScene {
        isn't finished, until there are some. */
     this.renderer.shadowMap.needsUpdate = true;
     this.hits.warm(() => this.drawOnce(this.warmupGroup()));
-    this.withCast(() => this.prewarmLive(true));
+    this.renderer.shadowMap.needsUpdate = true;
+    this.withCast(() => { this.drawOnce(new THREE.Group()); this.prewarmLive(true); });
     if (this.ahead.length) {
       const undo = this.ahead.map((bring) => bring());
       this.renderer.shadowMap.needsUpdate = true;

@@ -44,9 +44,9 @@ def velvet(name, c):
 # ---------- Shapes, in the game's axes ----------
 def box(c, s, m, turn=0, bevel=0, tip=0, roll=0):
     """c: the middle. s: width, height, depth. turn: about the upright, in radians."""
-    bpy.ops.mesh.primitive_cube_add(size=1, location=W(c)); o = bpy.context.object; o.scale = (s[0], s[2], s[1]); o.rotation_euler = (tip, roll, turn); put(o, m)
-    if bevel:
-        bpy.ops.object.transform_apply(location=False, rotation=False, scale=True); d = o.modifiers.new("b", "BEVEL"); d.width = bevel; d.segments = 2
+    x, y, z = s[0]/2, s[2]/2, s[1]/2; me = bpy.data.meshes.new("box"); me.from_pydata([(i*x, j*y, k*z) for i in (-1, 1) for j in (-1, 1) for k in (-1, 1)], [], [(0, 1, 3, 2), (4, 6, 7, 5), (0, 4, 5, 1), (2, 3, 7, 6), (0, 2, 6, 4), (1, 5, 7, 3)])
+    o = put(link(bpy.data.objects.new("Cube", me)), m); o.location = W(c); o.rotation_euler = (tip, roll, turn)
+    if bevel: d = o.modifiers.new("b", "BEVEL"); d.width = bevel; d.segments = 2
     return o
 def lathe(profile, c, m, n=24, smooth=True, squash=1):
     """profile: (radius, height) from the bottom up."""
@@ -340,8 +340,8 @@ def moon():
     sky(f, 1.0, h=2560); sun(S_, C("#fff4e6"), 3.4, 1); sun((.42, .4, -.8), C("#58c8ff"), .5, 12); BASE = -1.4
     def craters(x, z, f_, seed, depth):
         d1, _, cid, cx, cz = cells(x*f_, z*f_, .85, seed); r = .14+.32*cid; q = d1/r; on = h3(np.floor(cx*7).astype(np.int64), np.floor(cz*7).astype(np.int64), 3) > .35; return on*np.where(q < 1, (q*q-1)*.8+.28*q**8, .28*np.exp(-(q-1)*4.5))*r*depth/f_
-    na, nr = int(3200*Q), int(520*Q); az = np.linspace(0, 2*math.pi, na, endpoint=False); r = 40*(460/40)**np.linspace(0, 1, nr); R, AZ = np.meshgrid(r, az, indexing="ij"); x, z = np.sin(AZ)*R, -np.cos(AZ)*R
-    y = BASE+ss(60, 260, R)*(eroded(x*.011+4, z*.011)*46-6)*(.35+.9*fbm(np.sin(AZ)*2+3, np.cos(AZ)*2+1, n=3))+craters(x, z, .02, 5, .5)+craters(x, z, .06, 6, .5)+(fbm(x*.12, z*.12)-.5)*1.6; o = grid_mesh("range", x, y, z, wrap=True); paint(o, "col", mix(C("#5a5668"), C("#a29eb0"), fbm(x*.1, z*.1))); put(o, material("range", rough=.95, bump=(.4, .5, .8)))
+    na, nr = int(3200*Q), int(520*Q); az = np.linspace(0, 2*math.pi, na, endpoint=False); r = 26*(460/26)**np.linspace(0, 1, nr); R, AZ = np.meshgrid(r, az, indexing="ij"); x, z = np.sin(AZ)*R, -np.cos(AZ)*R
+    y = BASE+ss(60, 260, R)*(eroded(x*.011+4, z*.011)*46-6)*(.35+.9*fbm(np.sin(AZ)*2+3, np.cos(AZ)*2+1, n=3))+craters(x, z, .02, 5, .5)*ss(95, 150, R)+craters(x, z, .06, 6, .5)*ss(70, 95, R)+(fbm(x*.12, z*.12)-.5)*1.6; o = grid_mesh("range", x, y, z, wrap=True); paint(o, "col", mix(C("#5a5668"), C("#a29eb0"), fbm(x*.1, z*.1))); put(o, material("range", rough=.95, bump=(.4, .5, .8)))
     white, dark_, mag, cy = tex("hull", "#b8b4c8", "#e6e2f2", scale=.2, rough=.35, metal=.1, bump=.05), plain("hull_d", "#2a2440", .4, .5), light_mat("mag", "#d94bf0", 9), light_mat("cyan", "#3ee7f5", 8); glow_ = light_mat("inside", "#ffcf8a", 4)
     def g_(x, z): return BASE+float(ss(60, 260, math.hypot(x, z)))*4
     def dome(x, z, r_, m=white):
@@ -542,7 +542,7 @@ def roads():
     post = tex("post", "#4a3a2a", "#8a7458", "wood", 2, .9, axis="x"); fz, fx = -25, 0; fy = hh(fx, fz); tube([(fx, fy-1, fz), (fx+.15, fy+13, fz)], .42, post)
     for a, h in ((-1, 11.2), (1, 9.4)):
         box((fx+a*3.2, fy+h, fz+.5), (6.4, 1.5, .3), post, turn=a*-.35, bevel=.06); k = box((fx+a*6.2, fy+h, fz-.5), (1.06, 1.06, .3), post, turn=a*-.35, roll=.785)
-    put(rock("mile", (-5.6, hh(-5.6, -17)+.9, -17), 1.7, 3.3, (.8, 1.3, .5), .2, 1.2, 90), tex("stone", "#6e6a62", "#a8a296", scale=1.4, rough=.95))
+    put(rock("mile", (-10, hh(-10, -43)+1.3, -43), 2.6, 3.3, (.8, 1.3, .5), .2, 1.2, 90), tex("stone", "#6e6a62", "#a8a296", scale=1.4, rough=.95))
     stone = tex("stone", "#6e6a62", "#a8a296", scale=1.4, rough=.95); some = [rock("drys", (0, 0, 0), 1, i*1.7, (1.25, .7, .9), .3, 1.3, 40) for i in range(6)]; [(put(o, stone), setattr(o, "hide_render", True)) for o in some]
     for (x0, z0), (x1, z1) in (((-70, -26), (-22, -46)), ((24, -40), (80, -30)), ((-60, 30), (50, 44)), ((-22, -46), (-30, -120)), ((24, -40), (34, -130))):
         n = int(math.hypot(x1-x0, z1-z0)/1.25)
@@ -567,7 +567,7 @@ def room():
     wall, wally = tex("wall", "#d8c098", "#e8d4b0", scale=.1, bump=.04), tex("wally", "#d8c098", "#e8d4b0", scale=.1, bump=.04, axis="y"); white, oak, oaky = plain("white", "#efe6d4", .45), tex("oak", "#7a4a24", "#b07a44", "wood", 1.3, .4, coat=.3), tex("oaky", "#7a4a24", "#b07a44", "wood", 1.3, .4, coat=.3, axis="y"); brass = plain("brass", "#c8983e", .3, 1)
     box((0, FL-1, (ZB+ZF)/2), (X*2, 2, ZF-ZB), tex("floor", "#8a5a30", "#b88450", "plank", 1.2, .3, axis="z", size=(30, 5), bump=.15, coat=.3)); box((0, TOP+1, (ZB+ZF)/2), (X*2, 2, ZF-ZB), plain("ceil", "#e8dcc4", .9))
     # The window: wide, small panes, its curtains blown a little, geraniums on the sill.
-    WX, W0, W1 = 25, 1.5, 44; box((0, (FL+W0)/2, ZB), (X*2, W0-FL, 3), wall); box((0, (TOP+W1)/2, ZB), (X*2, TOP-W1, 3), wall); [box((a*(X+WX)/2, 14, ZB), (X-WX, 90, 3), wall) for a in (-1, 1)]
+    WX, W0, W1 = 25, 1.5, 44; box((0, (FL+W0)/2, ZB), (WX*2, W0-FL, 3), wall); box((0, (TOP+W1)/2, ZB), (WX*2, TOP-W1, 3), wall); [box((a*(X+WX)/2, 14, ZB), (X-WX, 90, 3), wall) for a in (-1, 1)]
     for a in (-1, 1): box((a*WX, (W0+W1)/2, ZB+.4), (2.4, W1-W0+3, 4), white, bevel=.3)
     for y in (W0, W1): box((0, y, ZB+.4), (WX*2+4, 2.4, 4), white, bevel=.3)
     for i in range(1, 6): box((-WX+i*WX*2/6, (W0+W1)/2, ZB), (1.5 if i == 3 else .7, W1-W0, 1.2), white)
@@ -588,6 +588,7 @@ def room():
     greens = [plain("ap%d" % i, c, .8) for i, c in enumerate(("#4a8a32", "#6aa844", "#8ac058"))]
     leaves = [lathe([(.01, 0), (1.5, .5), (1.9, .3), (.01, -.2)], (0, 0, 0), g_, 6) for g_ in greens]
     for i in range(2400): d = rnd.normal(0, 1, 3); d /= np.linalg.norm(d); q = rnd.uniform(.7, 1.05); c_, k = (((-45, 28, -98), 26), ((-62, 22, -92), 17), ((-28, 23, -92), 18))[i % 3]; copy([leaves[int(rnd.integers(3))]], np.array([c_[j]+d[j]*q*k*(1, .75, .9)[j] for j in range(3)]), rnd.uniform(0, 6), scale=rnd.uniform(.7, 1.5))
+    for o in leaves: bpy.data.objects.remove(o, do_unlink=True)
     for i in range(26): d = rnd.normal(0, 1, 3); d /= np.linalg.norm(d); ball((-45+d[0]*24, 27+d[1]*16, -98+abs(d[2])*20), 1.5, plain("apple", "#d8342a", .4))
     for i, x in enumerate((70, 98, 130)): lathe([(.01, 0), (13, 6), (16, 16), (12, 28), (.01, 36)], (x, -26, -170-i*20), greens[i], 24)
     # Inside: a bookcase, a dresser, pictures, an armchair, a clock, a rug.

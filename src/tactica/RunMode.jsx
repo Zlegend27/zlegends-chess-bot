@@ -399,7 +399,8 @@ export default function RunMode({ pieceImgSrc, sweetheart, best, onBest, display
       /* Shown only once its art has arrived and every shader is built, under
          the "Entering..." veil: art landing mid-floor made the first floors
          of each world stutter. */
-      scene.open().then(() => {
+      const snowNext = setKind === "bin" && savedRun && worldIndex(savedRun.floor) === 0 && isIntense(savedRun.floor);
+      scene.open().then(() => (snowNext && !gone ? bin.readySnow() : null)).then(() => {
         if (gone) return;
         builtKindRef.current = setKind;
         setBuiltKind(setKind);
@@ -431,7 +432,10 @@ export default function RunMode({ pieceImgSrc, sweetheart, best, onBest, display
     sceneRef.current?.setBossRoom(live && isBossFloor(floor) ? 1 : 0);
   }, [floor, stage, setKind, setReady, bossGone]);
   /* For checking a floor while building: jump straight to it. */
-  if (import.meta.env.DEV) window.__run = { floor: (f) => { runIdRef.current++; usedRef.current = new Set(); runRef.current = { from: f, wrong: 0, rushes: 0, cleared: 0, bosses: 0, solved: 0, undos: 0, ideas: [], startedAt: Date.now() }; setHealth(START_HEALTH); beginFloor(f, null); }, bin: () => binRef.current, scene: () => sceneRef.current, eng, puzzle, played, state: { stage, busy: busyRef.current }, tap: (sq) => tapRef.current?.(sq), lose: () => endRunRef.current?.("lost"), clear: () => nextRef.current?.() };
+  if (import.meta.env.DEV) window.__run = { floor: (f) => { runIdRef.current++; usedRef.current = new Set(); runRef.current = { from: f, wrong: 0, rushes: 0, cleared: 0, bosses: 0, solved: 0, undos: 0, ideas: [], startedAt: Date.now() }; setHealth(START_HEALTH); beginFloor(f, null); }, bin: () => binRef.current, scene: () => sceneRef.current, eng, puzzle, played, state: { stage, floor, busy: busyRef.current }, tap: (sq) => tapRef.current?.(sq), lose: () => endRunRef.current?.("lost"), clear: () => nextRef.current?.() };
+  /* The snow on the bin's last two floors is made ready behind a card before
+     them. (A run picked up on these floors has it ready before it opens.) */
+  useEffect(() => { if ((stage === "story" || stage === "choice") && worldIndex(floor) === 0 && isIntense(floor)) binRef.current?.readySnow?.(); }, [stage, floor]);
   /** The bin's boss, if this is his floor. */
   const bossOn = (f) => (isBossFloor(f) ? binRef.current?.monster ?? null : null);
   /** Shows a boss's card and waits for Continue. */
