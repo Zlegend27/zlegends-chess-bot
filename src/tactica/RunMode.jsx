@@ -57,7 +57,7 @@ const FLOOR_CARD_MS = 2400;
    while anything is animating. A wrong move gets punished by the enemy's
    best reply and costs a quarter of your health; a timer running out brings
    an enemy rush. Between floors, pick one reward or one challenge.
-   After a world's third and eighth floors comes a bonus Escape (escape.js): reach the
+   After a world's third and sixth floors comes a bonus Escape (escape.js): reach the
    square the light falls on before the garbage closes in, ring by ring,
    past guards that strike anyone ending a move where they attack. Escaping
    heals 25%; not escaping costs nothing but the heal. Puzzles you've seen

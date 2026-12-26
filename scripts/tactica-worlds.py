@@ -28,7 +28,8 @@ os.makedirs(OUT, exist_ok=True)
 bpy.ops.wm.read_factory_settings(use_empty=True)
 SC = bpy.context.scene
 rnd = np.random.default_rng(7)
-Q = .45 if QUICK else 1
+SIZE = .45 if QUICK else 1
+Q = SIZE*(.7 if WORLD == "cave" else 1)    # the ground's detail; the cave's whole shell at full runs out of memory
 
 # What each picture covers. Kept in step with baked.js.
 EYE = {"bin": (0, 4, 0), "space": (0, 14, 10)}.get(WORLD, (0, 3, 4))
@@ -188,7 +189,7 @@ def render(name, w, h, samples):
         SC.cycles.device = "GPU"
     except Exception as e: print("no gpu", e)
     SC.cycles.samples = int(samples*(.3 if QUICK else .4 if WORLD == "space" else .25 if WORLD in PLACES else 1)); SC.cycles.adaptive_threshold = .05 if WORLD in PLACES else .01; SC.cycles.use_denoising = True; SC.cycles.denoiser = "OPENIMAGEDENOISE"; SC.cycles.max_bounces = 5; SC.cycles.sample_clamp_indirect = 4
-    SC.view_settings.view_transform = "Standard"; r.resolution_x, r.resolution_y = int(w*Q), int(h*Q); r.image_settings.file_format = "JPEG"; r.image_settings.quality = 86; r.filepath = os.path.join(OUT, name); bpy.ops.render.render(write_still=True)
+    SC.view_settings.view_transform = "Standard"; r.resolution_x, r.resolution_y = int(w*SIZE), int(h*SIZE); r.image_settings.file_format = "JPEG"; r.image_settings.quality = 86; r.filepath = os.path.join(OUT, name); bpy.ops.render.render(write_still=True)
 def camera(): c = bpy.data.cameras.new("c"); o = link(bpy.data.objects.new("c", c)); SC.camera = o; c.clip_end = 3000; return o, c
 def pano():
     o, c = camera(); c.type = "PANO"; o.location = W(EYE); o.rotation_euler = (math.pi/2, 0, 0)
