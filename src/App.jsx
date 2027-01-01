@@ -213,7 +213,7 @@ export default function ZlegendsBot() {
      streams in after the player first enters the play view. */
   useEffect(() => {
     if (siteView !== "play" || ecoData) return;
-    loadEcoOpenings().then(setEcoData);
+    loadEcoOpenings().then(setEcoData, () => { /* the small book names openings until the next visit to the board */ });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [siteView]);
   /* warmUpStockfish() has existed since this engine was added specifically
