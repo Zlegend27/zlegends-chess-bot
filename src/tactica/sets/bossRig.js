@@ -13,7 +13,7 @@
    begin(dt), poses his bones, and that's all. */
 import * as THREE from "three";
 import { lighterShadow } from "../pieces/onePiece.js";
-import { track, glbLoader } from "./art.js";
+import { track, loadModel } from "./art.js";
 
 const V = () => new THREE.Vector3(), Q = () => new THREE.Quaternion();
 const X = new THREE.Vector3(1, 0, 0), Y = new THREE.Vector3(0, 1, 0), Z = new THREE.Vector3(0, 0, 1);
@@ -101,7 +101,7 @@ export function bossRig(ts, id, parent, { rim = "#ffffff", rimStrength = 1, glow
   const bones = new Map();
   const rig = { group, ready: false, material: null, bones };
 
-  track(glbLoader().loadAsync(`/tactica/bosses/${id}.glb`)).then((gltf) => {
+  track(loadModel(`/tactica/bosses/${id}.glb`)).then((gltf) => {
     group.add(gltf.scene);
     group.updateWorldMatrix(true, true);
     const inv = group.matrixWorld.clone().invert(), m = new THREE.Matrix4(), s = V();
@@ -132,6 +132,7 @@ export function bossRig(ts, id, parent, { rim = "#ffffff", rimStrength = 1, glow
       }
     });
     rig.ready = true;
+    ts.bringIn?.(gltf.scene);
     ts.wake?.();
   }).catch(() => {});
 

@@ -138,6 +138,7 @@ export default function BlitzMode({ sweetheart, best, onBest, displayName, piece
       onLost,
       flipped: false,
       turns: false,
+      race: true,
       colors: {
         background: "#0E0620",
         highlight: "#3EE7F5", target: "#F5D93E", attack: "#F05348", select: "#3EE7F5",
@@ -162,9 +163,9 @@ export default function BlitzMode({ sweetheart, best, onBest, displayName, piece
 
   /** Sets up the next puzzle, harder with each one solved. The enemy's
    *  opening move isn't shown here: this mode is against the clock. */
-  const loadNext = async (solvedCount) => {
+  const loadNext = async (solvedCount, coming = null) => {
     const game = gameIdRef.current;
-    const next = await feedRef.current.next(solvedCount);
+    const next = await (coming ?? feedRef.current.next(solvedCount));
     if (game !== gameIdRef.current || !next) return;
     puzzleAtRef.current = timeLeftNow();
     pendingRef.current = null;
@@ -180,10 +181,23 @@ export default function BlitzMode({ sweetheart, best, onBest, displayName, piece
     }
   };
 
+  /* Nothing starts until the first puzzle and the 3D are both here: on a slow
+     phone or connection the clock used to run over an empty screen. */
+  const [starting, setStarting] = useState(false);
+  useEffect(() => () => { gameIdRef.current++; }, []);
   const start = async () => {
+    if (starting) return;
     const game = ++gameIdRef.current;
+    const feed = createRushFeed();
+    const first = feed.next(0).catch(() => null);
+    setStarting(true);
+    if (sceneRef.current) sceneRef.current.hurry = true;
+    const [ready] = await Promise.all([first, Promise.race([sceneRef.current?.whenReady, new Promise((r) => setTimeout(r, 12000))])]);
+    if (game !== gameIdRef.current) return;
+    setStarting(false);
+    if (!ready) return;
     busyRef.current = false;
-    feedRef.current = createRushFeed();
+    feedRef.current = feed;
     setLog([]);
     setLooking(null);
     setScore(0); setCombo(0); setBestCombo(0);
@@ -199,7 +213,7 @@ export default function BlitzMode({ sweetheart, best, onBest, displayName, piece
     zlegendRef.current?.react("start");
     /* The clock stands still until the first puzzle is on the board. */
     holdRef.current = performance.now();
-    try { await loadNext(0); } finally { if (game === gameIdRef.current) { release(); puzzleAtRef.current = timeLeftNow(); } }
+    try { await loadNext(0, first); } finally { if (game === gameIdRef.current) { release(); puzzleAtRef.current = timeLeftNow(); } }
   };
 
   /* The clock. */
@@ -444,7 +458,7 @@ export default function BlitzMode({ sweetheart, best, onBest, displayName, piece
               {log.length > 0 && <div className="tc-rushTiles w-full max-w-sm"><RushTiles log={log} onOpen={(entry) => setLooking(entry.puzzle)} /></div>}
             </>
           )}
-          <BrassButton onClick={start}>{phase === "ready" ? "Start" : "Play again"}</BrassButton>
+          <BrassButton onClick={start} disabled={starting}>{starting ? "Getting ready…" : phase === "ready" ? "Start" : "Play again"}</BrassButton>
           <button type="button" className="tc-link gap-1.5" onClick={() => setSettingsOpen(true)}><CogIcon size={15} />Settings</button>
           <button type="button" className="tc-link" onClick={onExit}>{exitLabel}</button>
         </div>

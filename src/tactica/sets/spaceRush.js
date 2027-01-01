@@ -9,7 +9,7 @@
 import * as THREE from "three";
 import { clone as cloneSkinned } from "three/examples/jsm/utils/SkeletonUtils.js";
 import { bakedWorld } from "./baked.js";
-import { track, glbLoader } from "./art.js";
+import { track, loadModel } from "./art.js";
 import { buildZlegend } from "./zlegend.js";
 
 /* The site's colours (src/index.css). */
@@ -34,7 +34,11 @@ export function dressSpaceRush(ts) {
   const add = (o) => { scene.add(o); added.push(o); return o; };
 
   scene.background = new THREE.Color(VOID);
-  scene.fog = null;
+  /* A fog that hides nothing, and below the same kinds of light as the menu's
+     bin (trashBin.js): the characters' shaders are made for both, so the ones
+     the menu built are used again. With its own, Puzzle Rush built over a
+     hundred on the way in, seconds of a frozen screen on a phone. */
+  scene.fog = new THREE.FogExp2(VOID, 0);
   scene.environmentIntensity = 0.35;
   ts.renderer.toneMappingExposure = 1.0;
   ts.setLook?.({ glow: 0.16, glowFrom: 1.4, vignette: 0.45, tint: "#f1e6ff" });
@@ -50,13 +54,19 @@ export function dressSpaceRush(ts) {
   ts.renderer.shadowMap.enabled = true;
   ts.renderer.shadowMap.type = THREE.PCFShadowMap;
   for (const tile of ts.tiles) tile.receiveShadow = true;
-  const key = add(new THREE.DirectionalLight("#fbf4ff", 1.15));
-  key.position.set(-4, 11, 6);
+  /* A spotlight from so far off that it lights everyone alike, Zlegend and
+     the cats too; its shadows are only for the board (focus). */
+  const key = add(new THREE.SpotLight("#fbf4ff", 1.15, 0, 0.5, 0.25, 0));
+  key.position.set(-4, 11, 6).setLength(44);
   key.castShadow = true;
   key.shadow.mapSize.set(1024, 1024);
-  Object.assign(key.shadow.camera, { left: -7, right: 7, top: 7, bottom: -7, near: 2, far: 26 });
-  key.shadow.bias = -0.0006;
+  Object.assign(key.shadow.camera, { near: 30, far: 58 });
+  key.shadow.focus = 0.33;
+  key.shadow.bias = -0.0005;
   key.shadow.normalBias = 0.02;
+  add(key.target);
+  add(new THREE.SpotLight("#ffffff", 0));
+  add(new THREE.PointLight("#ffffff", 0));
   const rim = add(new THREE.DirectionalLight(MAGENTA, 0.7));
   rim.position.set(3, 6, -10);
 
@@ -86,7 +96,7 @@ export function dressSpaceRush(ts) {
   }
 
   /* The crystals, their light painted on in Blender. */
-  track(glbLoader().loadAsync(`${HERE}/crystals.glb`)).then((gltf) => {
+  track(loadModel(`${HERE}/crystals.glb`)).then((gltf) => {
     gltf.scene.updateMatrixWorld(true);
     gltf.scene.traverse((o) => {
       if (!o.isMesh) return;
@@ -94,12 +104,13 @@ export function dressSpaceRush(ts) {
       m.material.color.setScalar(1.7);
       m.applyMatrix4(o.matrixWorld);
       m.matrixAutoUpdate = false;
+      ts.bringIn?.(m);
     });
     ts.wake?.();
   }).catch(() => {});
 
   const cats = [];
-  track(glbLoader().loadAsync(`${HERE}/cat.glb`)).then((gltf) => {
+  track(loadModel(`${HERE}/cat.glb`)).then((gltf) => {
     CATS.forEach(({ at, size, coat }, i) => {
       const cat = cloneSkinned(gltf.scene), bones = {};
       cat.traverse((o) => {
@@ -112,6 +123,7 @@ export function dressSpaceRush(ts) {
       cat.scale.setScalar(size);
       cats.push({ cat, bones, base: new THREE.Vector3(...at), phase: i * 1.7 });
       add(cat);
+      ts.bringIn?.(cat);
     });
     ts.wake?.();
   }).catch(() => {});
