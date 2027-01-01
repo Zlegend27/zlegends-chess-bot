@@ -27,7 +27,7 @@ const fullTitle = (page) => (page.path === "/" ? `${SITE.name} · ${page.title}`
 function structuredData(page) {
   if (page.path === "/") {
     return [
-      { "@context": "https://schema.org", "@type": "WebSite", name: SITE.name, url: SITE.url + "/" },
+      { "@context": "https://schema.org", "@type": "WebSite", name: SITE.name, alternateName: SITE.otherNames, url: SITE.url + "/" },
       { "@context": "https://schema.org", "@type": "Organization", name: SITE.name, url: SITE.url + "/", logo: SITE.url + "/icon-512.png", sameAs: SITE.sameAs },
       {
         "@context": "https://schema.org", "@type": "WebApplication", name: SITE.name, url: SITE.url + "/",
@@ -143,10 +143,11 @@ for (const page of SEO_PAGES) {
 /* The manifest is for this script only, not for serving. */
 if (manifest) rmSync(join(dist, ".vite"), { recursive: true, force: true });
 
-const today = new Date().toISOString().slice(0, 10);
+/* Only a real date: one that said "today" on every build, whatever changed,
+   teaches Google to ignore them all. */
 const sitemap = `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-${SEO_PAGES.filter((p) => !p.noindex).map((p) => `  <url><loc>${urlOf(p.path)}</loc><lastmod>${today}</lastmod></url>`).join("\n")}
+${SEO_PAGES.filter((p) => !p.noindex).map((p) => `  <url><loc>${urlOf(p.path)}</loc>${p.updated ? `<lastmod>${p.updated}</lastmod>` : ""}</url>`).join("\n")}
 </urlset>
 `;
 writeFileSync(join(dist, "sitemap.xml"), sitemap);

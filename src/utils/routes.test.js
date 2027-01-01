@@ -1,5 +1,5 @@
 import { describe, test, expect } from "vitest";
-import { pathForView, viewForPath, sectionForView, historyStep } from "./routes";
+import { arrivalTitle, pathForView, viewForPath, sectionForView, historyStep } from "./routes";
 
 describe("page addresses", () => {
   test.each(["home", "playHub", "play", "puzzlesHome", "leaderboard", "review", "lessons", "openings", "watch", "ranked", "rush", "profile"])("%s survives a refresh", (view) => {
@@ -99,5 +99,15 @@ describe("opening pages", () => {
       expect(page.description.length).toBeLessThanOrEqual(170);
       expect(LINK_TEXT[path]).toBeTruthy();
     }
+  });
+});
+
+describe("the title a page arrives with", () => {
+  const doc = (href) => ({ title: "Free chess game review", querySelector: () => (href ? { getAttribute: () => href } : null) });
+  test("is kept at its own address only", () => {
+    expect(arrivalTitle(doc("https://www.zlegend2700.com/review"), "/review")).toEqual({ path: "/review", title: "Free chess game review" });
+    /* /game and /profile are served Home's file. */
+    expect(arrivalTitle(doc("https://www.zlegend2700.com/"), "/game")).toBeNull();
+    expect(arrivalTitle(doc(null), "/review")).toBeNull();
   });
 });

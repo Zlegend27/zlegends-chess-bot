@@ -4,6 +4,7 @@
 import { useEffect } from "react";
 import SubPage from "./SubPage";
 import { getUiTheme } from "../utils/uiTheme";
+import { setPageTitle } from "../utils/routes";
 import { GUIDES, guidePath, guideForPath } from "../data/guides";
 
 /* "2026-11-26" as "November 26, 2026", the way the legal pages write it. */
@@ -16,7 +17,7 @@ export default function GuidesPage({ onBack, sweetheart }) {
   const guide = guideForPath(window.location.pathname);
   const shown = guide && (!guide.draft || import.meta.env.DEV) ? guide : null;
   useEffect(() => {
-    document.title = shown ? `${shown.heading} · Zlegend2700` : "Guides · Zlegend2700";
+    setPageTitle(shown ? `${shown.heading} · Zlegend2700` : "Guides · Zlegend2700");
   }, [shown]);
   const link = `font-bold underline underline-offset-4 ${T.interactiveText}`;
   const Draft = () => <span className="ml-2 rounded-full bg-yellow/20 px-2 py-0.5 text-[11px] font-bold text-yellow">Draft</span>;
