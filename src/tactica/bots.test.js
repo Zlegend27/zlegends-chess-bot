@@ -19,8 +19,8 @@ describe("the bots of Regular Chess", () => {
   it("has every place's pictures", () => {
     for (const id of [...BOT_ORDER.map((i) => botAt(i).place), ...MEMORIES.map((m) => m.place)]) {
       expect(PLACES[id]).toBeTruthy();
-      for (const f of ["far.jpg", "back.jpg", "near.jpg", "ground.glb"]) expect(existsSync(`public/tactica/worlds/${id}/${f}`)).toBe(true);
-      expect(existsSync(`public/tactica/worlds/${id}/mid.jpg`)).toBe(!!PLACES[id].mid);
+      for (const f of ["far.webp", "back.webp", "near.webp", "ground.glb"]) expect(existsSync(`public/tactica/worlds/${id}/${f}`)).toBe(true);
+      expect(existsSync(`public/tactica/worlds/${id}/mid.webp`)).toBe(!!PLACES[id].mid);
     }
   });
 });

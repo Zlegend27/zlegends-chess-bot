@@ -228,10 +228,6 @@ export default function ZlegendsBot() {
      "calculating" once the engine is ready -- the worker boots outside
      React, so nothing else would re-render the moment it finishes. */
   const [engineWarm, setEngineWarm] = useState(() => isStockfishWarm());
-  useEffect(() => {
-    if (siteView !== "play") return;
-    warmUpStockfish().then(() => setEngineWarm(isStockfishWarm()));
-  }, [siteView]);
   const pieceImgSrc = (type, isWhite) => getPieceSet(pieceSetId).svgUrl(type, isWhite);
   /* Standard and Wood load on demand (see pieceSets.js); redraw once ready. */
   const [, setPieceSetLoads] = useState(0);
@@ -251,7 +247,8 @@ export default function ZlegendsBot() {
 
   /* The homemade engine's searches run in a worker (engine/searchWorker.js),
      so they never block the sound or the page. It carries the ~500KB opening
-     book, so it starts on the way into Play rather than on every page load. */
+     book, so it starts on the way into a game (see boardIs) rather than on every
+     page load. */
   /* Away from the board, it and Rank Bot's model are put down: together they
      hold a few hundred MB, and an iPhone short of memory reloads the page.
      Straight away for Chess Tactica, which needs the room; elsewhere after a
@@ -259,7 +256,6 @@ export default function ZlegendsBot() {
   const shadowBotRef = useRef(null); // the module, once Rank Bot has played
   useEffect(() => {
     if (siteView === "play") {
-      warmEngine();
       if (shadowStateRef.current) shadowBotRef.current?.warmMaia();
       return undefined;
     }
@@ -810,8 +806,17 @@ export default function ZlegendsBot() {
     /* Chess Tactica's code is large: fetched once this page has been up for a
        moment, unless the phone is set to save data. */
     if (siteView === "puzzlesHome" && !navigator.connection?.saveData) {
-      const later = setTimeout(() => import("./tactica/TacticaPage").catch(() => {}), 2500);
-      return () => clearTimeout(later);
+      let live = true;
+      const later = setTimeout(async () => {
+        try {
+          await import("./tactica/TacticaPage");
+          /* About half of Tactica's Rushes start from here, the slowest way
+             in: its world's pictures and models come next, 1.7 MB, unless
+             the connection is a slow one. */
+          if (live && !/2g|3g/.test(navigator.connection?.effectiveType ?? "")) (await import("./tactica/headStart.js")).fetchAhead();
+        } catch { /* they load when it opens */ }
+      }, 2500);
+      return () => { live = false; clearTimeout(later); };
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [siteView]);
@@ -908,6 +913,17 @@ export default function ZlegendsBot() {
   /* The chess report waits while a board is in play. */
   useEffect(() => { pauseReport(["play", "tactica", "lobby", "blind", "practice"].includes(siteView)); }, [siteView]);
   const [rushMode, setRushMode] = useState(false);
+  /* Both engines (5.5 MB to download, and a few hundred MB once running) are
+     for games. They used to start for every board, so on a weak connection a
+     Puzzle Rush's own puzzles queued behind them. A Rush never needs them; a
+     puzzle only for its "why", so Stockfish follows a little later there. */
+  const boardIs = siteView !== "play" ? null : rushMode ? "rush" : activePuzzle ? "puzzle" : "game";
+  useEffect(() => {
+    if (!boardIs || boardIs === "rush") return undefined;
+    if (boardIs === "game") warmEngine();
+    const t = setTimeout(() => warmUpStockfish().then(() => setEngineWarm(isStockfishWarm())), boardIs === "game" ? 0 : 4000);
+    return () => clearTimeout(t);
+  }, [boardIs]);
   /* In Your training (today's five, or the misses) Zlegend2700 teaches:
      utils/teach.js. */
   const coached = !!activePuzzle && !rushMode && (missMode || !!activePuzzle.training);

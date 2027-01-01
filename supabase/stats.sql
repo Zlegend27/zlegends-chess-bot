@@ -97,6 +97,18 @@ from public.events
 where name = 'vitals' and created_at > now() - interval '28 days'
 group by 1, 2 having count(*) >= 5 order by visits desc;
 
+-- 10b. How long Chess Tactica's loading screen stays up for real visitors, by
+-- screen. first = opening Tactica itself, its download included. The screen
+-- gives up waiting after 6 seconds, so a wait past that is mostly download.
+select detail->>'mode' as screen, (detail->>'first')::boolean as first,
+  case when (detail->>'width')::int < 768 then 'phone' else 'computer' end as device,
+  count(*) as waits,
+  percentile_cont(0.5) within group (order by (detail->>'ms')::numeric) as typical_ms,
+  percentile_cont(0.9) within group (order by (detail->>'ms')::numeric) as slow_ms
+from public.events
+where name = 'tactica_load' and created_at > now() - interval '28 days'
+group by 1, 2, 3 order by waits desc;
+
 -- 11. Feedback sent from the menu (newest first): what they wrote, bug or
 -- idea, the page they were on, and their browser.
 select created_at, detail->>'kind' as kind, detail->>'text' as text, detail->>'view' as page,

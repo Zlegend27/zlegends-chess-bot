@@ -1,6 +1,7 @@
 /* The worlds lit in Blender (scripts/tactica-worlds.py). A phone can't light a
    mountain range or a storm in real time, so each one is lit once and kept as
-   pictures: what is seen all round from the board (far, back), and the ground
+   pictures (.webp, made small from the .jpg beside them by
+   scripts/tactica-webp.py): what is seen all round from the board (far, back), and the ground
    from above (near, mid) laid on that ground's real shape. All of it is four
    or five draws with no lighting to work out.
 
@@ -29,9 +30,9 @@ const groundShape = (base) => once(`${base}/ground.glb`, () => glbLoader().loadA
  *  in: they are ready sooner, and a scene built meanwhile shares them. */
 export function fetchWorld(world) {
   const base = `/tactica/worlds/${world}`;
-  picture(`${base}/far.jpg`, SPREAD);
-  picture(`${base}/back.jpg`, SPREAD);
-  picture(`${base}/near.jpg`, GROUND);
+  picture(`${base}/far.webp`, SPREAD);
+  picture(`${base}/back.webp`, SPREAD);
+  picture(`${base}/near.webp`, GROUND);
   groundShape(base);
 }
 
@@ -95,9 +96,9 @@ export function bakedWorld(ts, world, { eye = [0, 3, 4], el = [-9, 50], at = onS
   const paint = () => { for (const [m, kind] of mats) m.color.copy(now.tint).multiplyScalar(now[kind]); };
   const add = (mesh, order = 0) => { mesh.renderOrder = order; mesh.matrixAutoUpdate = false; mesh.updateMatrix(); group.add(mesh); paint(); ts.bringIn?.(mesh); ts.wake?.(); };
   for (const [name, from, width] of [["far", -FRONT / 2, FRONT], ["back", FRONT / 2, 360 - FRONT]]) {
-    track(picture(`${base}/${name}.jpg`, SPREAD).then((t) => t && add(band(eye, el, from, width, at, make(t, "far")), 1)));
+    track(picture(`${base}/${name}.webp`, SPREAD).then((t) => t && add(band(eye, el, from, width, at, make(t, "far")), 1)));
   }
-  track(Promise.all([groundShape(base), picture(`${base}/near.jpg`, GROUND), mid ? picture(`${base}/mid.jpg`, GROUND) : null]).then(([gltf, near, middle]) => {
+  track(Promise.all([groundShape(base), picture(`${base}/near.webp`, GROUND), mid ? picture(`${base}/mid.webp`, GROUND) : null]).then(([gltf, near, middle]) => {
     if (!gltf) return;
     gltf.scene.updateMatrixWorld(true);
     gltf.scene.traverse((o) => {

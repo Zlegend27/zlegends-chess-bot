@@ -6,7 +6,11 @@
 self.addEventListener("install", (event) => {
   event.waitUntil((async () => {
     const saved = await caches.open("pages");
-    await Promise.all((await saved.keys()).map(async (request) => {
+    /* Home too, even if never opened: it stands in for any page that isn't
+       saved (vite.config.js). */
+    const pages = await saved.keys();
+    if (!pages.some((r) => new URL(r.url).pathname === "/")) pages.push(new Request("/"));
+    await Promise.all(pages.map(async (request) => {
       const { pathname, search } = new URL(request.url);
       try {
         /* Not addresses with something in them (a sign-in), or shared games. */

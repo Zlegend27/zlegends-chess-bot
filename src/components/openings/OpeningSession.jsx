@@ -12,7 +12,7 @@ import { useEffect, useRef, useState } from "react";
 import BackLink from "../BackLink";
 import LessonBoard from "../LessonBoard";
 import { mFrom, mTo, mPromo, M120TO64, M64TO120 } from "../../engine/chessEngine";
-import { stockfishAnalyze } from "../../engine/stockfishEngine";
+import { stockfishAnalyze, warmUpStockfish } from "../../engine/stockfishEngine";
 import { LEVELS, courseById } from "../../data/openingCourses";
 import { NOTES } from "../../data/openingNotes";
 import { getUiTheme } from "../../utils/uiTheme";
@@ -89,6 +89,13 @@ export default function OpeningSession({ mode, course: startCourse, line: startL
     return cur;
   };
   const cancel = () => { runRef.current++; };
+
+  /* Judging a wrong move takes Stockfish (5 MB): on its way a moment after
+     the session's own files. */
+  useEffect(() => {
+    const t = setTimeout(warmUpStockfish, 1500);
+    return () => clearTimeout(t);
+  }, []);
 
   /* When there is something to press (Next, Try again, the end card), bring
      it into view; while it's your move, leave the board where it is. */
