@@ -6,6 +6,7 @@ import { TacticaScene } from "./scene";
 import { wearLooks } from "./looks";
 import { dressTrashBin } from "./sets/trashBin";
 import { artSettled } from "./sets/art";
+import { litAsBin } from "./sets/lights";
 
 /* The world to show, by the furthest world reached. Only the bin comes with
    the menu; the others load when they are the one to show. */
@@ -50,6 +51,7 @@ export function menuStage(host, dressWorld, { sweetheart, onLost, lineUp = LINE_
   });
   wearLooks(scene);
   const world = dressWorld(scene);
+  if (dressWorld !== dressTrashBin) scene.next = litAsBin(scene.scene);
   scene.everyFrame.push((dt) => world.update(dt));
 
   let live = true, distance = 8, eye = 1.75, t = 0, next = 2.5, cleared = 0;

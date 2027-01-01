@@ -110,6 +110,14 @@ on the bin's last floors) through `scene.buildAhead`, under a card. One more
 light makes every shader in the scene new. To check, count `compileShader`
 calls while playing a floor: there should be none.
 
+**Puzzle Rush** is against the clock, so its scene is made with `race`
+(`scene.js`): the start screen comes up before everything is built and Start
+waits for the rest (`whenReady`), a picture or model that arrives late stays
+hidden until its shaders exist (`bringIn`), and its sharpness is measured with
+a puzzle's worth of characters out. Its lights are the same kinds as the bin's
+(`sets/lights.js`); a menu showing another world builds those shaders too
+while it is up (`warmNext`).
+
 **The view:** a quick pinch (or the mouse wheel) goes in to a character or out
 to the whole board; two fingers that stay down (or the right mouse button)
 turn it (`fingers.js`). A turn lasts from character to character until the

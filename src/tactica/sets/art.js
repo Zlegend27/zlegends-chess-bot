@@ -101,6 +101,19 @@ export function sky(ts, world, { background = false, intensity = 1, blur = 0 } =
 /** A model loader that also reads meshopt-compressed models (the bosses, the
  *  characters and the ground of each world are packed that way). */
 export const glbLoader = () => new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+const early = new Map();
+/** Starts downloading a model before there is a scene to put it in. */
+export function fetchModel(url) {
+  if (early.has(url)) return;
+  early.set(url, glbLoader().loadAsync(url));
+  early.get(url).catch(() => {});
+}
+/** A model for one scene to keep: the one already on its way, if there is. */
+export function loadModel(url) {
+  const coming = early.get(url), load = () => glbLoader().loadAsync(url);
+  early.delete(url);
+  return coming ? coming.catch(load) : load();
+}
 const gltfLoader = glbLoader();
 const models = new Map();
 /** A photographed 3D model from public/tactica/models/<id>/, fetched once.

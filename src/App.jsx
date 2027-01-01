@@ -802,7 +802,17 @@ export default function ZlegendsBot() {
   };
   useEffect(() => {
     if (["puzzlesHome", "ranked"].includes(siteView)) ensurePuzzlesLoaded();
-    if (siteView === "rush" || siteView === "puzzlesHome") warmRush(rushRaceRef.current?.set);
+    if (siteView === "rush" || siteView === "puzzlesHome") {
+      warmRush(rushRaceRef.current?.set);
+      /* The pages a tap here leads to, so the tap opens them at once. */
+      for (const load of [loadModePages, loadPlayView]) load().catch(() => {});
+    }
+    /* Chess Tactica's code is large: fetched once this page has been up for a
+       moment, unless the phone is set to save data. */
+    if (siteView === "puzzlesHome" && !navigator.connection?.saveData) {
+      const later = setTimeout(() => import("./tactica/TacticaPage").catch(() => {}), 2500);
+      return () => clearTimeout(later);
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [siteView]);
   /* Today's puzzle for the Daily card, from a small calendar rather than the

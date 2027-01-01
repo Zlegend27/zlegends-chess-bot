@@ -22,6 +22,9 @@ const MOST_PIXELS = 4.2e6;
 /** A frame may take this long to draw (ms) when a screen opens, with few
  *  characters out yet, and at most this long in the thick of it. */
 export const OPENING_BUDGET = 8, PLAY_BUDGET = 13;
+/** Measured with a whole puzzle's characters out (Puzzle Rush): room is left
+ *  only for a capture's effects. */
+export const RACE_BUDGET = 11;
 
 /** The sharpest step whose frames cost no more than `budget`. `cost(ratio)`
  *  draws at that sharpness and says how long a frame took. Starts at 2 (or

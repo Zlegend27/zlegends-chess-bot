@@ -83,12 +83,13 @@ export function showyRows(rows, count = 12, random = Math.random) {
 }
 
 const files = new Map(); // file name -> Promise of light rows ([] if it couldn't be fetched)
+const arrived = new Map(); // file name -> its rows, once they're here
 function loadBucket(bucket, set) {
   const file = bucket + set;
   if (!files.has(file)) {
     files.set(file, fetchInTime(`/tactica-puzzles/${file}.json`)
       .then((res) => (res.ok ? res.json() : Promise.reject(new Error(String(res.status)))))
-      .then((rows) => rows.map(lightRow))
+      .then((rows) => { const light = rows.map(lightRow); arrived.set(file, light); return light; })
       .catch(() => { files.delete(file); return []; }));
   }
   return files.get(file);
@@ -100,6 +101,9 @@ export async function poolNear(rating, reach = 150, set = mySet) {
   const lists = await Promise.all(bucketsNear(rating, reach).map((b) => loadBucket(b, set)));
   return lists.flat();
 }
+
+/** The rows of a set that are here already, without waiting for any. */
+export const rowsHere = (set = mySet) => BUCKETS.flatMap((b) => arrived.get(b + set) ?? []);
 
 /** One puzzle's light row, from the file it's in. Undefined if it isn't there. */
 export const rowById = async (id, bucket, set) => (await loadBucket(bucket, set)).find((r) => r.id === id);

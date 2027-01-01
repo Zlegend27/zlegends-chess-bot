@@ -93,7 +93,7 @@ export function bakedWorld(ts, world, { eye = [0, 3, 4], el = [-9, 50], at = onS
     return m;
   };
   const paint = () => { for (const [m, kind] of mats) m.color.copy(now.tint).multiplyScalar(now[kind]); };
-  const add = (mesh, order = 0) => { mesh.renderOrder = order; mesh.matrixAutoUpdate = false; mesh.updateMatrix(); group.add(mesh); paint(); ts.wake?.(); };
+  const add = (mesh, order = 0) => { mesh.renderOrder = order; mesh.matrixAutoUpdate = false; mesh.updateMatrix(); group.add(mesh); paint(); ts.bringIn?.(mesh); ts.wake?.(); };
   for (const [name, from, width] of [["far", -FRONT / 2, FRONT], ["back", FRONT / 2, 360 - FRONT]]) {
     track(picture(`${base}/${name}.jpg`, SPREAD).then((t) => t && add(band(eye, el, from, width, at, make(t, "far")), 1)));
   }

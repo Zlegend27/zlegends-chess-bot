@@ -18,7 +18,7 @@ import { HitFx } from "./pieces/hitFx.js";
 import { play as playSound, ATTACK_CUES, buzz } from "./sound.js";
 import { artSettled } from "./sets/art.js";
 import { withBonesSent } from "./bones.js";
-import { sharpnessSteps, pickSharpness, PLAY_BUDGET } from "./sharpness.js";
+import { sharpnessSteps, pickSharpness, PLAY_BUDGET, RACE_BUDGET } from "./sharpness.js";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { clone as cloneSkinned } from "three/examples/jsm/utils/SkeletonUtils.js";
 
@@ -323,7 +323,10 @@ export class TacticaScene {
    *  `onDrop(sq)` gets the square it was let go over, or null, and returns
    *  whether it took the move; if not, the character slides home. */
   /** `host` is the element the 3D view fills. */
-  constructor(host, { colors, flipped, onTap, onDoubleTap, onSwipe, onDragStart, onDrop, onLost, onView, onTurn, onPinch, turns = true, later = false }) {
+  constructor(host, { colors, flipped, onTap, onDoubleTap, onSwipe, onDragStart, onDrop, onLost, onView, onTurn, onPinch, turns = true, later = false, race = false }) {
+    /* Against the clock: nothing that comes late may stop the game (bringIn),
+       and its sharpness is chosen for a full board (findSharpness). */
+    this.race = race;
     this.flipped = flipped;
     this.onTap = onTap;
     this.onDoubleTap = onDoubleTap;
@@ -361,7 +364,9 @@ export class TacticaScene {
        cool rim light. */
     if (!this.kit.room) {
       const pmrem = new THREE.PMREMGenerator(this.renderer);
-      this.kit.room = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+      /* The same size as the worlds' skies come out (art.js, sky): a shader is
+         made for one size, so with another every character's was built twice. */
+      this.kit.room = pmrem.fromScene(new RoomEnvironment(), 0.04, 0.1, 100, { size: 128 }).texture;
       pmrem.dispose();
     }
     this.scene.environment = this.kit.room;
@@ -381,6 +386,8 @@ export class TacticaScene {
        each puts its things in the scene and returns a function that takes
        them out again (see warmAll). */
     this.ahead = [];
+    /* How the screens after this one are lit, if not like this (the menu). */
+    this.next = null;
     /* Camera shake strength (board units), set during an enemy rush. */
     this.shake = 0;
     this.camera = new THREE.PerspectiveCamera(45, 1, 0.1, 100);
@@ -426,7 +433,10 @@ export class TacticaScene {
        `later`, the screen calls open itself, once its world is in. A tick
        first, so the screen has put its world and characters in. */
     this.waiting = true;
-    if (!later) setTimeout(() => this.open(), 0);
+    /* Settles once nothing is left to build and the game can start (or the
+       scene is gone). */
+    this.whenReady = new Promise((r) => { this.nowReady = r; });
+    if (!later) setTimeout(() => this.open({ quick: race }), 0);
   }
 
   /** The finishing passes: bright things glow (the light through the hole,
@@ -772,8 +782,12 @@ export class TacticaScene {
   async open({ quick = false } = {}) {
     if (this.opened) return;
     this.opened = true;
-    const allIn = await artSettled(3500);
+    /* Against the clock: the characters' shaders don't wait for the world's
+       pictures, and neither does the start screen for long. */
+    const early = this.race && this.ready(() => this.compileAll());
+    const allIn = await artSettled(this.race ? 1200 : 3500);
     if (!this.running) return;
+    this.artDone = true;
     /* A phone that can't build shaders off to the side does it all here,
        under the loading screen. */
     const aside = quick && this.renderer.extensions.has("KHR_parallel_shader_compile");
@@ -787,9 +801,27 @@ export class TacticaScene {
     await twoFrames();
     if (!this.running) return;
     try { window.dispatchEvent(new CustomEvent("tactica-frame")); } catch { /* no window */ }
-    if (aside) this.warmAside();
+    if (this.race) this.warmRace(aside && early).catch(() => { /* the context is gone */ }).then(() => this.nowReady());
+    else if (aside) this.warmAside();
     /* Pictures that came late change their materials' shaders. */
     else if (!allIn) artSettled(8000).then(() => { if (this.running) this.warm(); });
+  }
+
+  /** In a race, for something already in the scene whose picture or model came
+   *  after the first picture was drawn: it stays out of sight until its
+   *  shaders are built off to the side, so it never stops the game. Other
+   *  modes get everything ready again in one go, see open. */
+  async bringIn(object) {
+    if (!this.race || !this.artDone) return;
+    object.visible = false;
+    await this.ready(() => {
+      const built = [this.compileFor(object, this.scene)];
+      this.asFaded(() => built.push(this.compileFor(object, this.scene)));
+      return built;
+    });
+    if (!this.running) return;
+    object.visible = true;
+    this.wake();
   }
 
   /** Everything the games will need, while the menu is up: a character at a
@@ -804,6 +836,57 @@ export class TacticaScene {
     }
     if (this.running) await this.warm();
     if (this.running) this.findSharpness();
+    if (this.next) await this.warmNext(breath);
+  }
+
+  /** The rest of what a rush needs, behind its start screen. `early` is the
+   *  building begun in open, or false if all of it was done there. */
+  async warmRace(early) {
+    if (!early) return;
+    await early;
+    /* Start already tapped (`hurry`): straight through. */
+    await this.drawInParts(() => (this.hurry ? null : new Promise((r) => setTimeout(r, 30))));
+    if (!this.running) return;
+    this.warmAll();
+    this.findSharpness();
+  }
+
+  /** The same for the screens after this one, when they are lit another way
+   *  (`next`, see sets/lights.js): their shaders are built off to the side,
+   *  then each is drawn with once, out of sight, a few at a time. */
+  async warmNext(breath) {
+    const { on, dispose } = this.next;
+    await breath();
+    if (this.running) await this.compileAs(on);
+    await this.drawInParts(breath, on);
+    dispose();
+  }
+
+  /** Draws with every shader the games need once, out of sight, a few at a
+   *  time: the page never stops for long. `on` lights the scene another way
+   *  for it, and returns a function that puts it back. */
+  async drawInParts(breath, on = () => () => {}) {
+    const draw = (shown, extra) => {
+      const undo = on(), hidden = this.scene.children.filter((o) => o.visible && !o.isLight && !shown.includes(o));
+      for (const o of hidden) o.visible = false;
+      this.renderer.shadowMap.needsUpdate = true;
+      try { this.drawOnce(extra); } finally {
+        for (const o of hidden) o.visible = true;
+        undo();
+        this.renderer.shadowMap.needsUpdate = true;
+      }
+    };
+    await breath();
+    if (this.running) this.withCast(() => draw([...this.pieces.values()].map((e) => e.group), new THREE.Group()));
+    const group = this.warmupGroup(), all = group.children.filter((o) => o.isMesh);
+    for (let i = 0; i < all.length && this.running; i += 4) {
+      await breath();
+      if (!this.running) break;
+      for (const o of all) o.visible = false;
+      for (const o of all.slice(i, i + 4)) o.visible = true;
+      draw([], group);
+    }
+    for (const o of all) o.visible = true;
   }
 
   /** warmAll without the pause: the shaders are built off to the side first. */
@@ -817,7 +900,7 @@ export class TacticaScene {
    *  `bring` makes the change and returns a function that undoes it. Off to
    *  the side first, then one draw out of sight; call it under a card. */
   async buildAhead(bring) {
-    await this.ready(() => { const undo = bring(); try { return this.compileAll(); } finally { undo(); } });
+    await this.compileAs(bring);
     if (!this.running) return;
     const undo = bring();
     try {
@@ -828,6 +911,11 @@ export class TacticaScene {
       this.renderer.shadowMap.needsUpdate = true;
       this.wake();
     }
+  }
+
+  /** Only the first part of that: nothing is drawn, so nothing stops. */
+  compileAs(bring) {
+    return this.ready(() => { const undo = bring(); try { return this.compileAll(); } finally { undo(); } });
   }
 
   /** Starts building shaders (`start` returns promises) and waits for them,
@@ -866,9 +954,10 @@ export class TacticaScene {
   /** Highlights and faded characters need characters to build on: with an
    *  empty board (a world just built), a stand-in of each kind and colour is
    *  put down for the moment and taken away again. */
-  withCast(fn) {
+  withCast(fn, crowd = false) {
     if (this.pieces.size) { fn(); return; }
     const cast = [];
+    if (crowd) for (let i = 0; i < 5; i++) cast.push({ sq: 8 + i, type: 1, white: true }, { sq: 48 + i, type: 1, white: false });
     for (let type = 1; type <= 6; type++) cast.push({ sq: type - 1, type, white: true }, { sq: 56 + type - 1, type, white: false });
     this.setPieces(cast);
     fn();
@@ -2711,7 +2800,12 @@ export class TacticaScene {
       const one = this.frameCost();
       return one > 40 ? one : Math.min(one, this.frameCost());
     };
-    try { this.setSharpness(pickSharpness(steps, cost)); } catch { /* the context is gone */ }
+    /* A rush opens on an empty board, which any phone draws quickly: measured
+       like that, it began too sharp for its puzzles and stuttered down step
+       by step while the clock ran. So a puzzle's worth of characters stands
+       there while it is measured. */
+    const pick = () => this.setSharpness(pickSharpness(steps, cost, this.race ? RACE_BUDGET : undefined));
+    try { if (this.race) this.withCast(pick, true); else pick(); } catch { /* the context is gone */ }
     this.kit.sharpness = this.renderer.getPixelRatio();
   }
 
@@ -2869,6 +2963,7 @@ export class TacticaScene {
 
   dispose() {
     this.running = false;
+    this.nowReady();
     clearInterval(this.lostCheck);
     clearTimeout(this.settling);
     this.resizeObserver.disconnect();

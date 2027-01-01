@@ -3,7 +3,7 @@
    every solve. A miss doesn't make it harder or easier. Puzzles come from
    the big pool (tactica/puzzlePool.js), and ones seen in recent runs are
    kept for last, so runs don't repeat. */
-import { poolNear, rowById, expandPuzzle, mySet } from "../tactica/puzzlePool";
+import { poolNear, rowsHere, rowById, expandPuzzle, mySet } from "../tactica/puzzlePool";
 import { loadSetting, saveSetting } from "./storage";
 
 /* Steeper since 2026-12-25 (owner's call: +40 a solve felt slow; a 21-solve
@@ -38,6 +38,30 @@ export function pickRush(pool, solved, used, seen, random = Math.random) {
   return stale ? stale[Math.floor(random() * stale.length)] : null;
 }
 
+/* How long a run waits for a file of puzzles on a weak signal before it
+   carries on with what it has. The clock stands still meanwhile, but the
+   board just sat there, for up to 15 seconds. */
+const PATIENCE_MS = 1500;
+const inTime = (promise, ms) => Promise.race([promise.catch(() => []), new Promise((r) => setTimeout(r, ms, []))]);
+const bundled = () => import("./puzzles").then((m) => m.PUZZLES);
+
+/** Puzzles to choose from for a rating: the files for it, or, if they don't
+ *  come soon, what is nearest of the rest. Only waits long when there is
+ *  nothing at all. `signal.weak` remembers a file that didn't come, so the
+ *  puzzles after it hardly wait until one does. */
+async function poolFor(rating, set, signal) {
+  const files = poolNear(rating, 100, set);
+  const pool = await inTime(files, signal.weak ? 100 : PATIENCE_MS);
+  signal.weak = !pool.length;
+  if (pool.length) return pool;
+  const here = rowsHere(set);
+  if (here.some((p) => Math.abs(p.rating - rating) <= 100)) return here;
+  const own = await inTime(bundled(), PATIENCE_MS);
+  if (own.length || here.length) return [...here, ...own];
+  const late = await files;
+  return late.length ? late : bundled().catch(() => []);
+}
+
 /** One run's puzzles. `next(solved)` resolves to the next full puzzle, and
  *  starts fetching what comes later. If the pool can't be fetched it falls
  *  back to the set bundled with the site. In a race (utils/rushRace.js) the
@@ -47,7 +71,7 @@ export function pickRush(pool, solved, used, seen, random = Math.random) {
 export function createRushFeed(race = null) {
   const set = race?.set ?? mySet;
   const ahead = [...(race?.rows ?? [])];
-  const used = new Set();
+  const used = new Set(), signal = { weak: false };
   const saved = loadSetting(SEEN_KEY, []);
   let recent = Array.isArray(saved) ? saved : [];
   const known = ahead.filter((r) => recent.includes(r.id)).length;
@@ -65,8 +89,7 @@ export function createRushFeed(race = null) {
       const puzzle = expandPuzzle(row);
       if (puzzle) return remember(puzzle);
     }
-    let pool = await poolNear(rushRating(solved), 100, set);
-    if (!pool.length) pool = (await import("./puzzles")).PUZZLES;
+    const pool = await poolFor(rushRating(solved), set, signal);
     poolNear(rushRating(solved + 8), 100, set);
     const seen = new Set(recent);
     for (let tries = 0; tries < 4; tries++) {
