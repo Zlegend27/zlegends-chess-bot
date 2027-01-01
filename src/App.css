@@ -209,7 +209,7 @@
 /* Puzzle Rush HUD -- replaces the bot avatar card while a rush is live
    (no "facing an opponent" framing for a solo race against the clock).
    Shares .card's box/sizing so it drops into the same layout slot. */
-.rushHud{ align-items:center; }
+.rushHud{ align-items:center; column-gap:12px; }
 .rushClock{ font-family:var(--font-display); font-size:22px; font-weight:900;
   font-variant-numeric:tabular-nums; color:var(--cyan); text-shadow:0 0 10px #3EE7F566;
   background:#120A26; border:1px solid #ffffff18; border-radius:var(--r-xs); padding:8px 10px;
@@ -1407,6 +1407,8 @@ html.noZoom, html.noZoom body, html.noZoom .tactica{ touch-action:pan-x pan-y; }
 .hudPrompt{ margin-left:auto; max-width:46%; text-align:right; font-size:13px; font-weight:700; line-height:1.3;
   color:var(--liliac); padding-left:8px; }
 .puzzleHud .puzzleHudLabel, .rushHudTop{ white-space:nowrap; }
+/* Beside the clock there is less room: at 46% the prompt ran into "Solved 0" on a laptop. */
+.rushHud .hudPrompt{ max-width:36%; }
 @media (max-width:420px){ .hudPrompt{ font-size:12px; max-width:40%; } .rushHud .hudPrompt{ max-width:32%; } }
 .hudPrompt.said{ color:var(--yellow); }
 .hudPrompt.done{ color:var(--cyan); }
