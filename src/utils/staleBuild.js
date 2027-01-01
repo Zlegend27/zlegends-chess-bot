@@ -11,9 +11,16 @@ export const isStaleBuildError = (error) =>
      JavaScript MIME type"), which was most of the crashes on record. */
   /dynamically imported module|importing a module script failed|not a valid JavaScript MIME type|failed to load module script/i.test(String(error?.message ?? error));
 
+/* One dropped download of a page's stylesheet stops that page from opening
+   as surely as missing code does, and the crash screen showed for it. Only
+   for a page that failed to open (main.jsx's ErrorBoundary): the same drop
+   while fetching ahead in the background is no reason to reload. */
+export const isFailedPageError = (error) =>
+  isStaleBuildError(error) || /unable to preload css/i.test(String(error?.message ?? error));
+
 /** Reloads if `error` means the build is out of date. Returns true if so. */
-export function reloadIfStaleBuild(error) {
-  if (!isStaleBuildError(error)) return false;
+export function reloadIfStaleBuild(error, counts = isStaleBuildError) {
+  if (!counts(error)) return false;
   try {
     if (Date.now() - Number(sessionStorage.getItem(KEY) || 0) < RETRY_AFTER_MS) return false;
     sessionStorage.setItem(KEY, String(Date.now()));

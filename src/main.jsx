@@ -8,7 +8,7 @@ import { readHandoffLanding } from "./utils/authHandoff";
 import SignInSheet from "./components/SignInSheet";
 import { startTracking, trackError } from "./utils/track";
 import { startVitals } from "./utils/vitals";
-import { reloadIfStaleBuild } from "./utils/staleBuild";
+import { isFailedPageError, reloadIfStaleBuild } from "./utils/staleBuild";
 import { rememberInviteFromUrl } from "./utils/invite";
 import { loadPageFor } from "./pageLoaders";
 import "./index.css";
@@ -50,7 +50,7 @@ class ErrorBoundary extends React.Component {
     return { error };
   }
   componentDidCatch(error) {
-    if (!reloadIfStaleBuild(error)) trackError(error, "render");
+    if (!reloadIfStaleBuild(error, isFailedPageError)) trackError(error, "render");
   }
   render() {
     if (this.state.error) {
