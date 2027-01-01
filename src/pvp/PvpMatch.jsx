@@ -14,6 +14,7 @@ import TakenPieces from "../components/TakenPieces";
 import { materialState } from "../utils/material";
 import { usePvpMatch, calledOff } from "./usePvpMatch";
 import { getPieceSet } from "../utils/pieceSets";
+import { useOwnPress } from "../hooks/useOwnPress";
 import Modal from "../components/Modal";
 import { track } from "../utils/track";
 
@@ -40,6 +41,7 @@ export default function PvpMatch({ supabase, me, match, pieceSetId, signedIn, on
   const [targets, setTargets] = useState([]);
   /* A pawn reaching the last rank: the moves to choose between. */
   const [promotion, setPromotion] = useState(null);
+  useOwnPress(!!promotion);
   const play = (mv) => {
     game.submit(eng.sanOf(mv));
     setSelected(-1);
