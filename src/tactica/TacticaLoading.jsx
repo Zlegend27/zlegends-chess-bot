@@ -13,7 +13,12 @@ const STYLE = `
 @media (prefers-reduced-motion: reduce) { .tcl-anim { animation: none !important; } }
 `;
 
+/* When the wait now on screen began: with the site's fallback, before any of
+   Tactica's code is here. */
+let waitingSince = null;
+
 export default function TacticaLoading({ visible = true, label = "Chess Tactica" }) {
+  if (visible) waitingSince ??= performance.now();
   return (
     <div
       role="status"
@@ -52,15 +57,26 @@ export default function TacticaLoading({ visible = true, label = "Chess Tactica"
  *  then runs `then` (the change of mode). It comes down once the new scene
  *  draws its first picture (the "tactica-frame" event, scene.js), after at
  *  least `minMs` and at most `maxMs`. A mode with no 3D world (the opening
- *  film) passes `flat` and gets no wait. Also up on first load. */
-export function useVeil({ minMs = 250, maxMs = 6000 } = {}) {
+ *  film) passes `flat` and gets no wait. Also up on first load. `onUp(ms)`
+ *  hears how long each wait for a 3D world was. */
+export function useVeil({ minMs = 250, maxMs = 6000, onUp = null } = {}) {
+  const onUpRef = useRef(onUp);
+  onUpRef.current = onUp;
   const [visible, setVisible] = useState(true);
   const armRef = useRef(null);
   const arm = useCallback((flat = false) => {
     armRef.current?.();
     const started = performance.now();
     let done = false;
-    const finish = () => { if (done) return; done = true; cleanup(); setVisible(false); };
+    const finish = () => {
+      if (done) return;
+      done = true;
+      cleanup();
+      setVisible(false);
+      const ms = Math.round(performance.now() - (waitingSince ?? started));
+      if (!flat && !document.hidden && ms < 120000) onUpRef.current?.(ms);
+      waitingSince = null;
+    };
     const later = () => setTimeout(finish, Math.max(0, minMs - (performance.now() - started)));
     const onFrame = () => later();
     window.addEventListener("tactica-frame", onFrame, { once: true });
@@ -73,6 +89,6 @@ export function useVeil({ minMs = 250, maxMs = 6000 } = {}) {
     setVisible(true);
     requestAnimationFrame(() => requestAnimationFrame(() => { then(); arm(flat); }));
   }, [arm]);
-  useEffect(() => () => armRef.current?.(), []);
+  useEffect(() => () => { armRef.current?.(); waitingSince = null; }, []);
   return { visible, go, arm };
 }

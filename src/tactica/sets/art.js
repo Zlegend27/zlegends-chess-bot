@@ -3,7 +3,7 @@
    Each scene is built at once with plain materials, and the art is laid on
    as it arrives, so nothing waits on the network. */
 import * as THREE from "three";
-import { HDRLoader } from "three/examples/jsm/loaders/HDRLoader.js";
+import { SKY_RANGES } from "./skyRanges.js";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
 
@@ -36,7 +36,7 @@ const textures = new Map();
  *  file is fetched once; each call gets its own copy, so repeats can
  *  differ. */
 export function art(world, name, repeat = 1, color = name.endsWith("_diff")) {
-  const url = `/tactica/env/${world}/${name}.jpg`;
+  const url = `/tactica/env/${world}/${name}.webp`;
   if (!textures.has(url)) textures.set(url, textureLoader.loadAsync(url).catch(() => null));
   return track(textures.get(url).then((base) => {
     if (!base) return null;
@@ -71,9 +71,31 @@ export function dress(material, world, prefix, { repeat = 1, maps = ["diff", "no
 const skies = new Map();
 /** Starts downloading a world's sky, once. */
 export function fetchSky(world) {
-  const url = `/tactica/env/${world}/sky.hdr`;
-  if (!skies.has(url)) skies.set(url, new HDRLoader().loadAsync(url).catch(() => null));
-  return skies.get(url);
+  if (!skies.has(world)) skies.set(world, readSky(world).catch(() => { skies.delete(world); return null; }));
+  return skies.get(world);
+}
+/* A sky's light as an ordinary picture, a tenth of the .hdr it was made from
+   (scripts/tactica-webp.py): each step from 0 to 255 is the same number of
+   stops brighter, over the range in SKY_RANGES. Only reflections are made from
+   it, so nothing finer shows. */
+async function readSky(world) {
+  const img = await new THREE.ImageLoader().loadAsync(`/tactica/env/${world}/sky.webp`);
+  const w = img.width, h = img.height, canvas = document.createElement("canvas");
+  canvas.width = w; canvas.height = h;
+  const pen = canvas.getContext("2d", { willReadFrequently: true });
+  pen.drawImage(img, 0, 0);
+  const seen = pen.getImageData(0, 0, w, h).data, [from, to] = SKY_RANGES[world];
+  const light = Uint16Array.from({ length: 256 }, (_, i) => THREE.DataUtils.toHalfFloat(2 ** (from + ((to - from) * i) / 255)));
+  const one = THREE.DataUtils.toHalfFloat(1), data = new Uint16Array(w * h * 4);
+  for (let i = 0; i < data.length; i += 4) { data[i] = light[seen[i]]; data[i + 1] = light[seen[i + 1]]; data[i + 2] = light[seen[i + 2]]; data[i + 3] = one; }
+  /* As three.js's own .hdr reader makes them. */
+  const t = new THREE.DataTexture(data, w, h, THREE.RGBAFormat, THREE.HalfFloatType);
+  t.colorSpace = THREE.LinearSRGBColorSpace;
+  t.minFilter = t.magFilter = THREE.LinearFilter;
+  t.generateMipmaps = false;
+  t.flipY = true;
+  t.needsUpdate = true;
+  return t;
 }
 /** A world's sky: used for the scene's reflections and light, and, with
  *  `background`, shown behind everything. `intensity` dims the shown sky. */

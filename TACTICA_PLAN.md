@@ -104,6 +104,13 @@ Anything that flies or glows in a fight goes through `pieces/hitFx.js`, never a
 mesh of its own: its two meshes are always in the scene, so a capture builds no
 shapes and no shaders.
 
+Players download the `.webp` beside each world picture, the few textures still
+used and each sky, never the `.jpg` or `.hdr`, which stay as the sources: after
+changing one, run `python3 scripts/tactica-webp.py`. The Puzzles page downloads
+what Puzzle Rush Tactica opens with while it is up (`fetchAhead`, `headStart.js`).
+How long the loading screen really stays up on players' phones is query 10b in
+`supabase/stats.sql`.
+
 Nothing builds shaders during play. Something new that comes into the scene
 later is built ahead: a mesh through `scene.ahead`, a change of light (the snow
 on the bin's last floors) through `scene.buildAhead`, under a card. One more

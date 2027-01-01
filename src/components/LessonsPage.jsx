@@ -95,9 +95,15 @@ export default function LessonsPage({ onOpenings, onBlind, onRegisterBack, start
   const mutedLabel = T.mutedLabel;
 
   /* The lesson player's "Analyze" and the Opening Trainer's punishments
-     lean on the Stockfish worker -- start the WASM download the moment
-     someone lands on Learn, same pattern the Play view uses. */
-  useEffect(() => { warmUpStockfish(); }, []);
+     lean on the Stockfish worker -- start the WASM download (5 MB) once a
+     lesson is open, a moment after its own files, not for everyone who only
+     looks at Learn. (The trainer starts it with a session, OpeningSession.) */
+  const studying = lessonId != null && chapterNumber != null;
+  useEffect(() => {
+    if (!studying) return undefined;
+    const t = setTimeout(warmUpStockfish, 2000);
+    return () => clearTimeout(t);
+  }, [studying]);
 
   useEffect(() => { if (trainerOpen) track("trainer_open"); }, [trainerOpen]);
   useEffect(() => { if (lessonId && chapterNumber != null) track("lesson_open", { lesson: lessonId, chapter: chapterNumber }); }, [lessonId, chapterNumber]);

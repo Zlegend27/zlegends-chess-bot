@@ -32,6 +32,24 @@
       ]
     },
     {
+      "source": "/(stockfish|maia3)/(.*)",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=31536000, immutable"
+        }
+      ]
+    },
+    {
+      "source": "/tactica/(.*)",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=600"
+        }
+      ]
+    },
+    {
       "source": "/tactica-puzzles/(.*)",
       "headers": [
         {

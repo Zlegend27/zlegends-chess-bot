@@ -66,6 +66,9 @@ export default defineConfig({
         // site, and a second or two later the new service worker reloaded
         // the page to the new one: every visit after a deploy loaded twice.
         navigateFallback: null,
+        // Asks for the page while the service worker is still starting,
+        // instead of after.
+        navigationPreload: true,
         // Keeps the saved pages in step with the version (public/sw-pages.js).
         importScripts: ['sw-pages.js'],
         globIgnores: ['**/TacticaPage-*', '**/anime-*.js', '**/{icyLake,volcano,demonRealm,landform}-*.js', '**/three-*.js', '**/{HeartbreakReplay,record}-*.js', '**/engineWorker-*.js', '**/maiaWorker-*.js', '**/ecoOpenings-*.js', '**/puzzles-*.js', 'sweetheart-*.png'],
@@ -74,14 +77,24 @@ export default defineConfig({
         // every time a below-2000 difficulty tier is picked.
         runtimeCaching: [
           {
-            /* Pages: the newest from the server; the saved copy only when
-               the server can't be reached within 3 seconds (offline, or a
-               very slow connection). */
+            /* Pages: the newest from the server; the saved copy when it
+               hasn't answered within 0.7 seconds (offline, or a weak
+               signal). It used to wait 3, on a blank screen, for something
+               already on the device. The saved copy is always of the version
+               whose files are saved here too (sw-pages.js), and the next
+               visit gets the newer one. A page never opened before gets the
+               saved home page, which the app turns into the right one. */
             urlPattern: ({ request }) => request.mode === 'navigate',
             handler: 'NetworkFirst',
             options: {
               cacheName: 'pages',
-              networkTimeoutSeconds: 3,
+              networkTimeoutSeconds: 0.7,
+              plugins: [{
+                cachedResponseWillBeUsed: async ({ cachedResponse, request }) => {
+                  if (cachedResponse || /^\/(g|api)\/|\./.test(new URL(request.url).pathname)) return cachedResponse;
+                  return (await caches.open('pages')).match('/');
+                },
+              }],
               expiration: { maxEntries: 30, maxAgeSeconds: 60 * 60 * 24 * 30 },
             },
           },
@@ -110,11 +123,21 @@ export default defineConfig({
                with the server one by one on every visit before a scene
                shows. Shown from the cache, refreshed behind, so a changed
                file appears on the visit after. */
-            urlPattern: ({ url, sameOrigin }) => sameOrigin && /^\/tactica\/(env|models|worlds|bosses|portraits|music|sfx|pieces\.glb)/.test(url.pathname),
+            urlPattern: ({ url, sameOrigin }) => sameOrigin && /^\/tactica\/(env|models|worlds|bosses|portraits|music|sfx|(pieces|weapons)\.glb)/.test(url.pathname),
             handler: 'StaleWhileRevalidate',
             options: {
               cacheName: 'tactica-art',
               expiration: { maxEntries: 400, maxAgeSeconds: 60 * 60 * 24 * 60 },
+            },
+          },
+          {
+            /* The puzzles: changed only by a new import, and a Rush starts
+               at once with the ones already here. */
+            urlPattern: ({ url, sameOrigin }) => sameOrigin && url.pathname.startsWith('/tactica-puzzles/'),
+            handler: 'StaleWhileRevalidate',
+            options: {
+              cacheName: 'puzzle-files',
+              expiration: { maxEntries: 30, maxAgeSeconds: 60 * 60 * 24 * 60 },
             },
           },
           {

@@ -72,7 +72,10 @@ function TacticaPageInner({ pieceImgSrc, sweetheart, player, start = null, onExi
      the Tutorial), or one asked for from the menu (it leads back there). */
   const firstVisit = useRef(screen === "opening");
   /* Every change of mode goes through the loading screen (TacticaLoading). */
-  const veil = useVeil();
+  /* How long players really wait, on their own phones (query 10b in
+     supabase/stats.sql): `first` is the wait that includes the download. */
+  const waits = useRef(0);
+  const veil = useVeil({ onUp: (ms) => track("tactica_load", { mode: screen, ms, first: !waits.current++, width: window.innerWidth }) });
   const goTo = (next) => veil.go(() => setScreen(next), next === "opening");
   /* First load: the screen is already up; it comes down with the first picture. */
   // eslint-disable-next-line react-hooks/exhaustive-deps
