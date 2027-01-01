@@ -12,6 +12,9 @@ import { PUBLISHED_GUIDES, guidePath, guideText } from "./guides.js";
 
 export const SITE = {
   name: "Zlegend2700",
+  /* Other ways people write the name, for Google (which "corrects" a search
+     for zlegend2700 to "legend 2700"). */
+  otherNames: ["Zlegend 2700", "Zlegend", "zlegend2700.com"],
   url: "https://www.zlegend2700.com",
   image: "https://www.zlegend2700.com/og-2700.jpg",
   /* For the "who runs this" structured data. */
@@ -121,7 +124,7 @@ export const SEO_PAGES = [
   },
   {
     path: "/blind",
-    title: "Blind chess trainer: see the board in your head",
+    title: "Blindfold chess trainer: see the board in your head",
     description: "Free boardless chess drills for beginners: follow moves, find pieces, picture squares and name openings without a board, by typing or by voice.",
     heading: "Blind Chess Trainer",
     intro: [
@@ -232,7 +235,7 @@ if (PUBLISHED_GUIDES.length) {
     links: PUBLISHED_GUIDES.map((g) => guidePath(g.slug)),
   });
   for (const g of PUBLISHED_GUIDES) {
-    SEO_PAGES.push({ path: guidePath(g.slug), parent: "/guides", title: g.title, description: g.description, heading: g.heading, intro: guideText(g), links: ["/guides", ...g.related] });
+    SEO_PAGES.push({ path: guidePath(g.slug), parent: "/guides", title: g.title, description: g.description, heading: g.heading, intro: guideText(g), links: ["/guides", ...g.related], updated: g.updated });
   }
 }
 

@@ -54,6 +54,23 @@ const TITLES = {
 };
 export const titleFor = (view) => (TITLES[view] ? `${TITLES[view]} · ${SITE}` : `${SITE} · Free chess: bots, puzzles and game review`);
 
+/* The title the page arrived with, when its address has a page of its own
+   (scripts/prerender.mjs: the one whose canonical link is this address).
+   Those titles say what people search for ("Free chess game review for
+   Chess.com and Lichess"), and Google reads the title after the app has
+   drawn the page, so the app's short one ("Game Review") must not replace it
+   at that address. */
+export function arrivalTitle(doc, path) {
+  const canonical = doc.querySelector?.('link[rel="canonical"]')?.getAttribute("href");
+  if (!canonical) return null;
+  return new URL(canonical).pathname === path ? { path, title: doc.title } : null;
+}
+const arrival = typeof document === "undefined" ? null : arrivalTitle(document, window.location.pathname);
+/** Sets the tab's title for the page at `path`. */
+export function setPageTitle(title, path = window.location.pathname) {
+  document.title = arrival?.path === path ? arrival.title : title;
+}
+
 export function viewForPath(path) {
   const clean = path.length > 1 ? path.replace(/\/+$/, "") : path;
   /* An opening's own page (/openings/vienna-game) is the trainer, in Learn. */

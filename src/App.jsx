@@ -11,7 +11,7 @@ import { AppHeader, BottomBar } from "./components/AppNav";
 import PlayPage from "./components/PlayPage";
 import TacticaLoading from "./tactica/TacticaLoading";
 import { currentStreak, nextStreak, utcDay } from "./utils/dailyStreak";
-import { historyStep, pathForView, sectionForView, viewForPath, hiddenHeadingFor, titleFor } from "./utils/routes";
+import { historyStep, pathForView, sectionForView, viewForPath, hiddenHeadingFor, setPageTitle, titleFor } from "./utils/routes";
 import { courseForPath } from "./data/openingPages";
 import { gameLineBank, pickGameLine, pickOpeningLine, pickPostGameLine } from "./utils/botLines";
 import { signOut, watchAuthState, accountProfile, accountInfo, saveAccountName, accountRating, saveAccountRating } from "./utils/auth";
@@ -429,7 +429,7 @@ export default function ZlegendsBot() {
   useEffect(() => {
     track("page", { view: siteView });
     /* A course page's title is the opening's (set by LessonsPage). */
-    if (!(siteView === "lessons" && courseForPath(window.location.pathname)) && siteView !== "guides") document.title = titleFor(siteView);
+    if (!(siteView === "lessons" && courseForPath(window.location.pathname)) && siteView !== "guides") setPageTitle(titleFor(siteView));
   }, [siteView]);
   const signedInId = session?.user?.id;
   /* Only a real sign-in during this visit: a visit that starts already
@@ -3528,7 +3528,7 @@ export default function ZlegendsBot() {
     const want = daily ? "/daily" : rushMode ? "/rush" : coached ? "/lessons" : rankMode && activePuzzle ? "/ranked" : spectateMode ? "/watch"
       : pastedGame ? "/review" : activeOpening || quizOpening ? "/openings" : shared || "/game";
     boardPathRef.current = want;
-    document.title = titleFor(want === "/game" || want.startsWith("/g/") ? "play" : viewForPath(want));
+    setPageTitle(titleFor(want === "/game" || want.startsWith("/g/") ? "play" : viewForPath(want)), want);
     const here = window.location.pathname;
     if (here !== want && (BOARD_PATHS.includes(here) || here.startsWith("/g/"))) history.replaceState(history.state, "", want + window.location.search);
   }, [siteView, activePuzzle, rushMode, rankMode, coached, spectateMode, pastedGame, activeOpening, quizOpening, mode]);
