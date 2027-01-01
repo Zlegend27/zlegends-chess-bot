@@ -268,7 +268,8 @@ export default function OpeningSession({ mode, course: startCourse, line: startL
     if (!id) { setDone({ title: "Review done", text: "Come back tomorrow for the next ones." }); return; }
     const { course: cId, line: lId, moves: at } = parseReviewId(id);
     const c = courseById(cId);
-    const d = await loadCourseData(cId);
+    const d = await loadCourseData(cId).catch(() => "failed");
+    if (d === "failed") { setDone({ title: "Couldn't load the next one", text: "Check your connection and come back. Your moves are still here." }); return; }
     if (!c || !d) { startReview(i + 1); return; }
     setCourse(c);
     setLine(c.lines.find((l) => l.id === lId) ?? c.lines[0]);

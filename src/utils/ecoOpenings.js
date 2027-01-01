@@ -1,3 +1,5 @@
+import { loadOnce } from "./loadOnce";
+
 /* Big (~3700-entry) name/eco/moves-only opening lookup for live "what
    opening is this?" detection during play -- see
    scripts/import-eco-openings.mjs for where ecoOpenings.json comes from
@@ -5,11 +7,7 @@
    stays separate from the small hand-curated src/utils/openings.js
    library that powers the browsable Openings modal (that one keeps its
    descriptions and quiz support; this one is purely for matching). */
-let dataPromise = null;
-export function loadEcoOpenings() {
-  if (!dataPromise) dataPromise = import("./ecoOpenings.json").then(m => m.default);
-  return dataPromise;
-}
+export const loadEcoOpenings = loadOnce(() => import("./ecoOpenings.json").then(m => m.default));
 
 /* The longest opening whose own moves have all been played. One the game
    has only started (the Bongcloud after 1.e4 e5) isn't named yet. Once the

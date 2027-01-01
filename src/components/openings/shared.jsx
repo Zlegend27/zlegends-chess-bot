@@ -4,14 +4,17 @@ import { createEngine } from "../../engine/chessEngine";
 import { loadSetting, saveSetting } from "../../utils/storage";
 import PixelAvatar, { ZPAL, ZPIX } from "../PixelAvatar";
 
-/* Each course's tree is its own file, loaded only when that course opens. */
+/* Each course's tree is its own file, loaded only when that course opens.
+   Throws if it can't be fetched; the next call tries again. */
 const TREES = import.meta.glob("../../data/openings/*.json");
 const cache = new Map();
 export async function loadCourseData(id) {
   if (cache.has(id)) return cache.get(id);
   const loader = TREES[`../../data/openings/${id}.json`];
   if (!loader) return null;
-  const data = (await loader()).default;
+  /* Nothing comes back when the page is about to reload for a newer build (main.jsx). */
+  const data = (await loader())?.default;
+  if (!data) throw new Error("The course didn't load");
   cache.set(id, data);
   return data;
 }

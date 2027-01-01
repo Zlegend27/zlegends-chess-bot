@@ -203,6 +203,9 @@ export default function KindleApp() {
 
   /* home | room (Game Room) | play (the board) | puzzle | adventure (Learn) | level | camp | lesson | lessons (How the pieces move) */
   const [view, setView] = useState("home");
+  /* A new screen starts at its top: opened from low down the map, How the
+     pieces move came up half scrolled past its title. */
+  useEffect(() => { window.scrollTo(0, 0); }, [view]);
   const [lessonChapterId, setLessonChapterId] = useState(null);
   /* The Adventure level being played, and the Opening Camp ({ course, mode }). */
   const [activeLevel, setActiveLevel] = useState(null);
@@ -1315,11 +1318,13 @@ export default function KindleApp() {
   if (view === "lessons") {
     return (
       <div className="kRoot" onClick={e => { if (e.target === e.currentTarget) setView("adventure"); }}>
-        <button className="kCloseX" onClick={() => setView("adventure")} aria-label="Close How the pieces move">✕</button>
         <Critters />
         <div className="kHdr">
-          <AnimalIcon kind={DIFFICULTIES[difficultyIdx].label} hat={equippedHat} />
-          <h1>Kinnda Chess</h1>
+          <div className="kHdrLeft">
+            <AnimalIcon kind={DIFFICULTIES[difficultyIdx].label} hat={equippedHat} />
+            <h1>Kinnda Chess</h1>
+          </div>
+          <button className="khBack" onClick={() => setView("adventure")}>← Map</button>
         </div>
         <h2 className="kLessonTitle">How the Pieces Move</h2>
         <div className="kLessons">
@@ -1372,7 +1377,7 @@ export default function KindleApp() {
   );
 
   return (
-    <div className="kRoot">
+    <div className="kRoot kGame">
       <Critters />
       {result && result.winner === playerColor && <Confetti key={winBurst} />}
       <div className="kHdr">
@@ -1428,8 +1433,6 @@ export default function KindleApp() {
         <Tray pieces={youCaptured} />
       </div>
 
-      <div className="kMoves">{moveText || "No moves yet - good luck!"}</div>
-
       {/* Split in two: things you do to THIS game on top, places you can
           go underneath. It was previously one undifferentiated row of
           nine buttons, which a kid reads as noise -- and "Lessons"
@@ -1444,6 +1447,7 @@ export default function KindleApp() {
           {hinting ? "Thinking…" : `💡 Hint (${HINT_COST}🪙)`}
         </button>
       </div>
+      <div className="kMoves">{moveText || "No moves yet - good luck!"}</div>
       <div className="kVsLine">Playing against <b>{opponentName}</b> {starLabel(DIFFICULTIES[gameOpp].stars)}</div>
       {replayOpen && result && (
         <KidReplay moves={moveList} playerColor={playerColor} won={result.winner === playerColor} pals={progress.pals}

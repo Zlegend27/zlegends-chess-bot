@@ -40,6 +40,8 @@ export default function OpeningTrainer({ sweetheart, pieceSetId, back = null, on
   const [level, setLevel] = useState(() => loadSetting("openingLevel", "medium"));
   const [session, setSession] = useState(null); // { mode }
   const [data, setData] = useState(null);
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [loadTry, setLoadTry] = useState(0); // bumped by "Try again"
   const [progress, setProgress] = useState(loadProgress);
   const [reviews, setReviews] = useState(loadReviews);
 
@@ -61,9 +63,10 @@ export default function OpeningTrainer({ sweetheart, pieceSetId, back = null, on
     if (!courseId) return;
     let live = true;
     setData(null);
-    loadCourseData(courseId).then((d) => { if (live) setData(d); });
+    setLoadFailed(false);
+    loadCourseData(courseId).then((d) => { if (live) setData(d); }, () => { if (live) setLoadFailed(true); });
     return () => { live = false; };
-  }, [courseId]);
+  }, [courseId, loadTry]);
 
   const pickSide = (s) => { setSide(s); saveSetting("openingSide", s); };
   const pickLevel = (l) => { setLevel(l); saveSetting("openingLevel", l); };
@@ -126,7 +129,13 @@ export default function OpeningTrainer({ sweetheart, pieceSetId, back = null, on
           </div>
         )}
 
-        {!nodes && <p className={`m-0 text-sm ${T.dimText}`}>Loading the course…</p>}
+        {!nodes && !loadFailed && <p className={`m-0 text-sm ${T.dimText}`}>Loading the course…</p>}
+        {!nodes && loadFailed && (
+          <div role="alert" className="flex items-center justify-between gap-3">
+            <p className={`m-0 text-sm ${T.ink}`}>Couldn&apos;t load the course.</p>
+            <button type="button" className="btn ghost" onClick={() => setLoadTry((n) => n + 1)}>Try again</button>
+          </div>
+        )}
         {nodes && (
           <>
             {STEPS.map((s, i) => {

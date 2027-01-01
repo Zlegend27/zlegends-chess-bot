@@ -21,6 +21,12 @@
 @media (min-width: 700px) {
   :root { --kCol: min(92vw, 620px); --khCol: min(92vw, 660px); }
 }
+/* A game also has buttons under the board, which must fit on an iPad held
+   sideways without scrolling. */
+.kGame { --kBoardSize: max(270px, min(var(--kCol), calc(100vh - 290px))); }
+@supports (height: 100dvh) {
+  .kGame { --kBoardSize: max(270px, min(var(--kCol), calc(100dvh - 290px))); }
+}
 /* No double-tap zoom on iPhone and iPad (Safari ignores user-scalable=no). */
 button, a, input, [role="gridcell"] { touch-action: manipulation; }
 body {

@@ -2,7 +2,7 @@ import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { courseForPath, coursePath } from "../data/openingPages";
 import { lazyPage, loadOpeningTrainer } from "../pageLoaders";
 import { courseById } from "../data/openingCourses";
-import { titleFor } from "../utils/routes";
+import { setPageTitle, titleFor } from "../utils/routes";
 import StarField from "./StarField";
 import BackLink from "./BackLink";
 import LessonPlayer from "./LessonPlayer";
@@ -57,7 +57,7 @@ export default function LessonsPage({ onOpenings, onBlind, onRegisterBack, start
     const course = courseById(id);
     const path = course ? coursePath(id) : "/lessons";
     if (window.location.pathname !== path) history.replaceState(history.state, "", path + window.location.search);
-    document.title = course ? `${course.name} · Zlegend2700` : titleFor("lessons");
+    setPageTitle(course ? `${course.name} · Zlegend2700` : titleFor("lessons"), path);
   }, []);
   const closeTrainer = () => { setTrainerOpen(false); onCourseChange(null); };
 
@@ -82,7 +82,7 @@ export default function LessonsPage({ onOpenings, onBlind, onRegisterBack, start
            opening's own address. */
         if (step?.left === "session") { history.pushState({ subPage: true }, "", coursePath(step.courseId)); return "moved"; }
         if (step?.left === "course") return "stay";
-        setTrainerOpen(false); document.title = titleFor("lessons"); return "stay";
+        setTrainerOpen(false); setPageTitle(titleFor("lessons"), "/lessons"); return "stay";
       }
       return null;
     });
