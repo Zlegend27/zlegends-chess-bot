@@ -10,6 +10,7 @@ import { getUiTheme } from "../utils/uiTheme";
 import { getPieceSet } from "../utils/pieceSets";
 import { useBestMove, scoreLabel } from "../utils/useBestMove";
 import { loadSetting, saveSetting } from "../utils/storage";
+import { useOwnPress } from "../hooks/useOwnPress";
 import { useBoardSketch } from "../hooks/useBoardSketch";
 
 /* Play with yourself: one person moves both sides, to try out their own
@@ -138,6 +139,7 @@ function SelfBoard({ pieceSetId, boardVars, sweetheart, onBack }) {
   const [analysing, setAnalysing] = useState(false);
   /* A pawn waiting on its last rank: { from, to } 120-squares. */
   const [promo, setPromo] = useState(null);
+  useOwnPress(!!promo);
   /* A piece being dragged: { from (0-63), x, y, moved }. A press that never
      moves is left to the tap handling. */
   const [drag, setDrag] = useState(null);

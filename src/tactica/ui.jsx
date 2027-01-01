@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { loadSetting, saveSetting } from "../utils/storage";
+import { useOwnPress } from "../hooks/useOwnPress";
 import MiniBoard from "../components/MiniBoard";
 import { cburnettPieceSvgUrl } from "../utils/cburnettPieceSvg";
 import { BOARDS } from "./pieces/skins";
@@ -68,6 +69,7 @@ export function BrassButton({ children, className = "", ...props }) {
  *  the engine piece type (5 queen, 4 rook, 3 bishop, 2 knight). */
 const PROMOTIONS = [[5, "Queen"], [4, "Rook"], [3, "Bishop"], [2, "Knight"]];
 export function PromotionPicker({ onPick, onCancel }) {
+  useOwnPress(true);
   return (
     <div className="tc-scrim absolute inset-0 z-10 flex flex-col items-center justify-center gap-3 p-5" role="dialog" aria-label="Promote your pawn">
       <h2 className="tc-title m-0 text-2xl">Promote to</h2>

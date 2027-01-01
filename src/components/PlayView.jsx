@@ -29,6 +29,7 @@ import ShareScoreButton from "./ShareScoreButton";
 import { moveCounter } from "../utils/moveNumber";
 import { track } from "../utils/track";
 import { loadSetting, saveSetting } from "../utils/storage";
+import { useOwnPress } from "../hooks/useOwnPress";
 import { useBoardSketch } from "../hooks/useBoardSketch";
 import { arrowGeometry, arrowPoint } from "../utils/arrowGeometry";
 
@@ -117,6 +118,7 @@ export default function PlayView({ training = null, startTraining, openTraining,
   useNoZoom();
   /* Swiping on the board can't scroll the page: say so after a few tries. */
   const swipeHint = useSwipeHint(boardRef);
+  useOwnPress(!!promo);
   const liveGame = mode === "play" && !result && moveList.length > 0;
   /* Puzzle Rank's Back, before the puzzle is answered: it counts as a miss. */
   const [leaveRank, setLeaveRank] = useState(false);

@@ -4,6 +4,7 @@ import {
   mFrom, mTo, mPromo, mFlags,
 } from "../src/engine/chessEngine";
 import { replayIntoEngine } from "../src/utils/share";
+import { useOwnPress } from "../src/hooks/useOwnPress";
 import { createKidAudio, TUNES } from "./kidTune";
 import Critters from "./Critters";
 import { KID_PUZZLE_BANDS, kidPuzzlesInBand, kidDailyPuzzle } from "./kidPuzzles";
@@ -243,6 +244,7 @@ export default function KindleApp() {
   const [thinking, setThinking] = useState(false);
   const [result, setResult] = useState(null);
   const [promo, setPromo] = useState(null);
+  useOwnPress(!!promo);
   /* The animal picked in the Game Room (for the next game), and the one the
      game on the board is against. Picking another animal mid-game must not
      change the game in progress: that would pay Lion's coins for a game
